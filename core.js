@@ -228,6 +228,7 @@
           for (const q of due) { let who = () => true; if (q.audience === 'entrants' && q.compId) { const ids = new Set(db.orders.filter(o => o.userId && o.status === 'confirmed' && o.items.some(i => i.compId === q.compId)).map(o => o.userId)); who = sub => ids.has(sub.userId); } pushTo(db, who, q.payload); } }
       }
       if (drawAlerts(db)) dirty = true;
+      if (urgentAlerts(db)) dirty = true;
       if (runScheduledCampaigns(db)) dirty = true;
       if (db.nextLive && Date.parse(db.nextLive.at) < t - 3 * 3600e3) { db.nextLive = null; dirty = true; }
       const sl = db.sessions.length; db.sessions = db.sessions.filter(s => s.exp > t); if (db.sessions.length !== sl) dirty = true;
@@ -512,6 +513,23 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
         if (c.drawSoonAlert !== L.at && at > t && at - t <= 60 * 60e3) { c.drawSoonAlert = L.at; c.drawTimeAlert = c.drawTimeAlert || L.at; d = true; sendDrawAlert(db, c, 'soon'); } }
       return d;
     }
+    // ----- "only X left" to everyone who has entered before -----
+    function urgentAlerts(db) {
+      const s = db.settings; if (s.urgentAlerts === false) return false; const pct = Math.max(50, Math.min(99, int(s.urgentPct) || 90)); let d = false;
+      for (const c of db.comps) { if (c.status !== 'live' || unl(c) || c.type !== 'paid' || c.auto || c.membersOnly || c.urgentAlert) continue;
+        const st = stats(db, c), left = st.available; if (!c.totalTickets || st.taken / c.totalTickets * 100 < pct || left <= 0) continue;
+        c.urgentAlert = iso(now()); d = true;
+        const past = new Set(db.orders.filter(o => o.userId && o.status === 'confirmed' && o.source !== 'prize').map(o => o.userId));
+        const ok2 = u => past.has(u.id) && !(u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now()) && !(c.eligibility === 'kent' && !(h.kent && h.kent.has(u.address?.town)));
+        const who = db.users.filter(ok2), ids = new Set(who.map(u => u.id));
+        pushTo(db, x => ids.has(x.userId), { title: `🔥 Only ${left} left!`, body: `${c.title} is ${Math.floor(st.taken / c.totalTickets * 100)}% sold – last chance before it’s drawn!`, url: '/#comp-' + c.id });
+        const site = (s.siteUrl || '').replace(/\/+$/, ''); if (!site) continue;
+        const list = who.filter(u => u.marketing).map(u => { if (!u.unsubTok) u.unsubTok = hex(12); return { e: u.email, f: u.first, u: `${site}/#unsub-${u.id}-${u.unsubTok}` }; });
+        bulkJob(db, 'urgent', `🔥 Only ${left} tickets left – ${c.title}`, wrapEmail(db, `Only ${left} tickets left! 🔥`, `<p>Hi {{FIRST}},</p><p><b>${esc(c.title)}</b> is almost sold out – once the last tickets go, it’s drawn live.</p>${compHero(db, c)}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#e0102a;border-radius:12px;padding:14px;color:#fff;font-size:20px;font-weight:900">🔥 ONLY ${left} LEFT · ${c.type === 'free' ? 'FREE' : gbp(c.price) + ' A TICKET'}</td></tr></table>${emailBtn(`${site}/c/${c.id}`, 'GET MY TICKETS →')}`, { pre: `${Math.floor(st.taken / c.totalTickets * 100)}% sold – last chance`, unsub: '{{UNSUB}}' }), list);
+      }
+      return d;
+    }
     // ----- marketing audiences + scheduling -----
     const memberActive = (db, u) => !!(u && u.member && Date.parse(u.member.until) > now());
     function audienceOf(db, a = {}) {
@@ -549,9 +567,18 @@ ${name} ${phone || ''} ${town || ''}
     }
     const mkOk = u => !!u.marketing && !(u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now());
     const waNumber = ph => { let d = String(ph || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '44' + d.slice(1); return d.length >= 10 ? d : ''; };
-    function emailPending(db, u, o) {
-      if (!o.cardOnly) notifyAdmin(db, 'new', o, u);
-      queueEmail(db, u.email, `Order ${o.ref} – payment needed`, 'pending', wrapEmail(db, `Order received – ${o.ref}`, `
+    // ----- one-tap add-on straight after checkout -----
+    function makeOffer(db, o, u) {
+      const s = db.settings; if (s.offerOn === false || o.cardOnly || o.status !== 'pending') return null;
+      const pct = Math.max(5, Math.min(80, int(s.offerPct) || 30)), qty = Math.max(1, Math.min(20, int(s.offerQty) || 3)), mins = Math.max(2, Math.min(60, int(s.offerMins) || 10));
+      const it = o.items.find(i => { const c = db.comps.find(x => x.id === i.compId); if (!c || c.status !== 'live' || c.type !== 'paid' || c.auto || c.membersOnly || hasIW(c)) return false; const st = stats(db, c); return (unl(c) || st.available >= qty) && (!c.maxPerPerson || userHeld(db, u.id, c.id) + qty <= c.maxPerPerson); });
+      if (!it) return null; const c = db.comps.find(x => x.id === it.compId), price = Math.max(1, Math.round(c.price * qty * (100 - pct) / 100));
+      o.offer = { compId: c.id, qty, price, was: c.price * qty, until: iso(now() + mins * 60e3) };
+      return { ...o.offer, title: c.title, image: c.image, pct, orderId: o.id };
+    }
+    function emailPending(db, u, o, updated) {
+      if (!o.cardOnly && !updated) notifyAdmin(db, 'new', o, u);
+      queueEmail(db, u.email, updated ? `Order ${o.ref} updated – new amount to pay` : `Order ${o.ref} – payment needed`, 'pending', wrapEmail(db, updated ? `Order updated – ${o.ref}` : `Order received – ${o.ref}`, `
         ${statusBanner('pending')}<p>Thanks ${esc(u.first)}! Your tickets are reserved – they turn <b style="color:#22d36b">confirmed</b> as soon as we receive your payment.</p>
         <p><b>Please pay by bank transfer and make sure you use the correct reference</b>, or we can't match your payment:</p>
         ${bankHtml(db, o.ref, o.due ?? o.total)}${o.bankDisc ? `<p style="color:#22d36b">🏦 You've saved ${gbp(o.bankDisc)} by paying by bank transfer – we don't pay card fees on transfers, so we pass that back to you – and it means more prizes and more donated to local charitable causes. Please send the exact amount shown.</p>` : ''}${o.credit || o.cash ? `<p>${[o.credit ? `£${(o.credit / 100).toFixed(2)} credit` : '', o.cash ? `£${(o.cash / 100).toFixed(2)} cash balance` : ''].filter(Boolean).join(' and ')} was used – the amount above is what's left to pay.</p>` : ''}
@@ -560,7 +587,7 @@ ${name} ${phone || ''} ${town || ''}
         `Order ${o.ref}: pay ${gbp(o.due ?? o.total)} to ${db.settings.accountName} ${db.settings.sortCode} ${db.settings.accountNumber} using reference ${o.ref}.`);
     }
     function shareBlock(db, u, c) {
-      const site = (db.settings.siteUrl || '').replace(/\/+$/, ''); if (!site) return ''; const code = ensureRef(db, u), link = `${site}/?ref=${code}${c ? '#comp-' + c.id : ''}`;
+      const site = (db.settings.siteUrl || '').replace(/\/+$/, ''); if (!site) return ''; const code = ensureRef(db, u), link = `${site}/${c ? 'c/' + c.id : ''}?ref=${code}`;
       const msg = `${c ? `🏆 I've just entered *${c.title}* on ${db.settings.siteName}!\n🎟️ ${c.type === 'free' ? 'It’s FREE to enter' : 'Tickets only ' + gbp(c.price)} – drawn live on Facebook 🔴` : `👋 Have you tried ${db.settings.siteName}?`}\n\n👉 Join with my link: ${link}`;
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;background:#0d2a1c;border:1px solid #25d366;border-radius:14px"><tr><td align="center" style="padding:16px"><div style="font-size:17px;font-weight:800;color:#fff">💬 Tell your mates!</div><div style="color:#b8e8c9;font-size:13px;margin:4px 0 0">Share on WhatsApp – your invite code is built into the link${db.settings.refReward ? ` and you earn ${gbp(db.settings.refReward)} when a friend joins and plays` : ''}.</div>${emailBtn('https://wa.me/?text=' + encodeURIComponent(msg), 'SHARE ON WHATSAPP', '#25d366')}</td></tr></table>`;
     }
@@ -1022,6 +1049,22 @@ ${name} ${phone || ''} ${town || ''}
         return ok({ user: publicUser(u) }, { dirty: true });
       }
       // ---- favourites, basket sync ----
+      if ((m = /^\/api\/orders\/([a-f0-9]{16})\/addon$/.exec(p)) && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const o = db.orders.find(x => x.id === m[1] && x.userId === u.id); if (!o || !o.offer) return err(404, 'That offer isn’t available.');
+        if (o.offer.taken) return err(400, 'You’ve already added these.'); if (o.status !== 'pending') return err(400, 'This order is no longer waiting for payment.');
+        if (Date.parse(o.offer.until) < now()) return err(400, 'Sorry – that offer has expired.');
+        const c = db.comps.find(x => x.id === o.offer.compId); if (!c || c.status !== 'live') return err(400, 'That competition has closed.');
+        const qty = o.offer.qty, st = stats(db, c); if (!unl(c) && st.available < qty) return err(409, 'Not enough tickets left for this offer.');
+        if (c.maxPerPerson && userHeld(db, u.id, c.id) + qty > c.maxPerPerson) return err(400, `You’ve reached the limit for ${c.title}.`);
+        const tickets = allocate(db, c, qty); let it = o.items.find(i => i.compId === c.id);
+        if (!it) { it = { compId: c.id, title: c.title, qty: 0, paidQty: 0, bonus: 0, unit: c.price, gross: 0, amount: 0, tickets: [] }; o.items.push(it); }
+        it.qty += qty; it.paidQty = (it.paidQty || 0) + qty; it.gross = (it.gross || 0) + c.price * qty; it.amount += o.offer.price; it.tickets.push(...tickets);
+        o.total += o.offer.price; o.due = (o.due ?? o.total - o.offer.price) + o.offer.price; o.offer.taken = iso(now());
+        if (s.uniquePence && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = (o.pennyOff || 0) + pp; it.amount -= pp; break; } }
+        refreshComp(db, c); emailPending(db, u, o, true);
+        return ok({ pending: { ...orderView(o), bank: bankOf(s) }, added: tickets });
+      }
       if (p === '/api/me/marketing' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); u.marketing = !!b.on; if (u.marketing) u.consentAt = u.consentAt || iso(now()); return ok({ marketing: u.marketing }, { dirty: true }); }
       if (p === '/api/me/fav' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in to save favourites.');
@@ -1261,7 +1304,7 @@ ${name} ${phone || ''} ${town || ''}
           if (!o.cardOnly && s.uniquePence && o.due > 100 && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) { for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = pp; const li = o.items[o.items.length - 1]; li.amount -= pp; break; } } }
           if (o.due === 0) { o.status = 'confirmed'; o.confirmedAt = iso(now()); o.confirmedBy = 'credit'; delete o.expiresAt; emailConfirmed(db, u, o); jackpotSweep(db); out.paidByCredit = orderView(o); }
           else if (o.cardOnly) out.pending = { ...orderView(o), cardOnly: true };
-          else { emailPending(db, u, o); out.pending = { ...orderView(o), bank: bankOf(s) }; }
+          else { emailPending(db, u, o); out.pending = { ...orderView(o), bank: bankOf(s) }; const of = makeOffer(db, o, u); if (of) out.offer = of; }
         }
         if (free.length) {
           const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'free', status: 'confirmed', items: [], total: 0, createdAt: iso(now()), confirmedAt: iso(now()) };
@@ -1440,7 +1483,7 @@ ${name} ${phone || ''} ${town || ''}
         if (btnUrl && !/^https:\/\//.test(btnUrl)) return err(400, 'Button link must start with https://');
         const site = (s.siteUrl || '').replace(/\/+$/, '');
         const paras = body.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`).join('');
-        const cards = comps.map(c => { const im = emailImg(db, c.image), link = site ? `${site}/#comp-${c.id}` : '';
+        const cards = comps.map(c => { const im = emailImg(db, c.image), link = site ? `${site}/c/${c.id}` : '';
           return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px;overflow:hidden">${im ? `<tr><td><a href="${esc(link || '#')}"><img src="${esc(im)}" width="600" alt="${esc(c.title)}" style="display:block;width:100%;height:auto"></a></td></tr>` : ''}<tr><td style="padding:14px 16px"><div style="font-size:18px;font-weight:800;color:#fff">${esc(c.title)}</div><div style="color:#ffd84d;font-weight:800;margin-top:4px">${c.type === 'free' ? 'FREE to enter' : gbp(c.price) + ' per ticket'}</div>${link ? emailBtn(link, 'ENTER NOW →') : ''}</td></tr></table>`; }).join('');
         const html = unsub => wrapEmail(db, heading, `<p>Hi {{FIRST}},</p>${paras}${cards}${btnText && (btnUrl || site) ? emailBtn(btnUrl || site, esc(btnText)) : ''}`, { pre: str(b.preview, 150) || heading, unsub });
         const m2 = p.split('/').pop();
@@ -1524,6 +1567,11 @@ ${name} ${phone || ''} ${town || ''}
         const months = Math.max(1, Math.min(24, int(b.months) || 1)), base = memberActive(db, u) ? Date.parse(u.member.until) : now(), d = new Date(base); d.setUTCMonth(d.getUTCMonth() + months);
         u.member = { since: u.member?.since || iso(now()), until: iso(d.getTime()), by: admin.email }; log('added membership', `${fullName(u)} +${months} month${months > 1 ? 's' : ''} → ${u.member.until.slice(0, 10)}`); return ok({ member: u.member });
       }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/og$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.'); const url = str(b.url, 200);
+        if (!/^\/uploads\/[a-f0-9]+\.(jpg|png|webp)$/.test(url)) return err(400, 'Image not valid.');
+        c.ogImage = url; c.ogSig = str(b.sig, 120); c.ogAt = iso(now()); return ok({ ok: true });
+      }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/members-enter$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c || c.status !== 'live') return err(400, 'The competition must be live.'); if (!c.membersOnly) return err(400, 'Mark this competition as members-only first.');
         const qty = Math.max(1, Math.min(50, int(b.qty) || 1)); let n = 0;
@@ -1541,7 +1589,7 @@ ${name} ${phone || ''} ${town || ''}
       }
 
       // ---- comps ----
-      if (p === '/api/admin/comps' && M === 'GET') return ok(db.comps.map(c => ({ ...publicComp(db, c), winners: c.winners || [], charityPhoto: c.charityPhoto || '', charityNote: c.charityNote || '', charityPaidAt: c.charityPaidAt || null })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      if (p === '/api/admin/comps' && M === 'GET') return ok(db.comps.map(c => ({ ...publicComp(db, c), winners: c.winners || [], charityPhoto: c.charityPhoto || '', charityNote: c.charityNote || '', charityPaidAt: c.charityPaidAt || null, ogImage: c.ogImage || '', ogSig: c.ogSig || '' })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
       if (p === '/api/admin/comps' && M === 'POST') {
         const existing = b.id ? db.comps.find(x => x.id === b.id) : null;
         if (b.id && !existing) return err(404, 'Competition not found.');
@@ -2124,11 +2172,15 @@ ${name} ${phone || ''} ${town || ''}
         if ('reservationHours' in b) s.reservationHours = Math.min(336, Math.max(1, int(b.reservationHours) || 12));
         if ('cardPayments' in b) s.cardPayments = (b.cardPayments === true || b.cardPayments === 'true' || b.cardPayments === 'on') && dnaKeysSet(s);
         if ('eliteWeekly' in b) s.eliteWeekly = !!b.eliteWeekly;
+        if ('offerPct' in b) s.offerPct = Math.max(5, Math.min(80, int(b.offerPct) || 30));
+        if ('offerQty' in b) s.offerQty = Math.max(1, Math.min(20, int(b.offerQty) || 3));
+        if ('offerMins' in b) s.offerMins = Math.max(2, Math.min(60, int(b.offerMins) || 10));
+        if ('urgentPct' in b) s.urgentPct = Math.max(50, Math.min(99, int(b.urgentPct) || 90));
         if ('clubName' in b) s.clubName = str(b.clubName, 40) || 'Elite Club';
         if ('clubPrice' in b) s.clubPrice = Math.max(0, Math.min(100000, int(b.clubPrice) || 0));
         if ('clubPerks' in b) s.clubPerks = text(b.clubPerks, 600);
         if ('notifyEmail' in b) { const v = str(b.notifyEmail, 200).trim(); if (v && !v.split(/[,; ]+/).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return err(400, 'Notification email doesn’t look right.'); s.notifyEmail = v.split(/[,; ]+/).filter(Boolean).join(', '); }
-        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
+        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn', 'offerOn', 'urgentAlerts']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
         if ('eliteWeeklyMin' in b) s.eliteWeeklyMin = Math.max(0, int(b.eliteWeeklyMin) || 0);
         if ('refReward' in b) { const v = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if (v > 0 && !(s.refReward > 0)) s.refRewardFrom = iso(now()); s.refReward = v; }
@@ -2539,7 +2591,7 @@ ${name} ${phone || ''} ${town || ''}
       return { groups, tickets, total: c.totalTickets };
     }
 
-    return { handle, housekeeping, dashboard };
+    return { handle, housekeeping, dashboard, compLeft: (db, c) => unl(c) ? null : stats(db, c).available };
   }
 
   return { createApp, emptyDb, DEFAULT_SETTINGS };

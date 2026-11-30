@@ -235,6 +235,82 @@ async function postalDialog() {
       closeDlg(); toast(`Added ticket${o.items[0].tickets.length > 1 ? 's' : ''} #${o.items[0].tickets.join(', #')}`); route(); } catch (er) { $('#perr').textContent = er.message; } };
 }
 
+// ================= SHARE IMAGES (link previews on Facebook / WhatsApp) =================
+const ogLeft = c => c.unlimited ? null : c.available;
+const ogSig = c => { const l = ogLeft(c), b = l == null ? 'u' : l <= 25 ? 'l' + l : 'p' + Math.round((c.pct || 0) / 10); return [c.status, c.title, c.price, c.type, c.image, c.endsAt || '', l === 0 && c.pending > 0 ? 'po' : '', b, 'v2'].join('|'); };
+const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+async function drawOg(c) {
+  const W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  try { await document.fonts.load('400 60px "Russo One"'); } catch { }
+  const [pic, logo] = await Promise.all([loadImg(c.image ? (/^(https?:|data:|\/)/.test(c.image) ? c.image : c.image) : ''), loadImg('logo.jpg')]);
+  // background
+  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b1440'); bg.addColorStop(1, '#05081a'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const glow = (gx, gy, r, col) => { const g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, col); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  glow(1100, 60, 520, 'rgba(224,16,42,.45)'); glow(700, 650, 520, 'rgba(31,91,255,.45)');
+  x.save(); x.globalAlpha = .07; x.strokeStyle = '#fff'; x.lineWidth = 2; for (let i = -H; i < W; i += 46) { x.beginPath(); x.moveTo(i, H); x.lineTo(i + H, 0); x.stroke(); } x.restore();
+  // prize picture
+  const P = 34, S = H - P * 2; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 40; x.beginPath(); x.roundRect(P, P, S, S, 30); x.fillStyle = '#0a1028'; x.fill(); x.restore();
+  x.save(); x.beginPath(); x.roundRect(P, P, S, S, 30); x.clip(); if (pic) { const r = Math.max(S / pic.naturalWidth, S / pic.naturalHeight), iw = pic.naturalWidth * r, ih = pic.naturalHeight * r; x.drawImage(pic, P + (S - iw) / 2, P + (S - ih) / 2, iw, ih); } else if (logo) x.drawImage(logo, P + 60, P + 60, S - 120, S - 120); x.restore();
+  const gb = x.createLinearGradient(P, P, P + S, P + S); gb.addColorStop(0, '#fff4c2'); gb.addColorStop(.5, '#ffd84d'); gb.addColorStop(1, '#b8860b'); x.strokeStyle = gb; x.lineWidth = 7; x.beginPath(); x.roundRect(P, P, S, S, 30); x.stroke();
+  // status stamp on the picture
+  const left = ogLeft(c), st = c.status === 'drawn' ? ['WINNER', 'DRAWN', '#ffd84d'] : ['soldout', 'ended', 'drawing'].includes(c.status) ? ['SOLD', 'OUT', '#ff2d4a'] : c.status === 'live' && left === 0 && c.pending > 0 ? ['PAYMENTS', 'OUTSTANDING', '#ff9f1a'] : null;
+  if (st) { x.save(); x.translate(P + S / 2, P + S / 2); x.rotate(-.21); x.fillStyle = 'rgba(5,8,22,.88)'; x.strokeStyle = st[2]; x.lineWidth = 10; const sw = 470, sh = 190; x.beginPath(); x.roundRect(-sw / 2, -sh / 2, sw, sh, 24); x.fill(); x.stroke();
+    x.fillStyle = st[2]; x.textAlign = 'center'; x.textBaseline = 'middle'; const fs = st[1].length > 6 ? 54 : 78; x.font = `400 ${fs}px "Russo One", Impact, sans-serif`; x.fillText(st[0], 0, -fs * .52); x.fillText(st[1], 0, fs * .55); x.restore(); }
+  // right panel
+  const L = P + S + 44, R = W - 40, RW = R - L; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+  if (logo) { x.save(); x.beginPath(); x.arc(R - 52, 86, 52, 0, 7); x.clip(); x.drawImage(logo, R - 104, 34, 104, 104); x.restore(); x.strokeStyle = '#ffd84d'; x.lineWidth = 4; x.beginPath(); x.arc(R - 52, 86, 52, 0, 7); x.stroke(); }
+  x.fillStyle = '#ffd84d'; x.font = '800 30px Inter, Arial, sans-serif'; const winTxt = c.type === 'free' ? 'FREE TO WIN' : 'WIN'; x.fillText(winTxt, L, 92);
+  { const dom = (SITE_URL || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '').toUpperCase(); x.font = '700 18px Inter, Arial, sans-serif'; x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText(dom, L, 122); }
+  // title – wrap & fit
+  const words = String(c.title).toUpperCase().split(/\s+/); let fs = 64, lines;
+  const wrap = (w, max) => { const out = []; let cur = ''; for (const t of w) { const n = cur ? cur + ' ' + t : t; if (x.measureText(n).width > max && cur) { out.push(cur); cur = t; } else cur = n; } if (cur) out.push(cur); return out; };
+  const hasProg = !c.unlimited && c.totalTickets && !st, maxTH = H - 24 - (150 + 34 + 104 + 88 + (hasProg ? 66 : 0));
+  do { x.font = `400 ${fs}px "Russo One", Impact, sans-serif`; lines = wrap(words, RW); fs -= 2; } while ((lines.length > 3 || lines.length * (fs + 2) * 1.02 > maxTH || lines.some(l => x.measureText(l).width > RW)) && fs > 28);
+  fs += 3; x.font = `400 ${fs}px "Russo One", Impact, sans-serif`; let y = 150 + fs * .82;
+  const tg = x.createLinearGradient(0, 150, 0, 150 + fs * lines.length); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#c9d4ff');
+  x.save(); x.shadowColor = 'rgba(31,91,255,.6)'; x.shadowBlur = 18; x.fillStyle = tg; lines.forEach((l, i) => x.fillText(l, L, y + i * fs * 1.02)); x.restore();
+  y += (lines.length - 1) * fs * 1.02 + 34;
+  // price pill
+  const priceTxt = c.type === 'free' ? 'FREE ENTRY' : '£' + (c.price / 100).toFixed(2); x.font = '400 54px "Russo One", Impact, sans-serif'; const pw = x.measureText(priceTxt).width + 56;
+  const pg = x.createLinearGradient(0, y, 0, y + 78); pg.addColorStop(0, '#ffe680'); pg.addColorStop(1, '#d69a00'); x.save(); x.shadowColor = 'rgba(255,196,0,.55)'; x.shadowBlur = 26; x.fillStyle = pg; x.beginPath(); x.roundRect(L, y, pw, 78, 39); x.fill(); x.restore();
+  x.fillStyle = '#1a1000'; x.fillText(priceTxt, L + 28, y + 59);
+  if (c.type !== 'free') { x.fillStyle = '#dfe5ff'; x.font = '800 22px Inter, Arial, sans-serif'; x.fillText('PER TICKET', L + pw + 16, y + 34); x.fillStyle = '#9fb0e8'; x.font = '700 18px Inter, Arial, sans-serif'; x.fillText(c.totalTickets && !c.unlimited ? `only ${Number(c.totalTickets).toLocaleString('en-GB')} tickets` : 'drawn live', L + pw + 16, y + 60); }
+  y += 104;
+  // countdown / urgency box
+  const ends = c.endsAt ? new Date(c.endsAt) : null, soldish = !!st;
+  const cd = soldish ? (c.status === 'drawn' ? '🏆 WINNER DRAWN LIVE' : '🔴 DRAWN LIVE ON FACEBOOK SOON') : ends ? '⏳ ENDS ' + ends.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }).toUpperCase() + ' · ' + ends.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }).toUpperCase().replace(':00', '') : '🔥 DRAWN THE MOMENT IT SELLS OUT';
+  x.fillStyle = 'rgba(255,255,255,.07)'; x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 2; x.beginPath(); x.roundRect(L, y, RW, 66, 16); x.fill(); x.stroke();
+  x.fillStyle = '#fff'; x.font = '900 27px Inter, Arial, sans-serif'; let cdt = cd; while (x.measureText(cdt).width > RW - 36 && x.font) { x.font = x.font.replace(/(\d+)px/, (m, n) => (n - 1) + 'px'); } x.fillText(cdt, L + 18, y + 43); y += 88;
+  // progress / tickets left
+  if (!c.unlimited && c.totalTickets && !soldish) { const pct = Math.min(100, c.pct || 0); x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.roundRect(L, y, RW, 22, 11); x.fill();
+    const bg2 = x.createLinearGradient(L, 0, L + RW, 0); bg2.addColorStop(0, '#1f5bff'); bg2.addColorStop(1, '#ff1f3d'); x.fillStyle = bg2; x.beginPath(); x.roundRect(L, y, Math.max(22, RW * pct / 100), 22, 11); x.fill();
+    x.font = '900 24px Inter, Arial, sans-serif'; x.fillStyle = left <= 25 ? '#ff6a80' : '#fff'; x.fillText(left <= 25 ? `🔥 ONLY ${left} LEFT!` : `${Math.round(pct)}% SOLD`, L, y + 56); x.textAlign = 'right'; x.fillStyle = '#9fb0e8'; x.font = '700 20px Inter, Arial, sans-serif'; x.fillText(`${Number(left).toLocaleString('en-GB')} of ${Number(c.totalTickets).toLocaleString('en-GB')} left`, R, y + 56); x.textAlign = 'left'; }
+  // footer bar
+  const fb = x.createLinearGradient(0, 0, W, 0); fb.addColorStop(0, '#1f5bff'); fb.addColorStop(.5, '#ffffff'); fb.addColorStop(1, '#e0102a'); x.fillStyle = fb; x.fillRect(0, H - 8, W, 8); x.fillRect(0, 0, W, 6);
+  return cv;
+}
+let SITE_URL = '', ogBusy = false;
+window.serDrawOg = drawOg; // lets the owner preview a share image from the console
+setInterval(async () => { try { if (typeof can === 'function' && can('write') && !ogBusy) refreshOg(await api('/api/admin/comps')); } catch { } }, 10 * 60e3);
+async function refreshOg(list, force) {
+  if (ogBusy) return; ogBusy = true;
+  try { if (!SITE_URL) { try { SITE_URL = (await api('/api/admin/settings')).siteUrl || ''; } catch { } }
+    for (const c of list.filter(c => ['live', 'soldout', 'ended', 'drawing', 'drawn', 'scheduled'].includes(c.status) && (force || c.ogSig !== ogSig(c)))) {
+      try { const cv = await drawOg(c), url = (await api('/api/admin/upload', { dataUrl: cv.toDataURL('image/jpeg', .9) })).url; await api(`/api/admin/comps/${c.id}/og`, { url, sig: ogSig(c) }); c.ogImage = url; c.ogSig = ogSig(c); } catch (e) { console.warn('share image', c.title, e.message); }
+    } } finally { ogBusy = false; }
+}
+async function shareDlg(id) {
+  const c = (cache.comps || []).find(x => x.id === id); if (!c) return; if (!SITE_URL) { try { SITE_URL = (await api('/api/admin/settings')).siteUrl || ''; } catch { } }
+  const link = `${(SITE_URL || location.origin).replace(/\/+$/, '')}/c/${c.id}`;
+  openDlg(`<button class="x" data-close>×</button><h3 class="d">🔗 Share link</h3><p class="muted" style="margin:4px 0 10px">Post this link on Facebook or WhatsApp – the preview shows this picture with the prize, price, closing time and tickets left.</p>
+    <div id="ogPrev" style="border-radius:12px;overflow:hidden;background:#000;aspect-ratio:1200/630;display:grid;place-items:center;color:#888">Making preview…</div>
+    <div class="row" style="margin-top:12px;gap:8px"><input readonly value="${esc(link)}" id="ogLink" style="flex:1"><button class="btn" id="ogCopy">Copy link</button></div>
+    <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><a class="btn ghost sm" id="ogDl" download="${esc(c.title.replace(/[^a-z0-9]+/gi, '-'))}-share.jpg">⬇ Download picture</a><a class="btn ghost sm" href="https://developers.facebook.com/tools/debug/?q=${encodeURIComponent(link)}" target="_blank" rel="noopener">↻ Refresh Facebook’s preview</a></div>`, 'wide');
+  const cv = await drawOg(c); cv.style.width = '100%'; cv.style.display = 'block'; $('#ogPrev').replaceChildren(cv); $('#ogDl').href = cv.toDataURL('image/jpeg', .92);
+  $('#ogCopy').onclick = () => { navigator.clipboard?.writeText(link); toast('Link copied – paste it into your post'); };
+  if (c.ogSig !== ogSig(c)) refreshOg([c], true);
+}
+
 // ================= EMAIL MARKETING =================
 async function vMarketing() {
   const D = await api('/api/admin/marketing'); let pick = new Set();
@@ -283,6 +359,7 @@ async function vMarketing() {
 // ================= COMPETITIONS =================
 async function vComps() {
   const list = await api('/api/admin/comps'); cache.comps = list;
+  setTimeout(() => { $$('[data-ogshare]').forEach(bt => bt.onclick = () => shareDlg(bt.dataset.ogshare)); if (can('write')) refreshOg(list); }, 0);
   setTimeout(() => $$('[data-mementer]').forEach(bt => bt.onclick = () => confirmDlg('Enter all club members?', '<p>Every active member gets a free ticket in this competition (anyone who already has one is skipped). They’re emailed their ticket number.</p>', 'Enter members', async () => { try { const r = await api(`/api/admin/comps/${bt.dataset.mementer}/members-enter`, { qty: 1 }); toast(`👑 ${r.entered} members entered`); route(); } catch (e) { toast(e.message); } })), 0);
   const order = { live: 0, soldout: 1, ended: 1, drawing: 2, hidden: 3, closed: 4, drawn: 5 };
   list.sort((a, b) => order[a.status] - order[b.status]);
@@ -291,7 +368,7 @@ async function vComps() {
     <b>${esc(c.title)}</b><div style="margin:4px 0"><span class="badge2 b-${c.status}">${c.status}</span> ${c.type === 'free' ? '<span class="badge2 b-free">free</span>' : ''} ${c.featured ? '<span class="badge2 b-drawing">featured</span>' : ''} ${c.eligibility === 'kent' ? '<span class="badge2 b-closed">Kent only</span>' : ''} ${c.appOnly ? '<span class="badge2 b-drawing">📱 app only</span>' : ''} ${c.gameMode && c.gameMode !== 'standard' ? `<span class="badge2 b-free">${{ duck: '🦆 duck race', race: '🏁 race', banker: '💼 banker', hilo: '🃏 higher or lower' }[c.gameMode]}</span>` : ''}</div>
     <small class="muted">${esc(c.category)} · ${c.type === 'free' ? (c.maxPerPerson ? c.maxPerPerson + ' free each' : 'free, no limit') : gbp(c.price)} · ${c.ticketMode === 'pick' ? 'pick numbers' : 'random numbers'} · ${c.endsAt ? 'ends ' + dt(c.endsAt) : 'until sold out'}</small>
     <div class="prog" style="margin-top:8px"><i style="width:${c.pct}%"></i></div><small class="muted">${c.unlimited ? `${c.confirmed} entries · open-ended` : `${c.confirmed} confirmed · ${c.pending} pending · ${c.available} left of ${c.totalTickets}`}</small></div></div>
-    <div class="act"><a class="btn ghost sm" href="#comp-edit-${c.id}">Edit</a>${['soldout', 'ended', 'drawing'].includes(c.status) ? `<a class="btn sm" href="#draw-${c.id}">🎡 Draw</a>` : c.status === 'drawn' ? `<a class="btn ghost sm" href="#draw-${c.id}">Winners</a>` : ''}<a class="btn ghost sm" href="./#comp-${c.id}" target="_blank" rel="noopener">View ↗</a>${c.membersOnly && c.status === 'live' ? `<button class="btn ghost sm" data-mementer="${c.id}">👑 Enter all members</button>` : ''}</div></div>`).join('')}</div>`
+    <div class="act"><a class="btn ghost sm" href="#comp-edit-${c.id}">Edit</a>${['soldout', 'ended', 'drawing'].includes(c.status) ? `<a class="btn sm" href="#draw-${c.id}">🎡 Draw</a>` : c.status === 'drawn' ? `<a class="btn ghost sm" href="#draw-${c.id}">Winners</a>` : ''}<a class="btn ghost sm" href="./#comp-${c.id}" target="_blank" rel="noopener">View ↗</a><button class="btn ghost sm" data-ogshare="${c.id}">🔗 Share link</button>${c.membersOnly && c.status === 'live' ? `<button class="btn ghost sm" data-mementer="${c.id}">👑 Enter all members</button>` : ''}</div></div>`).join('')}</div>`
     : '<div class="empty">No competitions yet. <a href="#comp-edit-new">Create your first one</a>.</div>'}`;
 }
 // stats bar shown at the top of every competition's admin pages
@@ -1002,6 +1079,11 @@ async function vSettings() {
     <div class="ntf-grid"><label class="switch"><input type="checkbox" id="nDraw" ${s.drawAlerts !== false ? 'checked' : ''}> 🔥 “Sold out – you’re in the draw” + live draw time emails to entrants</label>
     <label class="switch"><input type="checkbox" id="nBask" ${s.basketEmails !== false ? 'checked' : ''}> 🛒 Basket reminders (opted-in customers, max 1 a day)</label></div>
     <p class="muted" style="font-size:13px;margin-bottom:0">Draw times come from <b>App &amp; alerts → Next live draw</b> – pick the competition and time and entrants are emailed straight away, then again an hour before.</p></div>
+  <div class="card" style="margin-bottom:14px"><h3>💰 Sales boosters</h3>
+    <label class="switch"><input type="checkbox" id="oOn" ${s.offerOn !== false ? 'checked' : ''}> ⚡ One-tap offer after checkout – add more tickets to the same order at a discount</label>
+    <div class="formgrid"><div><label>Extra tickets</label><input id="oQty" type="number" min="1" max="20" value="${s.offerQty || 3}"></div><div><label>Discount %</label><input id="oPct" type="number" min="5" max="80" value="${s.offerPct || 30}"></div><div><label>Offer lasts (minutes)</label><input id="oMin" type="number" min="2" max="60" value="${s.offerMins || 10}"></div></div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="uOn" ${s.urgentAlerts !== false ? 'checked' : ''}> 🔥 “Only X left” alert to everyone who has entered before (push + email to opted-in)</label>
+    <div class="formgrid"><div><label>Send when this % is sold</label><input id="uPct" type="number" min="50" max="99" value="${s.urgentPct || 90}"></div><div class="hint" style="align-self:end">Once per competition.</div></div></div>
   <div class="card" style="margin-bottom:14px"><h3>👑 Elite Club (members)</h3><p class="muted" style="margin-top:0;font-size:13px">Members-only draws. While this is off, members-only competitions are hidden from the site. Add members from their customer page.</p>
     <label class="switch"><input type="checkbox" id="cOn" ${s.clubOn ? 'checked' : ''}> Club switched on</label>
     <div class="formgrid"><div><label>Club name</label><input data-k="clubName" value="${esc(s.clubName || 'Elite Club')}"></div><div><label>Monthly price (£, shown to customers)</label><input id="cPr" type="number" step="0.01" min="0" value="${((s.clubPrice || 0) / 100).toFixed(2)}"></div>
@@ -1016,6 +1098,7 @@ async function vSettings() {
     bar.onclick = e => { const b = e.target.closest('[data-stab-go]'); if (b) show(b.dataset.stabGo); };
     let k0 = 'pay'; try { k0 = sessionStorage.getItem('ser_stab') || 'pay'; } catch { } show(k0); }
   $('#sf').onsubmit = async e => { e.preventDefault(); const b = {}; $$('[data-k]').forEach(i => b[i.dataset.k] = i.value); b.dcmsCode = $('#sDcms').checked; b.postalOn = $('#sPostal').checked; b.uniquePence = $('#sUP').checked; b.bankDiscount = parseFloat($('#sBankD').value) || 0; b.strikesOn = $('#sStk').checked; b.strikeLimit = +$('#sStkN').value; b.strikeBanDays = +$('#sStkD').value; b.strikeExpiryDays = +$('#sStkE').value; b.quickAddTarget = Math.round((parseFloat($('#sQAT').value) || 7.5) * 100); b.birthdayOn = $('#sBdOn').checked; b.remindersOn = $('#sRem').checked; b.birthdayCredit = Math.round((parseFloat($('#sBday').value) || 0) * 100);
+    b.offerOn = $('#oOn').checked; b.offerQty = +$('#oQty').value; b.offerPct = +$('#oPct').value; b.offerMins = +$('#oMin').value; b.urgentAlerts = $('#uOn').checked; b.urgentPct = +$('#uPct').value;
     b.drawAlerts = $('#nDraw').checked; b.basketEmails = $('#nBask').checked; b.clubOn = $('#cOn').checked; b.clubPrice = Math.round((parseFloat($('#cPr').value) || 0) * 100);
     b.notifyNew = $('#nNew').checked; b.notifyPaid = $('#nPaid').checked; b.notifyFree = $('#nFree').checked; b.notifyManual = $('#nMan').checked;
     b.eliteWeekly = $('#sElite').checked; b.eliteWeeklyPrize = $('#sEP').value; b.eliteWeeklyMin = Math.round((parseFloat($('#sEM').value) || 0) * 100); b.eliteWeeklyMethod = $('#sEX').value;

@@ -351,13 +351,16 @@ function serveIndex(req, res, compId) {
     const c = compId && db.comps.find(x => x.id === compId && x.status !== 'hidden');
     if (c) {
       const price = c.type === 'free' ? 'FREE to enter' : '£' + (c.price / 100).toFixed(2) + ' per entry';
-      title = `${c.title} | ${site}`; desc = `${price}${c.totalTickets ? ` · only ${Number(c.totalTickets).toLocaleString('en-GB')} tickets` : ''} · drawn live${c.endsAt ? ' · closes ' + new Date(c.endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}`;
-      if (c.image && !/^data:|\.svg$/i.test(c.image)) image = c.image.startsWith('http') ? c.image : origin + '/' + c.image.replace(/^\//, '');
+      const left = (() => { try { return app.compLeft(db, c); } catch { return null; } })();
+      title = `🏆 WIN ${c.title}${c.type === 'free' ? ' – FREE ENTRY' : ` – just £${(c.price / 100).toFixed(2)}`}`;
+      desc = [c.type === 'free' ? '🎁 FREE to enter' : `🎟️ ${price}`, ['soldout', 'ended', 'drawing'].includes(c.status) ? '🔴 SOLD OUT – drawn live soon' : c.status === 'drawn' ? '🏆 Winner drawn' : left != null && left > 0 && left <= Math.max(25, c.totalTickets * 0.2) ? `🔥 Only ${left} left` : c.totalTickets ? `Only ${Number(c.totalTickets).toLocaleString('en-GB')} tickets` : '', c.endsAt ? '⏳ Closes ' + new Date(c.endsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Europe/London' }) : '⏳ Drawn as soon as it sells out', `Drawn live on Facebook · ${site}`].filter(Boolean).join(' · ');
+      if (c.ogImage) image = origin + c.ogImage;
+      else if (c.image && !/^data:|\.svg$/i.test(c.image)) image = c.image.startsWith('http') ? c.image : origin + '/' + c.image.replace(/^\//, '');
       url = origin + '/c/' + c.id;
     }
     const tags = `<base href="/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="${escA(site)}"><meta property="og:title" content="${escA(title)}"><meta property="og:description" content="${escA(desc)}">
-<meta property="og:image" content="${escA(image)}"><meta property="og:url" content="${escA(url)}"><meta name="twitter:card" content="summary_large_image">${c ? `\n<meta name="ser-comp" content="${c.id}">` : ''}`;
+<meta property="og:image" content="${escA(image)}">${c && c.ogImage ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}<meta property="og:image:alt" content="${escA(title)}"><meta property="og:url" content="${escA(url)}"><meta name="twitter:card" content="summary_large_image">${c ? `\n<meta name="ser-comp" content="${c.id}">` : ''}`;
     const out = html.replace(/(href|src)="([a-z0-9-]+\.(?:css|js))"/g, `$1="$2?v=${BUILD}"`).replace('<!--OG-->', tags).replace(/<title>[^<]*<\/title>/, `<title>${escA(title)}</title>`);
     res.writeHead(200, { ...baseHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); res.end(out);
   });

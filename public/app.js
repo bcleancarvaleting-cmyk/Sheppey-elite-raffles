@@ -239,7 +239,7 @@ function toTop() { const h = document.documentElement, prev = h.style.scrollBeha
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 // ---- sharing with the customer's own referral code ----
 function refBase() { const base = (site.siteUrl || location.origin).replace(/\/+$/, ''), code = me?.referral?.code; return { base, code }; }
-function shareLink(compId) { const { base, code } = refBase(); return `${base}/${code ? '?ref=' + code : ''}${compId ? '#comp-' + compId : ''}`; }
+function shareLink(compId) { const { base, code } = refBase(); return `${base}/${compId ? 'c/' + compId : ''}${code ? '?ref=' + code : ''}`; }
 function waShareText(c, entered) {
   const { code } = refBase(), link = shareLink(c && c.id), rw = me?.referral?.reward;
   const head = c ? `🏆 ${entered ? 'I’ve just entered' : 'Check out'} *${c.title}* on ${site.siteName || 'Sheppey Elite Raffles'}!\n🎟️ ${c.type === 'free' ? 'It’s FREE to enter' : `Tickets only ${gbp2(c.price)}`} – drawn live on Facebook 🔴` : `👋 Have you tried ${site.siteName || 'Sheppey Elite Raffles'}? Local competitions from the Isle of Sheppey – cash, tech & more, all drawn live 🔴`;
@@ -1356,6 +1356,9 @@ function viewCheckout() {
       <div class="card-pay"><div class="cp-in"><span>💳</span><b>${gbp2(p.due)}</b><small>to pay by card</small><button class="btn lg block ring-glow" data-card="${p.id}">Pay by card</button><em>Secure card payment by DNA Payments</em></div></div>
       <h2 class="d sub-head">Your reserved tickets</h2>${itemCards(p.items, 'pending')}` : `
       <p class="lead-c">Your tickets are reserved and <span class="st pending">Pending</span>. Send the payment by bank transfer and <b>make sure you use the reference below</b> so we can match it.</p>
+      ${r.offer && Date.parse(r.offer.until) > Date.now() ? `<div class="offer-box" data-ob-until="${esc(r.offer.until)}"><div class="ob-tag">⚡ ONE-TIME OFFER</div>
+        <div class="ob-row"><span class="ob-img" style="${img(r.offer.image)}"></span><div class="ob-txt"><b>Add ${r.offer.qty} more tickets to ${esc(r.offer.title)}</b><span><s>${gbp2(r.offer.was)}</s> <em>${gbp2(r.offer.price)}</em> <i>SAVE ${r.offer.pct}%</i></span><small>Added to this order – same reference, one payment. Ends in <b class="ob-cd">--:--</b></small></div></div>
+        <button class="btn lg block ring-glow" data-addon="${r.offer.orderId}">YES – ADD ${r.offer.qty} TICKETS FOR ${gbp2(r.offer.price)}</button><button class="ob-no" data-addon-no>No thanks</button></div>` : ''}
       ${payTimer(p.expiresAt, true)}
       ${site.strikes ? `<p class="strk-note">⚠️ Please pay before the timer runs out – unpaid orders get a strike, and ${site.strikes.limit} strikes means a ${site.strikes.pause} pause from entering.</p>` : ''}
       ${p.bankDisc ? `<div class="bank-save"><span>🏦</span><div><b>You’ve saved ${gbp2(p.bankDisc)} by paying by bank transfer</b><small>We don’t pay card fees on bank transfers, so we pass that saving back to you – and it means more prizes and more donated to local charitable causes ❤️ That’s why your amount is <b>${gbp2(p.due)}</b> – please send that exact amount.</small></div></div>` : ''}
@@ -1374,6 +1377,11 @@ function viewCheckout() {
   </div>`;
   toTop();
   startPayTimers();
+  const ob = $('.offer-box'); if (ob) { const until = Date.parse(ob.dataset.obUntil), tk = () => { if (!ob.isConnected) return clearInterval(obT); const ms = until - Date.now(); if (ms <= 0) { clearInterval(obT); ob.remove(); return; } const m = Math.floor(ms / 6e4), s2 = Math.floor(ms / 1e3) % 60; ob.querySelector('.ob-cd').textContent = `${m}:${String(s2).padStart(2, '0')}`; }; const obT = setInterval(tk, 1000); tk();
+    ob.querySelector('[data-addon-no]').onclick = () => { ob.remove(); lastCheckout.offer = null; };
+    ob.querySelector('[data-addon]').onclick = async e => { const bt = e.currentTarget; bt.disabled = true;
+      try { const x = await api(`/api/orders/${bt.dataset.addon}/addon`, {}); lastCheckout = { ...lastCheckout, pending: x.pending, offer: null }; toast(`🎟️ Added! Your new tickets: #${x.added.join(', #')}`); viewCheckout(); try { me = await api('/api/me'); } catch { } }
+      catch (er) { toast(er.message, true); bt.disabled = false; } }; }
 }
 function payTimer(at, big) { return `<div class="paytimer ${big ? 'big' : ''}" data-until="${esc(at)}"><span class="pt-clock">⏱ <b>--:--:--</b></span><span>Please pay for your entries now to avoid them being resold</span></div>`; }
 let payTick = null;
