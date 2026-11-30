@@ -255,13 +255,33 @@ async function sendQueued() {
       try {
         const r = await fetch('https://api.resend.com/emails', {
           method: 'POST', headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: db.settings.emailFrom, to: [e.to], subject: e.subject, html: e.html, text: e.text })
+          body: JSON.stringify({ from: db.settings.emailFrom, to: String(e.to).split(/[,;]\s*/).filter(Boolean), subject: e.subject, html: e.html, text: e.text })
         });
         e.status = r.ok ? 'sent' : 'failed (' + r.status + ')';
       } catch (x) { e.status = 'failed (network)'; }
     }
     if (queued.length) save();
+    await sendCampaigns();
   } finally { sending = false; }
+}
+// marketing campaigns – up to 100 per Resend batch call, a few batches per tick
+const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function sendCampaigns() {
+  for (const c of (db.campaigns || []).filter(c => c.status === 'sending')) {
+    if (!RESEND_API_KEY || !db.settings.emailFrom) { c.status = 'not sent – email not set up'; save(); continue; }
+    for (let round = 0; round < 5 && c.queue.length; round++) {
+      const chunk = c.queue.slice(0, 100);
+      const payload = chunk.map(r => ({ from: db.settings.emailFrom, to: [r.e], subject: c.subject, html: c.html.replace(/\{\{FIRST\}\}/g, escH(r.f || 'there')).replace(/\{\{UNSUB\}\}/g, escH(r.u)),
+        headers: { 'List-Unsubscribe': `<${r.u}>` } }));
+      try {
+        const res = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (res.ok) c.sent += chunk.length; else if (res.status === 429) break; else { c.failed += chunk.length; c.lastError = 'Resend ' + res.status; }
+      } catch (x) { break; }
+      c.queue.splice(0, chunk.length); save();
+      await new Promise(r => setTimeout(r, 600));
+    }
+    if (!c.queue.length) { c.status = c.failed && !c.sent ? 'failed' : 'sent'; c.doneAt = new Date().toISOString(); save(); }
+  }
 }
 
 // ---------- http helpers ----------
@@ -383,7 +403,7 @@ async function handle(req, res) {
     if (r.setAdmin !== undefined) set.push(cookie(req, 'ser_a', r.setAdmin, { same: 'Strict', path: '/api/admin', age: 12 * 3600 }));
     if (r.setPreview !== undefined) set.push(cookie(req, 'ser_p', r.setPreview, { same: 'Strict', path: '/api', age: 12 * 3600 }));
     json(req, res, r.status, r.body, set.length ? { 'Set-Cookie': set } : {});
-    if (db.emails.some(e => e.status === 'queued')) sendQueued();
+    if (db.emails.some(e => e.status === 'queued') || (db.campaigns || []).some(c => c.status === 'sending')) sendQueued();
     return;
   }
 
@@ -399,7 +419,8 @@ async function handle(req, res) {
 }
 
 bootstrapAdmin().then(() => {
-  setInterval(() => { try { if (app.housekeeping(db)) save(); backup(); } catch (e) { console.error(e); } }, 60e3);
+  setInterval(() => { try { if (app.housekeeping(db)) save(); backup(); } catch (e) { console.error(e); } if (db.emails.some(e => e.status === 'queued') || (db.campaigns || []).some(c => c.status === 'sending')) sendQueued(); }, 60e3);
+  setInterval(() => { if ((db.campaigns || []).some(c => c.status === 'sending')) sendQueued(); }, 15e3);
   backup();
   const srv = http.createServer((req, res) => {
     handle(req, res).catch(e => { if (e.code !== 413 && e.code !== 400) console.error(e); if (!res.headersSent) json(req, res, e.code || 500, { error: e.code ? e.message : 'Something went wrong.' }); });

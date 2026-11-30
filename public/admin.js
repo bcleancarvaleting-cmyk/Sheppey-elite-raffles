@@ -53,8 +53,8 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['marketing', '📣', 'Email marketing'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
   const todo = D?.todo || {}, payN = (todo.withdrawals || 0) + (todo.ids || 0), live = !!D?.live;
@@ -102,6 +102,7 @@ async function route() {
     if (h === 'jackpot') return await vJackpot();
     if (h === 'hold') return await vHold();
     if (h === 'social') return vSocial();
+    if (h === 'marketing') return await vMarketing();
     if (h === 'app') return await vApp();
     if ((m = /^app-([a-f0-9]{16})$/.exec(h))) return await vApp(m[1]);
     if (h === 'donations') return await vDonations();
@@ -177,7 +178,11 @@ function chartSvg(c) {
 
 // ================= ORDERS =================
 async function vOrders() {
-  const all = await api('/api/admin/orders'); cache.orders = all;
+  const [all, RI] = await Promise.all([api('/api/admin/orders'), api('/api/admin/orders/remind-info').catch(() => null)]); cache.orders = all;
+  const waNum = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '44' + d.slice(1); return d.length >= 10 ? d : ''; };
+  const waLink = o => { const n = waNum(o.user?.phone); if (!n) return ''; const due = o.due ?? o.total, B = RI?.bank || {}, first = String(o.user?.name || '').split(' ')[0];
+    const msg = `Hi ${first}, it's ${RI?.siteName || 'Sheppey Elite Raffles'} 👋\n\nYour tickets for order ${o.ref} are still reserved but we haven't received your payment yet:\n${o.items.map(i => `• ${i.title} – #${i.tickets.join(', #')}`).join('\n')}\n\nPlease pay ${gbp(due)} by bank transfer:\nName: ${B.accountName || ''}\nSort code: ${B.sortCode || ''}\nAccount: ${B.accountNumber || ''}\nReference: ${o.ref}\n\n${o.expiresAt ? `They're held until ${new Date(o.expiresAt).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. ` : ''}Already paid? Thank you – ignore this and we'll confirm shortly. Good luck! 🍀`;
+    return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`; };
   const counts = s => all.filter(o => s === 'all' || o.status === s).length;
   const draw = () => {
     const q = ordQ.trim().toLowerCase();
@@ -190,7 +195,8 @@ async function vOrders() {
         return o.source === 'online' && !o.cardOnly && o.status !== 'confirmed' && due > 0 ? `<b class="to-pay">${gbp(due)}</b><br><small class="muted">to the penny</small>${bits.length ? `<br><small class="muted">${bits.join(' · ')}</small>` : ''}` : `<b>${o.total ? gbp(o.total) : '£0.00'}</b>${bits.length ? `<br><small class="muted">${bits.join(' · ')}</small>` : ''}`; })()}</td>
       <td class="muted">${dt(o.createdAt)}${o.status === 'pending' ? `<br><small>holds until ${dt(o.expiresAt)}</small>` : o.confirmedBy ? `<br><small>by ${esc(o.confirmedBy)}</small>` : ''}</td>
       <td><span class="st ${o.status}">${ST[o.status]}</span>${o.card?.problem ? `<br><small style="color:var(--red,#ff4d6d);font-weight:700">⚠️ ${esc(o.card.problem)}</small>` : ''}${o.card?.reported ? `<br><small style="color:var(--blue2);font-weight:700">💳 card ${o.card.verified ? 'paid' : 'reported – check DNA'}</small>` : ''}</td>
-      <td style="white-space:nowrap;text-align:right">${o.status === 'pending' ? `<button class="btn sm" data-confirm="${o.id}">Confirm order</button> <button class="btn ghost sm" data-cancel="${o.id}">Cancel</button>`
+      <td style="white-space:nowrap;text-align:right">${o.status === 'pending' ? `<button class="btn sm" data-confirm="${o.id}">Confirm order</button> <button class="btn ghost sm" data-cancel="${o.id}">Cancel</button>
+        ${o.source === 'online' && !o.cardOnly ? `<div class="chase">${waLink(o) ? `<a class="btn sm wa" href="${waLink(o)}" target="_blank" rel="noopener" data-wa="${o.id}">💬 WhatsApp</a>` : ''}${o.user?.email ? `<button class="btn ghost sm" data-chase="${o.id}">✉️ Email reminder</button>` : ''}</div>${o.reminders?.length ? `<small class="muted">Chased ${o.reminders.length}× · last ${o.reminders[o.reminders.length - 1].via} ${dt(o.reminders[o.reminders.length - 1].at)}</small>` : ''}` : ''}`
         : o.status === 'expired' || o.status === 'cancelled' ? `<button class="btn ghost sm" data-reopen="${o.id}">Reopen</button> <button class="btn sm" data-confirm="${o.id}">Confirm anyway</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No orders match.</td></tr>';
   };
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Orders</h1><div class="row"><button class="btn ghost" id="stmtBtn">🏦 Match bank statement</button><button class="btn" data-postal>+ Add postal entry</button></div></div>
@@ -200,6 +206,10 @@ async function vOrders() {
     <div class="card tw" style="padding:0"><table class="t ord-t"><thead><tr><th>Reference</th><th>Customer</th><th>Entries</th><th>Value</th><th>Placed</th><th>Status</th><th></th></tr></thead><tbody id="otb"></tbody></table></div>`;
   draw();
   $('#oq').oninput = e => { ordQ = e.target.value; draw(); };
+  $('#otb').addEventListener('click', async e => {
+    const w = e.target.closest('[data-wa]'); if (w) { api(`/api/admin/orders/${w.dataset.wa}/remind`, { via: 'whatsapp' }).then(r => { const o = all.find(x => x.id === w.dataset.wa); if (o) { o.reminders = r.reminders; draw(); } }).catch(() => { }); return; }
+    const c = e.target.closest('[data-chase]'); if (!c) return; c.disabled = true;
+    try { const r = await api(`/api/admin/orders/${c.dataset.chase}/remind`, { via: 'email' }); const o = all.find(x => x.id === c.dataset.chase); if (o) o.reminders = r.reminders; toast('✉️ Reminder emailed with bank details & tickets'); draw(); } catch (er) { toast(er.message); c.disabled = false; } });
   const sb = $('#stmtBtn'); if (sb) sb.onclick = stmtDialog;
 }
 function orderAction(id, act) {
@@ -223,6 +233,33 @@ async function postalDialog() {
   $('#pf').onsubmit = async e => { e.preventDefault();
     try { const o = await api('/api/admin/postal', { compId: $('#pc').value, first: $('#pfn').value, last: $('#pln').value, town: $('#pt').value, qty: $('#pq').value, email: $('#pe').value, phone: $('#pp').value, address: $('#pa').value });
       closeDlg(); toast(`Added ticket${o.items[0].tickets.length > 1 ? 's' : ''} #${o.items[0].tickets.join(', #')}`); route(); } catch (er) { $('#perr').textContent = er.message; } };
+}
+
+// ================= EMAIL MARKETING =================
+async function vMarketing() {
+  const D = await api('/api/admin/marketing'); let pick = new Set();
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">📣 Email marketing</h1></div>
+  <div class="cards2 even mk-top"><div class="card"><small class="muted">Opted in to emails</small><div style="font:800 34px Inter;color:var(--green,#22d36b)">${D.audience}</div><small class="muted">of ${D.total} customers · only people who ticked “send me offers” get these</small></div>
+    <div class="card"><small class="muted">Sending from</small><div style="font-weight:800;margin:6px 0">${esc(D.from || 'Not set – add in Settings')}</div><small class="muted">${D.siteUrl ? 'Images & links use ' + esc(D.siteUrl) : '⚠️ Set your Site address in Settings so images and links work'}</small></div></div>
+  <div class="mk-grid"><form class="card" id="mkf"><h3>Write your email</h3>
+    <label>Subject line</label><input id="mS" maxlength="150" placeholder="🔥 3 new prizes just dropped – £1,000 cash up for grabs!">
+    <label>Preview text <small class="muted">(the grey line after the subject in inboxes)</small></label><input id="mP" maxlength="150" placeholder="Tickets from 99p – they won’t last long">
+    <label>Headline</label><input id="mH" maxlength="150" placeholder="New prizes are live!">
+    <label>Message <small class="muted">“Hi [first name],” is added for you · blank line = new paragraph · **bold**</small></label><textarea id="mB" rows="7" placeholder="We've just launched three brand new competitions..."></textarea>
+    <label>Show competitions <small class="muted">(up to 6 – each gets its picture and an Enter button)</small></label>
+    <div class="mk-comps">${D.comps.map(c => `<label class="mk-c"><input type="checkbox" value="${c.id}"><span class="th" style="${img(c.image)}"></span><b>${esc(c.title)}</b><small>${c.type === 'free' ? 'FREE' : gbp(c.price)}</small></label>`).join('') || '<p class="muted">No live competitions.</p>'}</div>
+    <div class="formgrid"><div><label>Button text <small class="muted">(optional)</small></label><input id="mBt" maxlength="40" placeholder="SEE ALL COMPETITIONS"></div><div><label>Button link</label><input id="mBu" placeholder="${esc(D.siteUrl || 'https://')}"></div></div>
+    <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="mTest">✉️ Send test to me</button><button class="btn" id="mSend">📣 Send to ${D.audience} people</button></div><div class="err" id="mErr"></div></form>
+    <div class="card mk-prev"><h3>Live preview</h3><iframe id="mFrame" title="Email preview" sandbox="allow-same-origin"></iframe></div></div>
+  <div class="card" style="margin-top:14px"><h3>Sent emails</h3>${D.campaigns.length ? `<div class="tw"><table class="t"><thead><tr><th>Subject</th><th>Sent</th><th>By</th><th>Progress</th></tr></thead>${D.campaigns.map(c => `<tr><td><b>${esc(c.subject)}</b></td><td class="muted">${dt(c.at)}</td><td class="muted">${esc(c.by)}</td><td>${c.status === 'sending' ? `<span class="st pending">Sending ${c.sent}/${c.total}</span>` : c.status === 'sent' ? `<span class="st confirmed">Sent to ${c.sent}</span>${c.failed ? ` <small class="muted">${c.failed} failed</small>` : ''}` : `<span class="st expired">${esc(c.status)}</span>`}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nothing sent yet.</p>'}</div>`;
+  const body = () => ({ subject: $('#mS').value, preview: $('#mP').value, heading: $('#mH').value, body: $('#mB').value, compIds: [...pick], btnText: $('#mBt').value, btnUrl: $('#mBu').value });
+  let pt; const prev = () => { clearTimeout(pt); pt = setTimeout(async () => { const b = body(); if (!b.subject) b.subject = 'Preview'; if (!b.body && !b.compIds.length) b.body = 'Your message will appear here…'; try { const r = await api('/api/admin/marketing/preview', b); $('#mFrame').srcdoc = r.html; $('#mErr').textContent = ''; } catch (e) { $('#mErr').textContent = e.message; } }, 350); };
+  $('#mkf').addEventListener('input', prev);
+  $$('.mk-c input').forEach(i => i.onchange = () => { if (i.checked && pick.size >= 6) { i.checked = false; return toast('Up to 6 competitions'); } i.checked ? pick.add(i.value) : pick.delete(i.value); i.closest('.mk-c').classList.toggle('on', i.checked); prev(); });
+  $('#mTest').onclick = async () => { try { const r = await api('/api/admin/marketing/test', body()); toast(`Test sent to ${r.to}`); } catch (e) { $('#mErr').textContent = e.message; } };
+  $('#mkf').onsubmit = e => { e.preventDefault(); const b = body();
+    confirmDlg(`Send to ${D.audience} people?`, `<p>“<b>${esc(b.subject)}</b>” goes to everyone who opted in to offers. This can’t be undone – send yourself a test first if you haven’t.</p>`, `Yes – send to ${D.audience}`, async () => { try { const r = await api('/api/admin/marketing/send', b); toast(`📣 Sending to ${r.total} people…`); vMarketing(); } catch (er) { $('#mErr').textContent = er.message; } }); };
+  prev(); if (D.campaigns.some(c => c.status === 'sending')) setTimeout(() => location.hash === '#marketing' && vMarketing(), 8000);
 }
 
 // ================= COMPETITIONS =================
@@ -935,6 +972,12 @@ async function vSettings() {
     <label>Privacy policy</label><textarea data-k="privacyPolicy" rows="12">${esc(s.privacyPolicy || '')}</textarea>
     <div class="row" style="margin-top:10px"><a class="btn ghost sm" href="./#terms" target="_blank" rel="noopener">View terms ↗</a><a class="btn ghost sm" href="./#privacy" target="_blank" rel="noopener">View privacy ↗</a></div></div>
   <div class="card" style="margin-bottom:14px"><h3>Emails</h3><div class="formgrid">${f('emailFrom', 'Send emails from', 'Sheppey Elite Raffles <hello@yourdomain.co.uk>')}<div class="hint" style="align-self:end">Needs a verified domain on Resend and the RESEND_API_KEY on your server (see README).</div></div></div>
+  <div class="card" style="margin-bottom:14px"><h3>🔔 Order emails to us</h3><p class="muted" style="margin-top:0;font-size:13px">Get an email at your own address whenever orders come in – with the customer, phone, amount, reference and ticket numbers. Separate several addresses with commas.</p>
+    <label>Send order alerts to</label><input data-k="notifyEmail" type="text" value="${esc(s.notifyEmail || '')}" placeholder="orders@sheppeycomps.co.uk">
+    <div class="ntf-grid"><label class="switch"><input type="checkbox" id="nNew" ${s.notifyNew !== false ? 'checked' : ''}> 🛒 New orders (awaiting bank transfer)</label>
+    <label class="switch"><input type="checkbox" id="nPaid" ${s.notifyPaid !== false ? 'checked' : ''}> ✅ Paid automatically (card / credit)</label>
+    <label class="switch"><input type="checkbox" id="nFree" ${s.notifyFree ? 'checked' : ''}> 🎟️ Free entries</label>
+    <label class="switch"><input type="checkbox" id="nMan" ${s.notifyManual ? 'checked' : ''}> ✔️ Orders confirmed by staff</label></div></div>
   <button class="btn">Save settings</button><span class="err" id="serr" style="margin-left:12px"></span></form>`;
   dnaPanel();
   // group the cards into tabs – every field stays in the one form, so Save still saves the lot
@@ -945,6 +988,7 @@ async function vSettings() {
     bar.onclick = e => { const b = e.target.closest('[data-stab-go]'); if (b) show(b.dataset.stabGo); };
     let k0 = 'pay'; try { k0 = sessionStorage.getItem('ser_stab') || 'pay'; } catch { } show(k0); }
   $('#sf').onsubmit = async e => { e.preventDefault(); const b = {}; $$('[data-k]').forEach(i => b[i.dataset.k] = i.value); b.dcmsCode = $('#sDcms').checked; b.postalOn = $('#sPostal').checked; b.uniquePence = $('#sUP').checked; b.bankDiscount = parseFloat($('#sBankD').value) || 0; b.strikesOn = $('#sStk').checked; b.strikeLimit = +$('#sStkN').value; b.strikeBanDays = +$('#sStkD').value; b.strikeExpiryDays = +$('#sStkE').value; b.quickAddTarget = Math.round((parseFloat($('#sQAT').value) || 7.5) * 100); b.birthdayOn = $('#sBdOn').checked; b.remindersOn = $('#sRem').checked; b.birthdayCredit = Math.round((parseFloat($('#sBday').value) || 0) * 100);
+    b.notifyNew = $('#nNew').checked; b.notifyPaid = $('#nPaid').checked; b.notifyFree = $('#nFree').checked; b.notifyManual = $('#nMan').checked;
     b.eliteWeekly = $('#sElite').checked; b.eliteWeeklyPrize = $('#sEP').value; b.eliteWeeklyMin = Math.round((parseFloat($('#sEM').value) || 0) * 100); b.eliteWeeklyMethod = $('#sEX').value;
     try { await api('/api/admin/settings', b); toast('Settings saved'); $('#serr').textContent = ''; } catch (er) { $('#serr').textContent = er.message; } };
 }

@@ -1551,6 +1551,7 @@ async function viewAccount(tab) {
       <label>Address</label><input id="dA1" value="${esc(a.line1)}" required><input id="dA2" value="${esc(a.line2)}" placeholder="Address line 2 (optional)" style="margin-top:8px">
       <div class="row2"><div><label>Town</label>${townPicker('dT', a.town)}</div><div><label>Postcode</label><input id="dPc" value="${esc(a.postcode)}" required></div></div>
       <button class="btn lg block" style="margin-top:18px">Save details</button><div class="err" id="dErr"></div></form>
+      <div class="panel" style="margin-top:14px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>📣 News &amp; new prizes by email</b><br><small class="muted">Be first to hear about new competitions, offers and updates. Unsubscribe any time.</small></div><label class="af-chk" style="margin:0"><input type="checkbox" id="mkOn" ${me.user.marketing ? "checked" : ""}><i></i><span>On</span></label></div>
       <form class="panel form2" id="pwForm" style="margin-top:14px"><h2 class="d sub-head" style="margin-top:0">Change password</h2>
       <div class="row2"><div><label>Current password</label><input type="password" id="pC" required autocomplete="current-password"></div><div><label>New password</label><input type="password" id="pN" minlength="8" required autocomplete="new-password"></div></div>
       <button class="btn ghost block" style="margin-top:16px">Update password</button><div class="err" id="pErr"></div></form>
@@ -1579,6 +1580,7 @@ function appCard(counted) {
 function wireAccount(tab) {
   wireTownPickers();
   const on = (id, fn) => { const f = $(id); if (f) f.onsubmit = async e => { e.preventDefault(); const er = f.querySelector('.err'); er.textContent = ''; const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true; try { await fn(); } catch (x) { er.textContent = x.message; } if (btn && btn.isConnected) btn.disabled = false; }; };
+  const mk = $('#mkOn'); if (mk) mk.onchange = async () => { try { const r = await api('/api/me/marketing', { on: mk.checked }); me.user.marketing = r.marketing; toast(r.marketing ? '📣 You’re on the list for new prizes' : 'You won’t get marketing emails'); } catch (e) { mk.checked = !mk.checked; toast(e.message); } };
   on('#detForm', async () => { await api('/api/me', { first: $('#dF').value, last: $('#dL').value, phone: $('#dP').value, ...($('#dBd') ? { bday: $('#dBd').value && $('#dBm').value ? `${$('#dBd').value}-${$('#dBm').value}` : '' } : {}), address: { line1: $('#dA1').value, line2: $('#dA2').value, town: $('#dT').value, postcode: $('#dPc').value } }); toast('Details saved'); viewAccount('details'); });
   on('#pwForm', async () => { await api('/api/me/password', { current: $('#pC').value, next: $('#pN').value }); $('#pwForm').reset(); toast('Password updated'); });
   on('#poForm', async () => { await api('/api/me/payout', { name: $('#poN').value, sortCode: $('#poS').value, accountNumber: $('#poA').value, password: $('#poP').value }); toast('Bank details saved securely'); viewAccount('payouts'); });
@@ -1839,6 +1841,8 @@ async function route() {
   if (h === 'protection' || h === 'fair-draws') return viewProtection();
   if ((m = /^reset-([a-f0-9]{48})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home'); return resetDialog(m[1]); }
   if ((m = /^verify-([a-f0-9]{48})$/.exec(h))) return doVerify(m[1]);
+  if ((m = /^unsub-([a-f0-9]{16})-([a-f0-9]{24})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home');
+    try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
   if ((m = /^account(?:-(tickets|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);

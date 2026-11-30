@@ -407,23 +407,48 @@
     const bankOf = s => ({ bankName: s.bankName, accountName: s.accountName, sortCode: s.sortCode, accountNumber: s.accountNumber });
 
     // ---------- emails ----------
-    function wrapEmail(db, title, bodyHtml) {
-      const s = db.settings;
-      return `<!doctype html><html><body style="margin:0;background:#060b1d;font-family:Arial,Helvetica,sans-serif;color:#e9edf8">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#060b1d;padding:24px 0"><tr><td align="center">
-<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#0c1430;border:1px solid #23305e;border-radius:14px;overflow:hidden">
-<tr><td style="background:linear-gradient(90deg,#1747ff,#e0102a);padding:18px 24px;font-size:20px;font-weight:bold;color:#fff;letter-spacing:.5px">${esc(s.siteName)}</td></tr>
-<tr><td style="padding:24px"><h2 style="margin:0 0 14px;color:#fff;font-size:20px">${esc(title)}</h2>${bodyHtml}
-<p style="color:#8f9ac0;font-size:12px;margin-top:28px;border-top:1px solid #23305e;padding-top:14px">Prizes are won when competitions sell out. ${s.facebookUrl ? `Join our <a style="color:#7fa2ff" href="${esc(s.facebookUrl)}">${esc(s.facebookGroupName)}</a> and invite your friends. ` : ''}${s.contactEmail ? 'Questions? ' + esc(s.contactEmail) : ''}</p>
-</td></tr></table></td></tr></table></body></html>`;
+    const absUrl = (db, u) => { if (!u) return ''; if (/^https?:\/\//.test(u)) return u; const b = (db.settings.siteUrl || '').replace(/\/+$/, ''); return b && u.startsWith('/') ? b + u : b && !/^data:/.test(u) ? b + '/' + u.replace(/^\.?\//, '') : ''; };
+    const emailImg = (db, u) => /\.svg($|\?)/i.test(u || '') ? '' : absUrl(db, u);
+    function wrapEmail(db, title, bodyHtml, opt = {}) {
+      const s = db.settings, logo = absUrl(db, '/logo.jpg'), site = (s.siteUrl || '').replace(/\/+$/, '');
+      return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${esc(title)}</title></head><body style="margin:0;padding:0;background:#050918;font-family:'Segoe UI',Roboto,Arial,Helvetica,sans-serif;color:#e9edf8">
+${opt.pre ? `<div style="display:none;max-height:0;overflow:hidden">${esc(opt.pre)}</div>` : ''}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050918;padding:20px 0"><tr><td align="center" style="padding:0 10px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#0b1230;border:1px solid #26336a;border-radius:18px;overflow:hidden">
+<tr><td style="height:5px;background:#1f5bff;background:linear-gradient(90deg,#1f5bff,#ffffff,#e0102a);font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td align="center" style="padding:22px 24px 14px;background:#0a1028;background:radial-gradient(120% 100% at 50% 0%,#1b2a6b 0%,#0a1028 70%)">
+${logo ? `<a href="${esc(site || '#')}"><img src="${esc(logo)}" width="96" height="96" alt="${esc(s.siteName)}" style="display:block;width:96px;height:96px;border-radius:50%;border:3px solid #ffd84d"></a>` : ''}
+<div style="margin-top:10px;font-size:13px;font-weight:800;letter-spacing:3px;color:#ffd84d;text-transform:uppercase">${esc(s.siteName)}</div></td></tr>
+<tr><td style="padding:8px 26px 26px"><h1 style="margin:6px 0 16px;color:#ffffff;font-size:24px;line-height:1.25;text-align:center">${esc(title)}</h1>
+<div style="font-size:15px;line-height:1.6;color:#dfe5f7">${bodyHtml}</div></td></tr>
+<tr><td style="padding:18px 26px;background:#070c22;border-top:1px solid #26336a;color:#8f9ac0;font-size:12px;line-height:1.6;text-align:center">
+${site ? `<a href="${esc(site)}" style="color:#ffd84d;font-weight:700;text-decoration:none">${esc(site.replace(/^https?:\/\//, ''))}</a><br>` : ''}
+Prizes are drawn live once competitions sell out. ${s.facebookUrl ? `Join our <a style="color:#7fa2ff" href="${esc(s.facebookUrl)}">${esc(s.facebookGroupName || 'Facebook group')}</a>. ` : ''}${s.contactEmail ? 'Questions? <a style="color:#7fa2ff" href="mailto:' + esc(s.contactEmail) + '">' + esc(s.contactEmail) + '</a>' : ''}
+${opt.unsub ? `<br><br><a href="${opt.unsub}" style="color:#8f9ac0">Unsubscribe from offers and news</a>` : ''}</td></tr>
+</table></td></tr></table></body></html>`;
+    }
+    const emailBtn = (href, label, bg = '#e0102a') => `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto"><tr><td style="border-radius:12px;background:${bg}"><a href="${esc(href)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:800;color:#ffffff;text-decoration:none;letter-spacing:.5px">${label}</a></td></tr></table>`;
+    function statusBanner(state) {
+      const S = { pending: ['#ff9f1a', '#1a1000', '⏳ PENDING – AWAITING PAYMENT'], confirmed: ['#16a34a', '#ffffff', '✅ CONFIRMED – GOOD LUCK!'] }[state];
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px"><tr><td align="center" style="background:${S[0]};color:${S[1]};border-radius:12px;padding:12px;font-size:15px;font-weight:900;letter-spacing:1px">${S[2]}</td></tr></table>`;
+    }
+    function ticketsBlock(db, items, state) {
+      const [bg, fg] = state === 'pending' ? ['#ff9f1a', '#1a1000'] : ['#16a34a', '#ffffff'];
+      return items.map(i => { const c = db.comps.find(x => x.id === i.compId), im = c && emailImg(db, c.image);
+        const chips = i.tickets.map(t => `<span style="display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:9px;background:${bg};color:${fg};font-weight:900;font-size:15px;font-family:'Courier New',monospace;letter-spacing:.5px">#${t}</span>`).join('');
+        return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px;overflow:hidden">
+${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="display:block;width:100%;height:auto;max-height:320px;object-fit:cover"></td></tr>` : ''}
+<tr><td style="padding:14px 16px 6px"><div style="font-size:17px;font-weight:800;color:#ffffff">${esc(i.title)}</div>
+<div style="font-size:13px;color:#a9b4d8;margin:2px 0 10px">${i.qty} ticket${i.qty === 1 ? '' : 's'}${i.bonus ? ` (incl. ${i.bonus} free)` : ''} · ${i.unit ? gbp(i.unit) + ' each' : 'FREE'}</div>
+<div style="font-size:11px;font-weight:800;letter-spacing:2px;color:${bg};margin-bottom:6px">YOUR TICKET NUMBER${i.tickets.length === 1 ? '' : 'S'}</div>${chips}</td></tr></table>`; }).join('');
     }
     function itemsTable(items, colour) {
-      return `<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;margin:12px 0;font-size:14px">${items.map(i => `<tr style="border-bottom:1px solid #23305e"><td style="color:#fff"><b>${esc(i.title)}</b><br><span style="color:${colour}">Tickets: ${i.tickets.map(t => '#' + t).join(', ')}</span></td><td align="right" style="color:#fff;white-space:nowrap">${i.qty} × ${i.unit ? gbp(i.unit) : 'FREE'}</td></tr>`).join('')}</table>`;
+      return `<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;margin:12px 0;font-size:14px">${items.map(i => `<tr style="border-bottom:1px solid #23305e"><td style="color:#fff"><b>${esc(i.title)}</b><br>${i.tickets.map(t => `<span style="display:inline-block;margin:4px 4px 0 0;padding:4px 8px;border-radius:7px;background:${colour};color:${colour === '#22d36b' ? '#fff' : '#1a1000'};font-weight:800">#${t}</span>`).join('')}</td><td align="right" style="color:#fff;white-space:nowrap">${i.qty} × ${i.unit ? gbp(i.unit) : 'FREE'}</td></tr>`).join('')}</table>`;
     }
     function bankHtml(db, ref, total) {
       const s = db.settings;
       const row = (k, v) => `<tr><td style="color:#8f9ac0;padding:6px 0">${k}</td><td align="right" style="color:#fff;font-weight:bold;padding:6px 0">${esc(v || '—')}</td></tr>`;
-      return `<table width="100%" cellpadding="0" cellspacing="0" style="background:#060b1d;border:2px solid #ff9f1a;border-radius:10px;padding:10px 14px;margin:14px 0">${row('Amount', gbp(total))}${row('Account name', s.accountName)}${row('Sort code', s.sortCode)}${row('Account number', s.accountNumber)}${s.bankName ? row('Bank', s.bankName) : ''}${row('Reference', ref)}</table>`;
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#060b1d;border:2px solid #ff9f1a;border-radius:14px;padding:12px 16px;margin:14px 0"><tr><td colspan="2" style="color:#ff9f1a;font-size:12px;font-weight:900;letter-spacing:2px;padding-bottom:6px">🏦 PAY BY BANK TRANSFER</td></tr>${row('Amount', gbp(total))}${row('Account name', s.accountName)}${row('Sort code', s.sortCode)}${row('Account number', s.accountNumber)}${s.bankName ? row('Bank', s.bankName) : ''}${row('Reference', ref)}</table>`;
     }
     function queueEmail(db, to, subject, kind, html, textBody) {
       if (!to) return;
@@ -444,20 +469,37 @@
         <p>Free competitions are added to your account straight away – no payment needed.</p>`),
         `Welcome ${u.first}! Pick a competition, check out, pay by bank transfer using your unique reference. Entries show pending until we confirm payment. Prizes are drawn once competitions sell out.`);
     }
+    function notifyAdmin(db, kind, o, u) {
+      const s = db.settings, to = String(s.notifyEmail || '').trim(); if (!to) return;
+      const on = { new: s.notifyNew !== false, paid: s.notifyPaid !== false, free: !!s.notifyFree, manual: !!s.notifyManual }[kind]; if (!on) return;
+      const due = o.due ?? o.total, name = u ? fullName(u) : (entrantOf(db, o).name || 'Postal entry'), phone = u ? u.phone : o.postal?.phone, town = u ? u.address?.town : o.postal?.town;
+      const head = { new: `🛒 New order ${o.ref} – ${gbp(due)} awaiting payment`, paid: `✅ Paid: ${o.ref} – ${gbp(o.total)}${o.confirmedBy ? ' (' + o.confirmedBy + ')' : ''}`, free: `🎟️ Free entry ${o.ref}`, manual: `✔️ Confirmed ${o.ref} by ${o.confirmedBy}` }[kind];
+      const wa = waNumber(phone), row = (k, v) => v ? `<tr><td style="color:#8f9ac0;padding:5px 0">${k}</td><td align="right" style="color:#fff;font-weight:700;padding:5px 0">${v}</td></tr>` : '';
+      queueEmail(db, to, head, 'admin-' + kind, wrapEmail(db, head, `${statusBanner(o.status === 'confirmed' ? 'confirmed' : 'pending')}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#060b1d;border:1px solid #26336a;border-radius:12px;padding:10px 14px;margin-bottom:14px">${row('Customer', esc(name))}${row('Email', u ? `<a style="color:#7fa2ff" href="mailto:${esc(u.email)}">${esc(u.email)}</a>` : '')}${row('Phone', phone ? `${esc(phone)}${wa ? ` · <a style="color:#25d366" href="https://wa.me/${wa}">WhatsApp</a>` : ''}` : '')}${row('Town', esc(town || ''))}${row(o.status === 'confirmed' ? 'Paid' : 'To pay', `<span style="color:${o.status === 'confirmed' ? '#22d36b' : '#ff9f1a'}">${gbp(o.status === 'confirmed' ? o.total : due)}</span>`)}${row('Reference', `<span style="font-family:'Courier New',monospace">${esc(o.ref)}</span>`)}${o.expiresAt && o.status === 'pending' ? row('Held until', new Date(o.expiresAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' })) : ''}${row('Method', o.cardOnly ? 'Card' : o.source === 'online' ? 'Bank transfer' : o.source)}</table>
+        ${ticketsBlock(db, o.items, o.status === 'confirmed' ? 'confirmed' : 'pending')}`, { pre: `${name} · ${o.items.map(i => i.title + ' ×' + i.qty).join(', ')}` }),
+        `${head}
+${name} ${phone || ''} ${town || ''}
+` + o.items.map(i => `${i.title} ×${i.qty}: #${i.tickets.join(', #')}`).join('\n'));
+    }
+    const mkOk = u => !!u.marketing && !(u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now());
+    const waNumber = ph => { let d = String(ph || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '44' + d.slice(1); return d.length >= 10 ? d : ''; };
     function emailPending(db, u, o) {
+      if (!o.cardOnly) notifyAdmin(db, 'new', o, u);
       queueEmail(db, u.email, `Order ${o.ref} – payment needed`, 'pending', wrapEmail(db, `Order received – ${o.ref}`, `
-        <p>Thanks ${esc(u.first)}! Your tickets are reserved and <b style="color:#ff9f1a">pending</b>.</p>
+        ${statusBanner('pending')}<p>Thanks ${esc(u.first)}! Your tickets are reserved – they turn <b style="color:#22d36b">confirmed</b> as soon as we receive your payment.</p>
         <p><b>Please pay by bank transfer and make sure you use the correct reference</b>, or we can't match your payment:</p>
         ${bankHtml(db, o.ref, o.due ?? o.total)}${o.bankDisc ? `<p style="color:#22d36b">🏦 You've saved ${gbp(o.bankDisc)} by paying by bank transfer – we don't pay card fees on transfers, so we pass that back to you – and it means more prizes and more donated to local charitable causes. Please send the exact amount shown.</p>` : ''}${o.credit || o.cash ? `<p>${[o.credit ? `£${(o.credit / 100).toFixed(2)} credit` : '', o.cash ? `£${(o.cash / 100).toFixed(2)} cash balance` : ''].filter(Boolean).join(' and ')} was used – the amount above is what's left to pay.</p>` : ''}
-        ${itemsTable(o.items, '#ff9f1a')}
-        <p style="color:#8f9ac0;font-size:13px">Tickets are held until ${new Date(o.expiresAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. You'll get another email once your entries are confirmed.</p>`),
+        ${ticketsBlock(db, o.items, 'pending')}
+        <p style="color:#8f9ac0;font-size:13px">Tickets are held until ${new Date(o.expiresAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. You'll get another email once your entries are confirmed.</p>`, { pre: `Pay ${gbp(o.due ?? o.total)} with reference ${o.ref} to confirm your tickets` }),
         `Order ${o.ref}: pay ${gbp(o.due ?? o.total)} to ${db.settings.accountName} ${db.settings.sortCode} ${db.settings.accountNumber} using reference ${o.ref}.`);
     }
     function emailConfirmed(db, u, o) {
+      notifyAdmin(db, o.source === 'free' ? 'free' : /@/.test(o.confirmedBy || '') ? 'manual' : 'paid', o, u);
       queueEmail(db, u.email, o.source === 'free' ? 'Your free entries are confirmed' : `Entries confirmed – ${o.ref}`, 'confirmed', wrapEmail(db, o.source === 'free' ? 'Free entries confirmed ✅' : 'Entries confirmed ✅', `
-        <p>Good luck ${esc(u.first)}! ${o.source === 'free' ? 'Your free entries have been added.' : `We've received your payment for order <b>${o.ref}</b>.`} Your entries are now <b style="color:#22d36b">confirmed</b>:</p>
-        ${itemsTable(o.items, '#22d36b')}
-        <p>Draws happen live as soon as each competition sells out.</p>`),
+        ${statusBanner('confirmed')}<p>Good luck ${esc(u.first)}! ${o.source === 'free' ? 'Your free entries have been added.' : `We've received your payment for order <b>${o.ref}</b>.`} Your entries are now <b style="color:#22d36b">confirmed</b>:</p>
+        ${ticketsBlock(db, o.items, 'confirmed')}
+        <p style="text-align:center">Draws happen live as soon as each competition sells out – watch on our Facebook group.</p>`, { pre: 'Your entries are confirmed – good luck!' }),
         `Entries confirmed for ${o.ref}: ` + o.items.map(i => `${i.title} #${i.tickets.join(', #')}`).join('; '));
     }
     function emailWinner(db, email, first, c, w) {
@@ -910,6 +952,7 @@
         return ok({ user: publicUser(u) }, { dirty: true });
       }
       // ---- favourites, basket sync ----
+      if (p === '/api/me/marketing' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); u.marketing = !!b.on; if (u.marketing) u.consentAt = u.consentAt || iso(now()); return ok({ marketing: u.marketing }, { dirty: true }); }
       if (p === '/api/me/fav' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in to save favourites.');
         const id = str(b.compId, 16); if (!db.comps.some(c => c.id === id)) return err(404, 'Not found.');
@@ -926,6 +969,10 @@
       if (p === '/api/jackpot' && M === 'GET') {
         const d = await jpCommit(db); const J = db.jackpot || { history: [] };
         return ok({ now: jpPublic(db), history: (J.history || []).slice(0, 30).map(x => ({ round: x.round, amount: x.amount, at: x.at, startedAt: x.startedAt, name: x.name, town: x.town, ticket: x.ticket, compId: x.compId, comp: x.comp, entries: x.entries, pick: x.pick, commit: x.commit, salt: x.salt, dropAt: x.dropAt })) }, d ? { dirty: true } : undefined);
+      }
+      if (p === '/api/unsubscribe' && M === 'POST') {
+        const u = db.users.find(x => x.id === String(b.u || '')); if (!u || !u.unsubTok || String(b.t || '') !== u.unsubTok) return err(400, 'This unsubscribe link isn’t valid.');
+        const was = !!u.marketing; u.marketing = false; u.unsubAt = iso(now()); return ok({ ok: true, was, email: u.email.replace(/^(.).*(@.*)$/, '$1•••$2') }, { dirty: true });
       }
       if (p === '/api/hold/notify' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Log in or register so we know who to tell.'); u.holdNotify = true; return ok({ ok: true });
@@ -1209,7 +1256,7 @@
         if (/^\/api\/admin\/staff/.test(p) && !P.staff) return no('Only the owner can manage staff accounts.');
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
         if (!P.money) {
-          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot)/.test(p)) return no();
+          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
           if (/^\/api\/admin\/users\/[a-f0-9]{16}\/(credit|iddoc|identity|payout)/.test(p)) return no();
           if (/\/donation$/.test(p)) return no();
@@ -1295,9 +1342,47 @@
       if (p === '/api/admin/dashboard' && M === 'GET') return ok(dashboard(db));
 
       // ---- orders ----
+      if (p === '/api/admin/orders/remind-info' && M === 'GET') return ok({ siteName: s.siteName, siteUrl: s.siteUrl || '', bank: bankOf(s), hours: s.reservationHours || 12 });
+      if ((m = /^\/api\/admin\/orders\/([a-f0-9]{16})\/remind$/.exec(p)) && M === 'POST') {
+        const o = db.orders.find(x => x.id === m[1]); if (!o) return err(404, 'Order not found.');
+        const via = b.via === 'whatsapp' ? 'whatsapp' : 'email'; o.reminders = o.reminders || [];
+        if (via === 'email') { if (o.status !== 'pending') return err(400, 'Only unpaid orders can be chased.'); const u = o.userId && db.users.find(x => x.id === o.userId); if (!u) return err(400, 'No customer email for this order.');
+          const due = o.due ?? o.total, left = o.expiresAt ? Math.max(0, Math.round((Date.parse(o.expiresAt) - now()) / 36e5 * 10) / 10) : null;
+          queueEmail(db, u.email, `Reminder: your tickets for order ${o.ref} are waiting`, 'remind', wrapEmail(db, 'Your tickets are still reserved ⏳', `${statusBanner('pending')}<p>Hi ${esc(u.first)}, just a friendly reminder – we haven’t received your payment for order <b>${esc(o.ref)}</b> yet.${left !== null ? ` Your tickets are held for about <b>${left} more hour${left === 1 ? '' : 's'}</b>.` : ''}</p><p>Please pay <b>${gbp(due)}</b> using reference <b>${esc(o.ref)}</b>:</p>${bankHtml(db, o.ref, due)}${ticketsBlock(db, o.items, 'pending')}<p style="color:#8f9ac0;font-size:13px">Already paid? Thank you – ignore this email and we’ll confirm your entries as soon as it reaches us.</p>`, { pre: `Pay ${gbp(due)} with reference ${o.ref} to keep your tickets` }));
+        }
+        o.reminders.push({ at: iso(now()), by: admin.email, via }); log(`chased order by ${via}`, o.ref); return ok({ ok: true, reminders: o.reminders });
+      }
+      if (p === '/api/admin/marketing' && M === 'GET') {
+        const aud = db.users.filter(mkOk).length;
+        return ok({ audience: aud, total: db.users.length, from: s.emailFrom || '', siteUrl: s.siteUrl || '', comps: db.comps.filter(c => ['live', 'scheduled'].includes(c.status)).map(c => ({ id: c.id, title: c.title, image: c.image, price: c.price, type: c.type })),
+          campaigns: (db.campaigns || []).slice(0, 30).map(c => ({ id: c.id, subject: c.subject, at: c.at, by: c.by, total: c.total, sent: c.sent, failed: c.failed, status: c.status })) });
+      }
+      if (/^\/api\/admin\/marketing\/(preview|test|send)$/.test(p) && M === 'POST') {
+        const subject = str(b.subject, 150).trim(), heading = str(b.heading, 150).trim() || subject, body = text(b.body, 6000).trim(), btnText = str(b.btnText, 40).trim(), btnUrl = str(b.btnUrl, 300).trim();
+        const comps = (Array.isArray(b.compIds) ? b.compIds : []).slice(0, 6).map(id => db.comps.find(c => c.id === id)).filter(Boolean);
+        if (!subject || (!body && !comps.length)) return err(400, 'Add a subject and a message or at least one competition.');
+        if (btnUrl && !/^https:\/\//.test(btnUrl)) return err(400, 'Button link must start with https://');
+        const site = (s.siteUrl || '').replace(/\/+$/, '');
+        const paras = body.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`).join('');
+        const cards = comps.map(c => { const im = emailImg(db, c.image), link = site ? `${site}/#comp-${c.id}` : '';
+          return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px;overflow:hidden">${im ? `<tr><td><a href="${esc(link || '#')}"><img src="${esc(im)}" width="600" alt="${esc(c.title)}" style="display:block;width:100%;height:auto"></a></td></tr>` : ''}<tr><td style="padding:14px 16px"><div style="font-size:18px;font-weight:800;color:#fff">${esc(c.title)}</div><div style="color:#ffd84d;font-weight:800;margin-top:4px">${c.type === 'free' ? 'FREE to enter' : gbp(c.price) + ' per ticket'}</div>${link ? emailBtn(link, 'ENTER NOW →') : ''}</td></tr></table>`; }).join('');
+        const html = unsub => wrapEmail(db, heading, `<p>Hi {{FIRST}},</p>${paras}${cards}${btnText && (btnUrl || site) ? emailBtn(btnUrl || site, esc(btnText)) : ''}`, { pre: str(b.preview, 150) || heading, unsub });
+        const m2 = p.split('/').pop();
+        if (m2 === 'preview') return ok({ html: html('#').replace(/\{\{FIRST\}\}/g, 'Sam') });
+        if (m2 === 'test') { const to = str(b.to, 200).trim() || admin.email; queueEmail(db, to, '[TEST] ' + subject, 'campaign-test', html('#').replace(/\{\{FIRST\}\}/g, 'there')); log('sent test marketing email', subject); return ok({ ok: true, to }); }
+        if (!site) return err(400, 'Set your Site address in Settings first (e.g. https://sheppeycomps.co.uk) – it’s needed for images, links and unsubscribe.');
+        if (!s.emailFrom) return err(400, 'Set the “From” email in Settings first.');
+        db.campaigns = db.campaigns || [];
+        const recent = db.campaigns.find(c => c.subject === subject && now() - Date.parse(c.at) < 10 * 60e3); if (recent) return err(409, 'You sent a campaign with this subject in the last 10 minutes.');
+        const list = db.users.filter(mkOk).map(u => { if (!u.unsubTok) u.unsubTok = hex(12); return { e: u.email, f: u.first, u: `${site}/#unsub-${u.id}-${u.unsubTok}` }; });
+        if (!list.length) return err(400, 'Nobody has opted in to marketing emails yet.');
+        const c = { id: newId(), subject, at: iso(now()), by: admin.email, html: html('{{UNSUB}}'), queue: list, total: list.length, sent: 0, failed: 0, status: 'sending' };
+        db.campaigns.unshift(c); if (db.campaigns.length > 50) db.campaigns.length = 50;
+        log('sent marketing email', `${subject} → ${list.length} people`); return ok({ ok: true, total: list.length });
+      }
       if (p === '/api/admin/orders' && M === 'GET') {
         const userName = id => { const u = db.users.find(x => x.id === id); return u ? { name: fullName(u), email: u.email, phone: u.phone, town: u.address.town } : null; };
-        return ok(db.orders.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(o => ({ ...orderView(o), userId: o.userId, user: o.userId ? userName(o.userId) : { name: entrantOf(db, o).name, town: entrantOf(db, o).town, email: o.postal?.email || '', phone: o.postal?.phone || '' }, confirmedBy: o.confirmedBy || null })));
+        return ok(db.orders.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(o => ({ ...orderView(o), userId: o.userId, user: o.userId ? userName(o.userId) : { name: entrantOf(db, o).name, town: entrantOf(db, o).town, email: o.postal?.email || '', phone: o.postal?.phone || '' }, confirmedBy: o.confirmedBy || null, reminders: o.reminders || [] })));
       }
       if ((m = /^\/api\/admin\/orders\/([a-f0-9]{16})\/(confirm|cancel|reopen)$/.exec(p)) && M === 'POST') {
         const o = db.orders.find(x => x.id === m[1]); if (!o) return err(404, 'Order not found.');
@@ -1944,6 +2029,8 @@
         if ('reservationHours' in b) s.reservationHours = Math.min(336, Math.max(1, int(b.reservationHours) || 12));
         if ('cardPayments' in b) s.cardPayments = (b.cardPayments === true || b.cardPayments === 'true' || b.cardPayments === 'on') && dnaKeysSet(s);
         if ('eliteWeekly' in b) s.eliteWeekly = !!b.eliteWeekly;
+        if ('notifyEmail' in b) { const v = str(b.notifyEmail, 200).trim(); if (v && !v.split(/[,; ]+/).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return err(400, 'Notification email doesn’t look right.'); s.notifyEmail = v.split(/[,; ]+/).filter(Boolean).join(', '); }
+        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
         if ('eliteWeeklyMin' in b) s.eliteWeeklyMin = Math.max(0, int(b.eliteWeeklyMin) || 0);
         if ('refReward' in b) { const v = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if (v > 0 && !(s.refReward > 0)) s.refRewardFrom = iso(now()); s.refReward = v; }
@@ -2051,7 +2138,7 @@
     const HOLD_DEFAULTS = { launch: ['WE’RE LAUNCHING SOON', 'Register now so you’re ready to play the second we open – and download the app so you never miss a draw.'],
       maintenance: ['UNDER MAINTENANCE', 'We’re making a few improvements behind the scenes. We’ll be back very shortly – register or download the app and we’ll tell you the moment we’re back.'],
       upgrade: ['BRINGING NEW THINGS', 'We’re switching on card payments and instant wins! Back very soon – register or download the app and we’ll tell you the moment we’re back.'] };
-    const holdAllowed = (M, p) => (M === 'GET' && (p === '/api/site' || p === '/api/me' || p === '/api/push/key')) || /^\/api\/auth\//.test(p) || p === '/api/hold/notify' || /^\/api\/push\//.test(p);
+    const holdAllowed = (M, p) => (M === 'GET' && (p === '/api/site' || p === '/api/me' || p === '/api/push/key')) || /^\/api\/auth\//.test(p) || p === '/api/hold/notify' || p === '/api/unsubscribe' || /^\/api\/push\//.test(p);
     const holdPass = (db, tok) => !!(tok && (db.holdPasses || []).some(x => x.token === tok && Date.parse(x.exp) > now()));
     const holdView = (db, req) => { const s = db.settings, pass = holdPass(db, req.previewToken); if (!s.holdOn && !pass) return null; const mode = HOLD_DEFAULTS[s.holdMode] ? s.holdMode : 'launch';
       return { mode, title: s.holdTitle || HOLD_DEFAULTS[mode][0], text: s.holdText || HOLD_DEFAULTS[mode][1], at: s.holdAt || null, auto: !!s.holdAuto, previewing: pass, off: !s.holdOn }; };
