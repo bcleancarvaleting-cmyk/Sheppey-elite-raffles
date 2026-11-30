@@ -2228,3 +2228,8 @@ body.holding{padding-bottom:0!important}
 s.was{color:var(--muted);font-size:.7em;font-weight:600}.sale{color:#ffd84d}
 .flash-note{margin:10px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,31,61,.18),rgba(255,122,26,.12));border:1px solid rgba(255,90,90,.5);font-size:14px}
 .bp-warn{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,159,26,.14);border:1px solid #ff9f1a;color:#ffd9a8;font-size:14px}.bp-note{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(122,162,255,.1);border:1px solid rgba(122,162,255,.4);font-size:13px;color:var(--text)}
+
+.ct.lucky{background:linear-gradient(135deg,#0f3a22,#0a2416);border-color:#22d36b;color:#7dffb0}
+.lucky-note{border-color:rgba(34,211,107,.55)!important;color:#c6f7d8!important}
+.lucky-res{margin:12px 0;padding:12px;border-radius:14px;background:rgba(34,211,107,.08);border:1px solid rgba(34,211,107,.4)}.lucky-res>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lucky-res span{padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.06);font-size:13px}.lucky-res i{font-style:normal;font-weight:900;color:#ffd84d;margin-right:6px}

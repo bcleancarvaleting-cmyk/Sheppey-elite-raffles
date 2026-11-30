@@ -312,6 +312,24 @@ async function shareDlg(id) {
   if (c.ogSig !== ogSig(c)) refreshOg([c], true);
 }
 
+// ================= LUCKY REFUNDS REVEAL =================
+async function luckyBoard(c, pool, refunds) {
+  const nums = [...new Set([...(pool.tickets || []).map(t => Array.isArray(t) ? t[0] : t), ...(c.winners || []).map(w => w.ticket), ...refunds.map(r => r.ticket)])].filter(n => Number.isFinite(+n)).map(Number).sort((a, b) => a - b);
+  const all = !c.unlimited && c.totalTickets && c.totalTickets <= 1500 ? Array.from({ length: c.totalTickets }, (_, i) => i + 1) : nums, big = all.length > 400;
+  const ov = document.createElement('div'); ov.className = 'lr-ov'; ov.innerHTML = `<div class="lr-wrap"><div class="lr-head"><span>🍀</span><div><small>LUCKY REFUNDS</small><b>${esc(c.title)}</b></div><em><b id="lrCount">0</b> / ${refunds.length}</em><button class="lr-x" aria-label="Close">×</button></div>
+    <div class="lr-main"><div class="lr-board ${big ? 'big' : ''}">${all.map(n => `<span data-n="${n}">${n}</span>`).join('')}</div><div class="lr-list"><small>MONEY BACK 💷</small><div id="lrList"></div></div></div><div class="lr-pop" id="lrPop"></div></div>`;
+  document.body.appendChild(ov); const close = () => { ov.remove(); }; ov.querySelector('.lr-x').onclick = close;
+  const cells = [...ov.querySelectorAll('.lr-board span')], cellOf = n => ov.querySelector(`.lr-board [data-n="${n}"]`), wait = ms => new Promise(r => setTimeout(r, ms));
+  const fast = refunds.length > 25;
+  for (let i = 0; i < refunds.length; i++) { if (!ov.isConnected) return; const r = refunds[i], target = cellOf(r.ticket);
+    const hops = fast ? 6 : 14; for (let k = 0; k < hops; k++) { const x = k === hops - 1 && target ? target : cells[Math.floor(Math.random() * cells.length)]; x.classList.add('scan'); await wait(fast ? 35 : 45 + k * 6); x.classList.remove('scan'); }
+    if (target) { target.classList.add('hit'); target.scrollIntoView({ block: 'nearest' }); }
+    const pop = ov.querySelector('#lrPop'); pop.innerHTML = `<div class="lr-card2"><span>🍀</span><b>#${r.ticket}</b><i>${esc(r.name)}</i><small>${esc(r.town || '')}</small><em>+${gbp(r.amount)} back</em></div>`; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+    ov.querySelector('#lrList').insertAdjacentHTML('afterbegin', `<div><b>#${r.ticket}</b><span>${esc(r.name)}<small>${esc(r.town || '')}</small></span><em>${gbp(r.amount)}</em></div>`); ov.querySelector('#lrCount').textContent = i + 1;
+    await wait(fast ? 700 : 1500); }
+  const pop = ov.querySelector('#lrPop'); pop.innerHTML = `<div class="lr-card2 done"><span>🎉</span><b>${refunds.length} LUCKY REFUNDS</b><em>${gbp(refunds.reduce((a, r) => a + r.amount, 0))} back to players</em></div>`; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+}
+
 // ================= HAPPY HOUR FLASH SALES =================
 async function vFlash() {
   const [L, comps] = await Promise.all([api('/api/admin/flash'), api('/api/admin/comps')]); const live = comps.filter(c => c.status === 'live' && c.type === 'paid' && !c.auto);
@@ -437,6 +455,7 @@ async function vCompEdit(id) {
     <div class="free full"><label class="switch" style="margin-top:4px"><input type="checkbox" id="fUnl" ${c.unlimited ? 'checked' : ''}> No ticket limit – open to everyone, drawn on the end date</label></div>
     <div class="lim"><label>Total tickets</label><input id="fTotal" type="number" min="1" max="100000" value="${c.totalTickets || ''}"></div>
     <div><label><span class="paid">Max tickets per person (0 = no limit)</span><span class="free">Free tickets per person (0 = no limit)</span></label><input id="fMax" type="number" min="0" value="${c.maxPerPerson ?? 0}"></div>
+    <div class="paid"><label>🍀 Lucky refunds at the draw <small class="muted">(tickets that win their money back as credit · 0 = off)</small></label><input id="fRef" type="number" min="0" max="500" value="${c.refundCount || 0}"></div>
     <div class="lim"><label>Ticket numbers</label><select id="fMode"><option value="random" ${c.ticketMode !== 'pick' ? 'selected' : ''}>Randomly allocated</option><option value="pick" ${c.ticketMode === 'pick' ? 'selected' : ''}>Customers pick their numbers</option></select><div class="hint">With "pick", customers choose from a number grid (or use Lucky dip).</div></div>
     <div class="full fsec"><h4>👥 Who can enter</h4></div>
     <div><label>Who can enter</label><select id="fElig"><option value="all" ${c.eligibility !== 'kent' ? 'selected' : ''}>Everyone (UK)</option><option value="kent" ${c.eligibility === 'kent' ? 'selected' : ''}>Kent residents only</option></select><div class="hint">Checked against the town on the customer's account.</div></div>
@@ -518,7 +537,7 @@ async function vCompEdit(id) {
     e.preventDefault(); $('#cerr').textContent = '';
     try {
       const body = { id: id === 'new' ? undefined : id, title: $('#fTitle').value, category: $('#fCat').value, type: $('#fType').value, price: Math.round(parseFloat($('#fPrice').value || '0') * 100),
-        cashAlt: $('#fCash').value, totalTickets: +$('#fTotal').value, maxPerPerson: +$('#fMax').value, endsAt: $('#fEnd').value ? new Date($('#fEnd').value).toISOString() : null,
+        cashAlt: $('#fCash').value, totalTickets: +$('#fTotal').value, maxPerPerson: +$('#fMax').value, refundCount: +$('#fRef').value, endsAt: $('#fEnd').value ? new Date($('#fEnd').value).toISOString() : null,
         status: $('#fStatus').value, goLiveAt: $('#fGoLive') && $('#fGoLive').value ? new Date($('#fGoLive').value).toISOString() : '', launchPush: $('#fLaunchPush') ? $('#fLaunchPush').checked : false, featured: $('#fFeat').checked, charityName: $('#fCharName').value, ticketMode: $('#fMode').value, eligibility: $('#fElig').value, unlimited: $('#fType').value === 'free' && $('#fUnl').checked, charityAmount: Math.round(parseFloat($('#fCharAmt').value || '0') * 100), image: $('#fImgUrl').value, description: $('#fDesc').value,
         iwGame: $('#fIwGame') ? $('#fIwGame').value : 'none', iwTheme: $('#fIwTheme') ? $('#fIwTheme').value : 'auto',
         instant: $$('[data-iwp]').map(el => { const i = el.dataset.iwp, ic = $(`[data-iwi="${i}"]`); return { icon: ic.dataset.img || ic.value.trim(), credit: $(`[data-iwk="${i}"]`).value === 'credit', prize: el.value.trim(), cash: Math.round((parseFloat($(`[data-iwc="${i}"]`).value) || 0) * 100), value: Math.round((parseFloat($(`[data-iwv="${i}"]`).value) || 0) * 100), count: +$(`[data-iwn="${i}"]`).value || 0 }; }).filter(x => x.prize && x.count),
@@ -597,8 +616,11 @@ async function vDrawStudio(id, keepMethod) {
       ${tabs}${stage}<div class="err" id="drawErr"></div></div>
     <div class="card"><h3>🔴 Live draw comments <small class="muted" style="font:600 12px Inter">updates every few seconds</small></h3><div class="acms" id="studioChat" style="max-height:340px"></div>
       <form id="scf" style="display:flex;gap:8px;margin-top:10px"><input id="scIn" maxlength="300" placeholder="Reply as host…"><button class="btn sm">Post</button></form></div>
-    <div>${queue}</div></div>`;
+    <div>${queue}${c.refundCount || c.refunds?.length ? `<div class="card lr-card" style="margin-top:14px"><h3>🍀 Lucky refunds</h3>${c.refunds?.length ? `<p class="muted" style="margin-top:0">${c.refunds.length} tickets won their money back.</p><button class="btn ghost sm" id="lrShow">▶ Replay the reveal</button>` : `<p class="muted" style="margin-top:0"><b style="color:var(--text)">${c.refundCount}</b> random paid tickets win their ticket price back as credit. Do this after the main draw – it’s great live.</p><div class="row" style="gap:8px;align-items:center"><input id="lrN" type="number" min="1" max="500" value="${c.refundCount}" style="width:90px"><button class="btn gold" id="lrGo">🍀 Draw lucky refunds</button></div>`}</div>` : ''}</div></div>`;
   compStats(id);
+  const lrShow = refunds => luckyBoard(c, pool, refunds);
+  if ($('#lrShow')) $('#lrShow').onclick = () => lrShow(c.refunds);
+  if ($('#lrGo')) $('#lrGo').onclick = () => confirmDlg('Draw lucky refunds?', `<p><b>${+$('#lrN').value}</b> random paid tickets win their money back as site credit. Each winner is emailed. This can only be done once.</p>`, 'Draw them', async () => { try { const r = await api(`/api/admin/comps/${id}/refunds`, { count: +$('#lrN').value, force: early }); c.refunds = r.refunds; lrShow(r.refunds); } catch (e) { toast(e.message); } });
   const pollStudio = async () => {
     const d = await api('/api/admin/chat?room=live').catch(() => null); if (!d || !$('#studioChat')) return;
     $('#liveState').textContent = d.live.on ? '· 🔴 you are live' : '· not live';

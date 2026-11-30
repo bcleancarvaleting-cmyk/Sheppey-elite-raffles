@@ -225,3 +225,23 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
 .mk-c .th{display:block;height:80px;border-radius:8px;background-size:cover;background-position:center}.mk-c b{font-size:13px;line-height:1.25}.mk-c small{color:var(--muted)}
 .mk-c.on{border-color:#ffd84d;box-shadow:0 0 0 2px rgba(255,216,77,.35)}
 .mk-aud{margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(34,211,107,.08);border:1px solid rgba(34,211,107,.35)}.mk-aud b{font-size:20px;color:var(--green,#22d36b)}
+
+.lr-ov{position:fixed;inset:0;z-index:300;background:radial-gradient(120% 90% at 50% 0%,#0f3a22,#03120a 60%,#020806);display:flex;align-items:stretch;justify-content:center;padding:18px}
+.lr-wrap{position:relative;width:100%;max-width:1400px;display:flex;flex-direction:column;gap:14px}
+.lr-head{display:flex;align-items:center;gap:14px;color:#fff}.lr-head>span{font-size:44px;filter:drop-shadow(0 0 14px #22d36b)}.lr-head small{display:block;font:900 13px Inter;letter-spacing:.35em;color:#7dffb0}.lr-head b{font:400 clamp(20px,3vw,34px) 'Russo One',Inter}
+.lr-head em{margin-left:auto;font-style:normal;font:700 16px Inter;color:#b8f5cf}.lr-head em b{font:400 34px 'Russo One',Inter;color:#ffd84d}.lr-x{background:none;border:0;color:#fff;font-size:34px;cursor:pointer;margin-left:10px}
+.lr-main{flex:1;display:grid;grid-template-columns:1fr 320px;gap:14px;min-height:0}@media(max-width:900px){.lr-main{grid-template-columns:1fr}.lr-list{max-height:30vh}}
+.lr-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;align-content:start;overflow:auto;padding:12px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(125,255,176,.25)}
+.lr-board.big{grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}.lr-board.big span{font-size:11px;padding:6px 0}
+.lr-board span{display:block;text-align:center;padding:10px 0;border-radius:8px;background:#0c2a19;color:#7fa892;font:800 14px Inter;border:1px solid rgba(255,255,255,.06);transition:background .15s}
+.lr-board span.scan{background:#1f5bff;color:#fff;box-shadow:0 0 14px #1f5bff}
+.lr-board span.hit{background:linear-gradient(180deg,#fff4c2,#ffd84d 50%,#c8961e);color:#2a1c00;box-shadow:0 0 18px rgba(255,216,77,.8);animation:lrHit .5s cubic-bezier(.2,1.6,.4,1)}
+.lr-list{display:flex;flex-direction:column;gap:8px;overflow:auto;padding:12px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(255,216,77,.3)}.lr-list>small{font:900 12px Inter;letter-spacing:.3em;color:#ffd84d}
+#lrList div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,216,77,.08);border:1px solid rgba(255,216,77,.25);color:#fff;animation:lrRow .4s both}#lrList b{font:400 18px 'Russo One',Inter;color:#ffd84d;min-width:52px}#lrList span{flex:1;font-weight:800}#lrList small{display:block;color:#9fc7b0;font-weight:600}#lrList em{font-style:normal;font-weight:900;color:#22d36b}
+.lr-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0}.lr-pop.show{animation:lrPop 1.4s ease forwards}
+.lr-card2{display:flex;flex-direction:column;align-items:center;gap:2px;padding:20px 40px;border-radius:24px;background:linear-gradient(180deg,#1c4a2c,#0b2615);border:3px solid #ffd84d;box-shadow:0 0 60px rgba(34,211,107,.6);color:#fff;min-width:280px}
+.lr-card2 span{font-size:44px}.lr-card2 b{font:400 64px 'Russo One',Inter;color:#ffd84d;line-height:1}.lr-card2 i{font:900 26px Inter;font-style:normal}.lr-card2 small{color:#b8f5cf}.lr-card2 em{margin-top:8px;padding:6px 16px;border-radius:99px;background:#22d36b;color:#03200f;font:900 18px Inter;font-style:normal}
+.lr-card2.done b{font-size:40px}.lr-pop.show:has(.done){animation:lrPop2 .8s ease forwards}
+@keyframes lrPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
+@keyframes lrPop2{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes lrHit{from{transform:scale(1.8)}}@keyframes lrRow{from{opacity:0;transform:translateX(20px)}}

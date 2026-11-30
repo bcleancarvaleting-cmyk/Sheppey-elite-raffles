@@ -254,7 +254,7 @@
         endsAt: c.endsAt, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((P, i) => ({ prize: P.prize, icon: P.icon || '', credit: !!P.credit, count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
-        appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
+        appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, refundCount: c.refundCount || 0, refunds: (c.refunds || []).map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
         auto: !!c.auto, eliteWeek: c.eliteWeek || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
         bankerPlayers: c.bankerPlayers || 1, bankerMax: c.bankerMax || 0, winnerPhoto: c.winnerPhoto || '',
         sold: s.taken, confirmed: s.confirmed, pending: s.pending, available: s.available, pct: s.pct,
@@ -675,7 +675,7 @@ ${name} ${phone || ''} ${town || ''}
         quickAdd: [...new Set(quick)].sort((a, c) => a - c).slice(0, 6), endsAt, featured: !!b.featured, prizes,
         bundles: (Array.isArray(b.bundles) ? b.bundles : []).slice(0, 4).map(x => ({ buy: Math.max(1, Math.min(1000, int(x.buy) || 0)), free: Math.max(0, Math.min(1000, int(x.free) || 0)) })).filter(x => x.buy >= 1 && x.free >= 1).sort((a, z) => a.buy - z.buy),
         charityName: str(b.charityName, 80), charityAmount: Math.max(0, int(b.charityAmount) || 0), ticketMode: b.ticketMode === 'pick' ? 'pick' : 'random', eligibility: b.eligibility === 'kent' ? 'kent' : 'all',
-        appOnly: !!b.appOnly, membersOnly: !!b.membersOnly, gameMode: ['duck', 'race', 'banker', 'hilo'].includes(b.gameMode) ? b.gameMode : 'standard',
+        appOnly: !!b.appOnly, membersOnly: !!b.membersOnly, refundCount: b.type === 'free' ? 0 : Math.max(0, Math.min(500, int(b.refundCount) || 0)), gameMode: ['duck', 'race', 'banker', 'hilo'].includes(b.gameMode) ? b.gameMode : 'standard',
         drawMethod: DRAW_METHODS.includes(b.drawMethod) ? b.drawMethod : (type === 'free' ? 'wheel' : 'number'),
         hiloPlayers: Math.min(10, Math.max(1, int(b.hiloPlayers) || 1)), hiloMax: Math.max(0, int(b.hiloMax) || 0),
         iwGame: IW_GAMES.includes(b.iwGame) ? b.iwGame : 'none', iwTheme: ['auto', 'standard', 'christmas', 'halloween', 'birthday'].includes(b.iwTheme) ? b.iwTheme : 'auto',
@@ -1603,6 +1603,27 @@ ${name} ${phone || ''} ${town || ''}
         db.flash.unshift(f); if (db.flash.length > 60) db.flash.length = 60; log('created flash sale', `${f.title}: ${flashLabel(f)} ${f.startAt} → ${f.endAt}`); return ok(flashPublic(f));
       }
       if ((m = /^\/api\/admin\/flash\/([a-f0-9]{16})\/cancel$/.exec(p)) && M === 'POST') { const f = (db.flash || []).find(x => x.id === m[1]); if (!f) return err(404, 'Not found.'); f.cancelled = iso(now()); log('ended flash sale', f.title); return ok({ ok: true }); }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/refunds$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
+        if (c.refunds?.length) return err(400, 'Lucky refunds have already been drawn for this competition.');
+        const n = Math.max(1, Math.min(500, int(b.count) || c.refundCount || 0)); if (!c.refundCount && !b.count) return err(400, 'Set how many lucky refunds first.');
+        if (!['soldout', 'ended', 'drawing', 'drawn'].includes(c.status) && !(b.force && c.status === 'live')) return err(400, 'Draw lucky refunds once the competition has sold out.', { needsForce: true });
+        // every confirmed, paid ticket held by a customer account is in – each ticket is one equal chance
+        const pool = []; for (const o of db.orders) if (o.status === 'confirmed' && o.userId && o.source !== 'free' && o.source !== 'postal') for (const it of o.items) if (it.compId === c.id && (it.amount || 0) > 0) { const each = Math.floor(it.amount / Math.max(1, it.qty)); for (const t of it.tickets) pool.push({ t, uid: o.userId, each, ref: o.ref }); }
+        if (!pool.length) return err(400, 'There are no paid tickets to refund.');
+        const pick = [], left = pool.slice(); while (pick.length < n && left.length) { const j = h.randInt(left.length); pick.push(left[j]); left.splice(j, 1); }
+        pick.sort((a, z) => a.t - z.t); c.refunds = []; const byUser = new Map();
+        for (const x of pick) { const u = db.users.find(y => y.id === x.uid); if (!u) continue; const amt = x.each || c.price;
+          addCredit(u, amt, 'refund', `🍀 Lucky refund – ticket #${x.t} in ${c.title}`);
+          c.refunds.push({ ticket: x.t, userId: u.id, name: `${u.first} ${String(u.last || '').charAt(0)}.`, town: u.address?.town || '', amount: amt, at: iso(now()) });
+          const a = byUser.get(u.id) || []; a.push({ t: x.t, amt }); byUser.set(u.id, a); }
+        c.refundsAt = iso(now()); c.refundsBy = admin.email;
+        for (const [uid, L] of byUser) { const u = db.users.find(y => y.id === uid), tot = L.reduce((a, x) => a + x.amt, 0);
+          pushTo(db, x => x.userId === uid, { title: '🍀 Your ticket won its money back!', body: `Ticket${L.length > 1 ? 's' : ''} #${L.map(x => x.t).join(', #')} in ${c.title} – ${gbp(tot)} added to your credit.`, url: '/#account-withdraw' });
+          queueEmail(db, u.email, `🍀 Lucky refund – ${gbp(tot)} back on ${c.title}`, 'refund', wrapEmail(db, 'Your ticket won its money back! 🍀', `<p>Hi ${esc(u.first)}, at the live draw for <b>${esc(c.title)}</b> your ticket${L.length > 1 ? 's were' : ' was'} picked as a <b>lucky refund</b>:</p><p style="text-align:center">${chipRow(L.map(x => x.t), '#ffd84d', '#1a1000')}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:20px;font-weight:900">💷 ${gbp(tot)} ADDED TO YOUR CREDIT</td></tr></table><p style="text-align:center">Spend it on your next entries – good luck!</p>${(s.siteUrl || '') ? emailBtn(s.siteUrl.replace(/\/+$/, '') + '/#competitions', 'USE MY CREDIT →') : ''}`, { pre: `${gbp(tot)} back as credit` })); }
+        log('drew lucky refunds', `${c.title}: ${c.refunds.length} tickets, ${gbp(c.refunds.reduce((a, r) => a + r.amount, 0))} credited`);
+        return ok({ refunds: c.refunds.map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), pool: pool.length });
+      }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/og$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.'); const url = str(b.url, 200);
         if (!/^\/uploads\/[a-f0-9]+\.(jpg|png|webp)$/.test(url)) return err(400, 'Image not valid.');
