@@ -182,7 +182,7 @@ async function vOrders() {
   const [all, RI] = await Promise.all([api('/api/admin/orders'), api('/api/admin/orders/remind-info').catch(() => null)]); cache.orders = all;
   const waNum = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '44' + d.slice(1); return d.length >= 10 ? d : ''; };
   const waLink = o => { const n = waNum(o.user?.phone); if (!n) return ''; const due = o.due ?? o.total, B = RI?.bank || {}, first = String(o.user?.name || '').split(' ')[0];
-    const msg = `Hi ${first}, it's ${RI?.siteName || 'Sheppey Elite Raffles'} 👋\n\nYour tickets for order ${o.ref} are still reserved but we haven't received your payment yet:\n${o.items.map(i => `• ${i.title} – #${i.tickets.join(', #')}`).join('\n')}\n\nPlease pay ${gbp(due)} by bank transfer:\nName: ${B.accountName || ''}\nSort code: ${B.sortCode || ''}\nAccount: ${B.accountNumber || ''}\nReference: ${o.ref}\n\n${o.expiresAt ? `They're held until ${new Date(o.expiresAt).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. ` : ''}Already paid? Thank you – ignore this and we'll confirm shortly. Good luck! 🍀`;
+    const msg = `Hi ${first}, it's ${RI?.siteName || 'Sheppey Elite Raffles'} 👋\n\nYour tickets for order ${o.ref} are still reserved but we haven't received your payment yet:\n${o.items.map(i => `• ${i.title} – #${i.tickets.join(', #')}`).join('\n')}\n\nPlease pay ${gbp(due)} by bank transfer:\nName: ${B.accountName || ''}\nSort code: ${B.sortCode || ''}\nAccount: ${B.accountNumber || ''}\nReference: ${o.ref}${B.changedAt ? '\n⚠️ Please note our bank details have recently changed – use these ones.' : ''}${B.note ? '\nℹ️ ' + B.note : ''}\n\n${o.expiresAt ? `They're held until ${new Date(o.expiresAt).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. ` : ''}Already paid? Thank you – ignore this and we'll confirm shortly. Good luck! 🍀`;
     return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`; };
   const counts = s => all.filter(o => s === 'all' || o.status === s).length;
   const draw = () => {
@@ -1065,7 +1065,10 @@ async function vSettings() {
   const s = await api('/api/admin/settings');
   const f = (k, l, ph, type) => `<div><label>${l}</label><input data-k="${k}" type="${type || 'text'}" value="${esc(s[k])}" placeholder="${esc(ph || '')}"></div>`;
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Settings</h1></div><form id="sf" style="max-width:980px">
-  <div class="card" style="margin-bottom:14px"><h3>Bank details shown at checkout</h3><div class="formgrid">${f('accountName', 'Account name')}${f('bankName', 'Bank (optional)')}${f('sortCode', 'Sort code', '00-00-00')}${f('accountNumber', 'Account number', '12345678')}${f('reservationHours', 'Hold unpaid orders for (hours)', '12', 'number')}</div></div>
+  <div class="card" style="margin-bottom:14px"><h3>Bank details shown at checkout</h3><div class="formgrid">${f('accountName', 'Account name')}${f('bankName', 'Bank (optional)')}${f('sortCode', 'Sort code', '00-00-00')}${f('accountNumber', 'Account number', '12345678')}${f('reservationHours', 'Hold unpaid orders for (hours)', '12', 'number')}</div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="bnOn" ${s.bankNoteOn ? 'checked' : ''}> Show a note under the bank details (checkout, order emails &amp; reminders)</label>
+    <input data-k="bankNote" maxlength="300" value="${esc(s.bankNote || 'We’re using these account details for now – they’ll change in the near future, so please always check the details on your latest order before paying.')}">
+    <p class="muted" style="font-size:13px;margin-bottom:0">When you change the account details, customers see “⚠️ Our bank details changed” for 3 weeks, and you can email everyone with an unpaid order the new details.</p></div>
   <div class="card" style="margin-bottom:14px"><h3>👑 Weekly Elite Player draw</h3><label class="switch"><input type="checkbox" id="sElite" ${s.eliteWeekly ? 'checked' : ''}> Run a free weekly draw for everyone who makes a paid entry</label>
     <div class="formgrid" style="margin-top:8px"><div><label>Prize</label><input id="sEP" value="${esc(s.eliteWeeklyPrize || '£50 Cash')}"></div><div><label>Minimum spend that week (£, 0 = any paid entry)</label><input id="sEM" type="number" min="0" step="1" value="${(s.eliteWeeklyMin || 0) / 100}"></div>
     <div><label>Reveal</label><select id="sEX">${[['lms', '☠️ Last Man Standing'], ['wheel', '🎡 Wheel'], ['reel', '🎰 Name reveal'], ['plinko', '🪂 Sheppey Drop'], ['scratch', '🍀 Scratch card'], ['number', '🔢 Google number']].map(([v, l]) => `<option value="${v}" ${(s.eliteWeeklyMethod || 'lms') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
@@ -1128,7 +1131,13 @@ async function vSettings() {
     b.drawAlerts = $('#nDraw').checked; b.basketEmails = $('#nBask').checked; b.clubOn = $('#cOn').checked; b.clubPrice = Math.round((parseFloat($('#cPr').value) || 0) * 100);
     b.notifyNew = $('#nNew').checked; b.notifyPaid = $('#nPaid').checked; b.notifyFree = $('#nFree').checked; b.notifyManual = $('#nMan').checked;
     b.eliteWeekly = $('#sElite').checked; b.eliteWeeklyPrize = $('#sEP').value; b.eliteWeeklyMin = Math.round((parseFloat($('#sEM').value) || 0) * 100); b.eliteWeeklyMethod = $('#sEX').value;
-    try { await api('/api/admin/settings', b); toast('Settings saved'); $('#serr').textContent = ''; } catch (er) { $('#serr').textContent = er.message; } };
+    b.bankNoteOn = $('#bnOn').checked;
+    const save = async extra => { try { await api('/api/admin/settings', { ...b, ...extra }); toast(extra && extra.resendPending ? 'Saved – customers with unpaid orders emailed the new details' : 'Settings saved'); $('#serr').textContent = ''; Object.assign(s, b); } catch (er) { $('#serr').textContent = er.message; } };
+    const changed = ['accountName', 'sortCode', 'accountNumber'].some(k => (b[k] || '') !== (s[k] || '')) && (s.accountName || s.sortCode || s.accountNumber);
+    if (!changed) return save();
+    openDlg(`<h3 class="d">⚠️ Change bank details?</h3><p>Please check these very carefully – customers will pay into this account:</p><table class="t"><tr><td class="muted">Account name</td><td><b>${esc(b.accountName)}</b></td></tr><tr><td class="muted">Sort code</td><td><b>${esc(b.sortCode)}</b></td></tr><tr><td class="muted">Account number</td><td><b>${esc(b.accountNumber)}</b></td></tr></table>
+      <p class="muted" style="font-size:13px">Customers will see “Our bank details changed” for 3 weeks.</p><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost" data-close>Go back</button><button class="btn ghost" id="bkOnly">Save only</button><button class="btn" id="bkSend">Save &amp; email unpaid orders</button></div>`);
+    $('#bkOnly').onclick = () => { closeDlg(); save(); }; $('#bkSend').onclick = () => { closeDlg(); save({ resendPending: true }); }; };
 }
 
 // ================= SECURITY =================

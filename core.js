@@ -415,7 +415,8 @@
       return { id: o.id, ref: o.ref, source: o.source, status: o.status, total: o.total, credit: o.credit || 0, cash: o.cash || 0, due: o.due ?? o.total, card: o.card ? { reported: o.card.reported, verified: !!o.card.verified, at: o.card.at, problem: o.card.problem || '' } : null, createdAt: o.createdAt, confirmedAt: o.confirmedAt || null, expiresAt: o.expiresAt || null,
         discount: o.discount || 0, cardOnly: !!o.cardOnly, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => ({ compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: i.tickets })) };
     }
-    const bankOf = s => ({ bankName: s.bankName, accountName: s.accountName, sortCode: s.sortCode, accountNumber: s.accountNumber });
+    const bankChangedRecently = s => s.bankChangedAt && now() - Date.parse(s.bankChangedAt) < 21 * DAY;
+    const bankOf = s => ({ bankName: s.bankName, accountName: s.accountName, sortCode: s.sortCode, accountNumber: s.accountNumber, note: s.bankNoteOn ? (s.bankNote || '') : '', changedAt: bankChangedRecently(s) ? s.bankChangedAt : null });
 
     // ---------- emails ----------
     const absUrl = (db, u) => { if (!u) return ''; if (/^https?:\/\//.test(u)) return u; const b = (db.settings.siteUrl || '').replace(/\/+$/, ''); return b && u.startsWith('/') ? b + u : b && !/^data:/.test(u) ? b + '/' + u.replace(/^\.?\//, '') : ''; };
@@ -459,7 +460,8 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
     function bankHtml(db, ref, total) {
       const s = db.settings;
       const row = (k, v) => `<tr><td style="color:#8f9ac0;padding:6px 0">${k}</td><td align="right" style="color:#fff;font-weight:bold;padding:6px 0">${esc(v || '—')}</td></tr>`;
-      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#060b1d;border:2px solid #ff9f1a;border-radius:14px;padding:12px 16px;margin:14px 0"><tr><td colspan="2" style="color:#ff9f1a;font-size:12px;font-weight:900;letter-spacing:2px;padding-bottom:6px">🏦 PAY BY BANK TRANSFER</td></tr>${row('Amount', gbp(total))}${row('Account name', s.accountName)}${row('Sort code', s.sortCode)}${row('Account number', s.accountNumber)}${s.bankName ? row('Bank', s.bankName) : ''}${row('Reference', ref)}</table>`;
+      const notes = (bankChangedRecently(s) ? `<tr><td colspan="2" style="padding:0 0 10px"><div style="background:#3a1a00;border:1px solid #ff9f1a;border-radius:10px;padding:10px 12px;color:#ffd9a8;font-size:13px">⚠️ <b>Our bank details changed on ${new Date(s.bankChangedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.</b> Please don’t use any old saved payee – use the details below.</div></td></tr>` : '') + (s.bankNoteOn && s.bankNote ? `<tr><td colspan="2" style="padding:10px 0 0"><div style="background:#0f1a44;border:1px solid #2a3a7a;border-radius:10px;padding:10px 12px;color:#dfe5f7;font-size:13px">ℹ️ ${esc(s.bankNote)}</div></td></tr>` : '');
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#060b1d;border:2px solid #ff9f1a;border-radius:14px;padding:12px 16px;margin:14px 0"><tr><td colspan="2" style="color:#ff9f1a;font-size:12px;font-weight:900;letter-spacing:2px;padding-bottom:6px">🏦 PAY BY BANK TRANSFER</td></tr>${bankChangedRecently(s) ? notes.split('</tr>')[0] + '</tr>' : ''}${row('Amount', gbp(total))}${row('Account name', s.accountName)}${row('Sort code', s.sortCode)}${row('Account number', s.accountNumber)}${s.bankName ? row('Bank', s.bankName) : ''}${row('Reference', ref)}${s.bankNoteOn && s.bankNote ? notes.split('</tr>').slice(bankChangedRecently(s) ? 1 : 0).join('</tr>') : ''}</table>`;
     }
     function queueEmail(db, to, subject, kind, html, textBody) {
       if (!to) return;
@@ -600,7 +602,7 @@ ${name} ${phone || ''} ${town || ''}
     }
     function emailPending(db, u, o, updated) {
       if (!o.cardOnly && !updated) notifyAdmin(db, 'new', o, u);
-      queueEmail(db, u.email, updated ? `Order ${o.ref} updated – new amount to pay` : `Order ${o.ref} – payment needed`, 'pending', wrapEmail(db, updated ? `Order updated – ${o.ref}` : `Order received – ${o.ref}`, `
+      queueEmail(db, u.email, updated === 'bank' ? `⚠️ New bank details for order ${o.ref}` : updated ? `Order ${o.ref} updated – new amount to pay` : `Order ${o.ref} – payment needed`, 'pending', wrapEmail(db, updated === 'bank' ? `Our bank details have changed` : updated ? `Order updated – ${o.ref}` : `Order received – ${o.ref}`, `
         ${statusBanner('pending')}<p>Thanks ${esc(u.first)}! Your tickets are reserved – they turn <b style="color:#22d36b">confirmed</b> as soon as we receive your payment.</p>
         <p><b>Please pay by bank transfer and make sure you use the correct reference</b>, or we can't match your payment:</p>
         ${bankHtml(db, o.ref, o.due ?? o.total)}${o.bankDisc ? `<p style="color:#22d36b">🏦 You've saved ${gbp(o.bankDisc)} by paying by bank transfer – we don't pay card fees on transfers, so we pass that back to you – and it means more prizes and more donated to local charitable causes. Please send the exact amount shown.</p>` : ''}${o.credit || o.cash ? `<p>${[o.credit ? `£${(o.credit / 100).toFixed(2)} credit` : '', o.cash ? `£${(o.cash / 100).toFixed(2)} cash balance` : ''].filter(Boolean).join(' and ')} was used – the amount above is what's left to pay.</p>` : ''}
@@ -2198,8 +2200,12 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/admin/settings' && M === 'POST') {
         if ('termsFull' in b) s.termsFull = text(b.termsFull, 30000);
         if ('privacyPolicy' in b) s.privacyPolicy = text(b.privacyPolicy, 30000);
+        const bankBefore = [s.accountName, s.sortCode, s.accountNumber].join('|');
         const keys = ['siteName', 'tagline', 'siteUrl', 'emailFrom', 'contactEmail', 'bankName', 'accountName', 'sortCode', 'accountNumber', 'postalAddress', 'facebookUrl', 'facebookGroupName'];
         for (const k of keys) if (k in b) s[k] = str(b[k], 300);
+        if ('bankNote' in b) s.bankNote = str(b.bankNote, 300); if ('bankNoteOn' in b) s.bankNoteOn = b.bankNoteOn === true || b.bankNoteOn === 'true' || b.bankNoteOn === 'on';
+        if (bankBefore.replace(/\|/g, '') && [s.accountName, s.sortCode, s.accountNumber].join('|') !== bankBefore) { s.bankChangedAt = iso(now()); log('changed bank details', `${s.accountName} ${s.sortCode} ••••${String(s.accountNumber || '').slice(-4)}`);
+          if (b.resendPending) for (const o of db.orders.filter(x => x.status === 'pending' && !x.cardOnly && x.userId && (x.due ?? x.total) > 0)) { const u = db.users.find(x => x.id === o.userId); if (u) emailPending(db, u, o, 'bank'); } }
         if (s.facebookUrl && !/^https:\/\//.test(s.facebookUrl)) return err(400, 'Facebook link must start with https://');
         if (s.siteUrl && !/^https?:\/\//.test(s.siteUrl)) return err(400, 'Site address must start with https://');
         if ('terms' in b) s.terms = text(b.terms, 8000);

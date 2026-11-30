@@ -1359,8 +1359,9 @@ function itemCards(items, status) {
 }
 function bankPanel(bank, ref, total) {
   const row = (k, v, copy) => `<div class="bp-row"><span>${k}</span><b>${esc(v || '—')}</b>${copy && v ? `<button class="copy" data-copy="${esc(v)}">Copy</button>` : '<i></i>'}</div>`;
-  return `<div class="bankpanel"><div class="bp-amt"><small>Amount to pay</small><b>${gbp2(total)}</b></div>
+  return `<div class="bankpanel">${bank.changedAt ? `<div class="bp-warn">⚠️ <b>Our bank details changed on ${fd(bank.changedAt)}.</b> Please don’t use an old saved payee – use the details below.</div>` : ''}<div class="bp-amt"><small>Amount to pay</small><b>${gbp2(total)}</b></div>
     ${row('Account name', bank.accountName, true)}${row('Sort code', bank.sortCode, true)}${row('Account number', bank.accountNumber, true)}${bank.bankName ? row('Bank', bank.bankName) : ''}
+    ${bank.note ? `<div class="bp-note">ℹ️ ${esc(bank.note)}</div>` : ''}
     <div class="bp-ref"><small>Your payment reference – use exactly this</small><b>${esc(ref)}</b><button class="btn sm" data-copy="${esc(ref)}">Copy reference</button></div></div>`;
 }
 function viewCheckout() {
