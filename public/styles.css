@@ -2217,3 +2217,13 @@ body.holding{padding-bottom:0!important}
 .ob-txt small{color:var(--muted)}.ob-cd{color:#ff6a80}
 .ob-no{display:block;margin:10px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline;font:600 13px Inter;cursor:pointer}
 @keyframes obIn{from{transform:scale(.9);opacity:0}}
+
+#flashBar{position:sticky;top:var(--topbar-h,64px);z-index:40;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;padding:9px 14px;text-decoration:none;color:#fff;font:700 13px Inter;background:linear-gradient(90deg,#b3001e,#ff1f3d,#ff7a1a,#ff1f3d,#b3001e);background-size:300% 100%;animation:fbSlide 6s linear infinite;box-shadow:0 6px 18px rgba(255,31,61,.35)}
+#flashBar.soon{background:linear-gradient(90deg,#14205a,#1f5bff,#14205a);background-size:300% 100%}
+#flashBar b{font-weight:900;letter-spacing:.06em}.fb-deal{padding:3px 10px;border-radius:99px;background:#ffd84d;color:#1a1000;font:900 13px Inter;letter-spacing:.04em}
+.fb-cd b{font-family:'Russo One',Inter;font-size:15px;letter-spacing:.04em}#flashBar em{font-style:normal;text-decoration:underline}
+@keyframes fbSlide{to{background-position:300% 0}}
+.flash-rib{position:absolute;z-index:3;right:-34px;top:16px;transform:rotate(35deg);padding:5px 40px;background:linear-gradient(90deg,#ff1f3d,#ff7a1a);color:#fff;font:900 11px Inter;letter-spacing:.06em;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap}
+.ccard .img{overflow:hidden}
+s.was{color:var(--muted);font-size:.7em;font-weight:600}.sale{color:#ffd84d}
+.flash-note{margin:10px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,31,61,.18),rgba(255,122,26,.12));border:1px solid rgba(255,90,90,.5);font-size:14px}

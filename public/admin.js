@@ -53,8 +53,8 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['marketing', '📣', 'Email marketing'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
   const todo = D?.todo || {}, payN = (todo.withdrawals || 0) + (todo.ids || 0), live = !!D?.live;
@@ -103,6 +103,7 @@ async function route() {
     if (h === 'hold') return await vHold();
     if (h === 'social') return vSocial();
     if (h === 'marketing') return await vMarketing();
+    if (h === 'flash') return await vFlash();
     if (h === 'app') return await vApp();
     if ((m = /^app-([a-f0-9]{16})$/.exec(h))) return await vApp(m[1]);
     if (h === 'donations') return await vDonations();
@@ -309,6 +310,31 @@ async function shareDlg(id) {
   const cv = await drawOg(c); cv.style.width = '100%'; cv.style.display = 'block'; $('#ogPrev').replaceChildren(cv); $('#ogDl').href = cv.toDataURL('image/jpeg', .92);
   $('#ogCopy').onclick = () => { navigator.clipboard?.writeText(link); toast('Link copied – paste it into your post'); };
   if (c.ogSig !== ogSig(c)) refreshOg([c], true);
+}
+
+// ================= HAPPY HOUR FLASH SALES =================
+async function vFlash() {
+  const [L, comps] = await Promise.all([api('/api/admin/flash'), api('/api/admin/comps')]); const live = comps.filter(c => c.status === 'live' && c.type === 'paid' && !c.auto);
+  const st = f => f.cancelled ? '<span class="st expired">Ended early</span>' : f.live ? '<span class="st confirmed">🔴 LIVE NOW</span>' : f.done ? '<span class="st expired">Finished</span>' : '<span class="st pending">Scheduled</span>';
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">⚡ Happy Hour sales</h1></div><p class="muted" style="margin-top:-6px">Short, time-limited deals with a countdown banner across the site. Customers who’ve opted in get an email and everyone with the app gets a push the moment it starts.</p>
+  <div class="mk-grid"><form class="card" id="flf"><h3>New sale</h3>
+    <label>Name on the banner</label><input id="flT" maxlength="40" value="Happy Hour">
+    <label>Deal</label><div class="row" style="gap:8px;flex-wrap:wrap">${[['p30', '30% off'], ['p20', '20% off'], ['p50', '50% off'], ['b11', '2 for 1'], ['b21', 'Buy 2 get 1 free'], ['b52', 'Buy 5 get 2 free']].map(([k, l], i) => `<label class="chipf ${i === 0 ? 'on' : ''}"><input type="radio" name="flD" value="${k}" ${i === 0 ? 'checked' : ''} hidden>${l}</label>`).join('')}</div>
+    <label>Which competitions <small class="muted">(none ticked = every paid competition)</small></label>
+    <div class="mk-comps">${live.map(c => `<label class="mk-c"><input type="checkbox" value="${c.id}"><span class="th" style="${img(c.image)}"></span><b>${esc(c.title)}</b><small>${gbp(c.price)}</small></label>`).join('') || '<p class="muted">No live paid competitions.</p>'}</div>
+    <div class="formgrid"><div><label>Starts</label><select id="flS"><option value="now">Right now</option><option value="at">At a set time…</option></select><input id="flSA" type="datetime-local" hidden style="margin-top:6px"></div>
+      <div><label>Lasts</label><select id="flLen"><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="1440">24 hours</option></select></div></div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="flN" checked> 📣 Tell customers when it starts (push + email to opted-in)</label>
+    <button class="btn" style="margin-top:14px">⚡ Launch sale</button><div class="err" id="flE"></div></form>
+    <div class="card"><h3>Sales</h3>${L.length ? `<div class="tw"><table class="t"><thead><tr><th>Sale</th><th>When</th><th>Status</th><th></th></tr></thead>${L.map(f => `<tr><td><b>${esc(f.title)}</b> · <span class="badge2 b-drawing">${esc(f.label)}</span><br><small class="muted">${f.compIds.length ? f.compIds.map(id => esc((comps.find(c => c.id === id) || {}).title || '?')).join(', ') : 'Every competition'} · ${f.orders} order${f.orders === 1 ? '' : 's'}</small></td><td class="muted">${dt(f.startAt)}<br>→ ${dt(f.endAt)}</td><td>${st(f)}</td><td>${!f.cancelled && !f.done ? `<button class="btn red sm" data-flx="${f.id}">${f.live ? 'End now' : 'Cancel'}</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">No sales yet – launch your first one.</p>'}</div></div>`;
+  $$('[name="flD"]').forEach(r => r.onchange = () => $$('[name="flD"]').forEach(x => x.closest('label').classList.toggle('on', x.checked)));
+  $$('.mk-c input').forEach(i => i.onchange = () => i.closest('.mk-c').classList.toggle('on', i.checked));
+  $('#flS').onchange = () => $('#flSA').hidden = $('#flS').value !== 'at';
+  $$('[data-flx]').forEach(b => b.onclick = () => confirmDlg('End this sale?', 'Prices go back to normal straight away.', 'End sale', async () => { await api(`/api/admin/flash/${b.dataset.flx}/cancel`, {}); toast('Sale ended'); vFlash(); }, true));
+  $('#flf').onsubmit = e => { e.preventDefault(); const d = $$('[name="flD"]').find(r => r.checked).value, start = $('#flS').value === 'at' && $('#flSA').value ? new Date($('#flSA').value) : new Date();
+    if ($('#flS').value === 'at' && !$('#flSA').value) return $('#flE').textContent = 'Choose a start time.';
+    const body = { title: $('#flT').value, kind: d[0] === 'p' ? 'percent' : 'bogo', value: d[0] === 'p' ? +d.slice(1) : 0, buy: d[0] === 'b' ? +d[1] : 1, free: d[0] === 'b' ? +d[2] : 1, compIds: $$('.mk-c input').filter(i => i.checked).map(i => i.value), startAt: start.toISOString(), endAt: new Date(start.getTime() + +$('#flLen').value * 60e3).toISOString(), notify: $('#flN').checked };
+    confirmDlg('Launch this sale?', `<p><b>${esc(body.title)}</b> – ${esc($$('[name="flD"]').find(r => r.checked).closest('label').textContent)} on ${body.compIds.length ? body.compIds.length + ' competition' + (body.compIds.length > 1 ? 's' : '') : '<b>every competition</b>'}, ${$('#flS').value === 'now' ? 'starting now' : 'starting ' + start.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} for ${$('#flLen').selectedOptions[0].textContent}.${body.notify ? ' Customers are told when it starts.' : ''}</p>`, 'Launch', async () => { try { await api('/api/admin/flash', body); toast('⚡ Sale launched'); vFlash(); } catch (er) { $('#flE').textContent = er.message; } }); };
 }
 
 // ================= EMAIL MARKETING =================

@@ -91,7 +91,7 @@ function setNav(key) { $$('#quicknav a').forEach(a => a.classList.toggle('on', a
 // ---------- loading ----------
 async function loadSite() {
   try {
-    site = await api('/api/site'); document.body.classList.toggle('no-postal', site.postalOn === false);
+    site = await api('/api/site'); document.body.classList.toggle('no-postal', site.postalOn === false); setTimeout(flashBar, 0);
     $('#fTerms').textContent = site.terms || '';
     $('#fContact').innerHTML = site.contactEmail ? `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>` : '';
   } catch {}
@@ -206,7 +206,7 @@ function iwSection(I) {
 function card(c) {
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard';
   return `<a class="ccard ${game ? 'is-game' : ''}" href="#comp-${c.id}">
-    <div class="img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}
+    <div class="img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
       ${game ? `<span class="game-tag g-${c.gameMode}">${{ duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' }[c.gameMode]}</span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : `<span class="cat ${free ? 'free' : ''}">${esc(free ? 'Free draw' : c.category)}</span>`}
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="cat offer">Buy ${c.bundles[0].buy} <em>+${c.bundles[0].free} free</em></span>` : ''}
     </div>
@@ -216,7 +216,7 @@ function card(c) {
       <h3>${esc(c.title)}</h3>
       ${c.endsAt && c.status === 'live' ? cdHTML(c.endsAt) : ''}
       <div class="ends2 ${urgent(c) ? 'hot' : ''}">${urgent(c) ? urgent(c) : c.endsAt ? '⏱ Ends ' + fd(c.endsAt) : c.status === 'live' ? '🔥 Drawn when sold out' : c.status === 'soldout' ? '✅ Sold out – drawn live soon' : c.status === 'ended' ? '⏳ Entries closed' : '🏆 Drawn'}</div>
-      <div class="price-row"><div class="price">${free ? 'FREE <small>· ' + (c.maxPerPerson ? c.maxPerPerson + ' per person' : c.sold.toLocaleString() + ' entries') + '</small>' : gbp(c.price) + ' <small>per entry</small>'}</div>${c.unlimited ? '' : `<span class="pct3">${ring(c.pct)}<b>${Math.floor(c.pct)}%</b></span>`}</div>
+      <div class="price-row"><div class="price">${free ? 'FREE <small>· ' + (c.maxPerPerson ? c.maxPerPerson + ' per person' : c.sold.toLocaleString() + ' entries') + '</small>' : priceHTML(c) + ' <small>per entry</small>'}</div>${c.unlimited ? '' : `<span class="pct3">${ring(c.pct)}<b>${Math.floor(c.pct)}%</b></span>`}</div>
       ${c.unlimited ? '<div class="open-line">Open to everyone</div>' : `<div class="cblocks">${blocks(c.pct)}</div>`}
       <div class="meta">${statusLine(c)}${c.unlimited ? '' : `<span>${c.sold.toLocaleString()}/${c.totalTickets.toLocaleString()}</span>`}</div>
       ${c.iwFrozen && c.status === 'live' ? `<div class="hq"><div class="iw-frozen"><b>⚡ Instant wins open soon</b><small>Card payments are on their way – instant-win prizes go live with them.</small></div></div>` : hqOk(c) ? hqHTML(c) : c.appOnly && !IS_APP && c.status === 'live' && c.type === 'paid' ? `<div class="hq hq-app"><div class="hq-ab"><img src="icon-192.png" alt=""><span><b>App exclusive</b><small>Get our app to enter</small></span></div><button type="button" class="btn ring hq-go" data-install>📱 Enter via app</button></div>` : `<span class="btn ring">${c.status === 'live' ? (free ? 'Enter free' : 'Enter now') : c.status === 'scheduled' ? '🚀 Coming soon' : 'View'}</span>`}
@@ -237,6 +237,23 @@ function miniCard(c, kind) {
 // jump (not glide) to the top on every page change – iOS can stop a smooth scroll halfway while the new page is drawing
 function toTop() { const h = document.documentElement, prev = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); requestAnimationFrame(() => { window.scrollTo(0, 0); setTimeout(() => { if (window.scrollY > 0 && !toTop.user) window.scrollTo(0, 0); h.style.scrollBehavior = prev; }, 120); }); }
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+// ---- Happy Hour flash sales ----
+const saleP = c => c.flash && c.flash.kind === 'percent' ? Math.round(c.price * (100 - c.flash.value) / 100) : null;
+const priceHTML = (c, fmt = gbp) => { const sp = saleP(c); return sp != null ? `<s class="was">${fmt(c.price)}</s> <span class="sale">${fmt(sp)}</span>` : fmt(c.price); };
+const flashRibbon = c => c.flash && c.status === 'live' ? `<span class="flash-rib">⚡ ${esc(c.flash.label)}</span>` : '';
+let flashT = null;
+function flashBar() {
+  let bar = $('#flashBar'); const L = (site.flash || []); clearInterval(flashT);
+  if (!L.length) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('a'); bar.id = 'flashBar'; document.querySelector('header.topbar').insertAdjacentElement('afterend', bar); }
+  const tick = () => { const t = Date.now(), f = L.find(x => Date.parse(x.endAt) > t); if (!f) { bar.remove(); clearInterval(flashT); return; }
+    const live = Date.parse(f.startAt) <= t, ms = (live ? Date.parse(f.endAt) : Date.parse(f.startAt)) - t, hh = Math.floor(ms / 36e5), mm = Math.floor(ms / 6e4) % 60, ss = Math.floor(ms / 1e3) % 60;
+    const cd = `${hh ? hh + ':' : ''}${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    bar.href = f.compIds.length === 1 ? '#comp-' + f.compIds[0] : '#competitions'; bar.className = live ? 'on' : 'soon';
+    bar.innerHTML = live ? `<b>⚡ ${esc(f.title).toUpperCase()}</b><span class="fb-deal">${esc(f.label)}</span><span>${f.compIds.length ? 'selected prizes' : 'EVERYTHING'}</span><span class="fb-cd">ends in <b>${cd}</b></span><em>Shop now →</em>` : `<b>⚡ ${esc(f.title).toUpperCase()}</b><span>${esc(f.label)} starts in</span><span class="fb-cd"><b>${cd}</b></span>`;
+    const was = bar.dataset.live; bar.dataset.live = live ? '1' : '0'; if (was === '0' && live) loadComps().then(() => route()).catch(() => { }); };
+  tick(); flashT = setInterval(tick, 1000);
+}
 // ---- sharing with the customer's own referral code ----
 function refBase() { const base = (site.siteUrl || location.origin).replace(/\/+$/, ''), code = me?.referral?.code; return { base, code }; }
 function shareLink(compId) { const { base, code } = refBase(); return `${base}/${compId ? 'c/' + compId : ''}${code ? '?ref=' + code : ''}`; }
@@ -547,7 +564,7 @@ function layoutCarousel() {
   const c = car.list[car.i], free = c.type === 'free';
   $('#cInfo').innerHTML = `<div class="c-draw">Supporting our local community, one prize at a time</div>
     <h1 class="d c-title">${esc(c.title)}</h1>
-    <div class="price-c"><b>${free ? 'FREE' : gbp(c.price)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
+    <div class="price-c"><b>${free ? 'FREE' : priceHTML(c)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
     ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span><span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span></div>${blocks(c.pct)}</div>`}
     <a class="btn lg ${free ? 'blue' : ''}" href="#comp-${c.id}">${free ? 'Enter free' : 'Enter now'}</a>`;
 }
@@ -644,7 +661,8 @@ async function viewComp(id) {
 </div>
       <div>
         <div class="panel">
-          <div class="price-c"><b>${free ? 'FREE' : gbp2(c.price)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
+          ${c.flash && c.status === 'live' ? `<div class="flash-note">⚡ <b>${esc(c.flash.title)}: ${esc(c.flash.label)}</b> – ${c.flash.kind === 'bogo' ? `buy ${c.flash.buy}, get ${c.flash.free} free, added automatically` : 'price already reduced'} · ends ${new Date(c.flash.endAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}</div>` : ''}
+          <div class="price-c"><b>${free ? 'FREE' : priceHTML(c, gbp2)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
           ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span><span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span></div>${blocks(c.pct)}<div class="pbar-sub">${c.available.toLocaleString()} tickets left</div></div>`}
           ${c.endsAt && !c.winners.length && c.status === 'live' ? cdHTML(c.endsAt, true) : ''}
           <div class="ending"><span class="dot"></span><span id="countdown">${c.winners.length ? (c.status === 'drawn' ? 'Draw complete' : 'Draw in progress') : c.endsAt ? (Date.parse(c.endsAt) > Date.now() ? 'Closes ' + fdt(c.endsAt) + (c.unlimited ? '' : ' or when it sells out') : 'Entries closed') : 'Drawn live the moment it sells out'}</span></div>

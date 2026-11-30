@@ -146,6 +146,12 @@
       return { compId: c.id, title: c.title, prize: c.prizes[0], endsAt: c.endsAt, qualified: eliteQualifiers(db, c).includes(u.id) };
     }
     // ---------- bundles & promo codes ----------
+    // ----- Happy Hour flash sales -----
+    const flashOn = (db, f, t = now()) => !f.cancelled && Date.parse(f.startAt) <= t && Date.parse(f.endAt) > t;
+    const flashFits = (f, c) => c && c.type === 'paid' && !c.auto && !c.membersOnly && (!f.compIds?.length || f.compIds.includes(c.id));
+    const activeFlash = (db, c) => (db.flash || []).find(f => flashOn(db, f) && flashFits(f, c)) || null;
+    const flashLabel = f => f.kind === 'bogo' ? (f.buy === 1 && f.free === 1 ? '2 FOR 1' : `BUY ${f.buy} GET ${f.free} FREE`) : `${f.value}% OFF`;
+    const flashPublic = f => f ? { id: f.id, title: f.title, kind: f.kind, value: f.value, buy: f.buy, free: f.free, startAt: f.startAt, endAt: f.endAt, label: flashLabel(f), compIds: f.compIds || [] } : null;
     function bundleBonus(c, qty) { let best = 0; for (const x of c.bundles || []) if (qty >= x.buy) best = Math.max(best, Math.floor(qty / x.buy) * x.free); return best; }
     const promoUses = (db, code, uid) => db.orders.filter(o => o.promo === code && (o.status === 'pending' || o.status === 'confirmed') && (!uid || o.userId === uid)).length;
     // returns { discount, promo } or { error }
@@ -159,8 +165,9 @@
       if (P.maxUses && promoUses(db, code) >= P.maxUses) return bad('That promo code has been fully used.');
       if (u && P.perUser && promoUses(db, code, u.id) >= P.perUser) return bad(P.perUser === 1 ? 'You’ve already used that code.' : `You’ve used that code ${P.perUser} times already.`);
       if (u && P.newOnly && db.orders.some(o => o.userId === u.id && o.status === 'confirmed' && o.total > 0)) return bad('That code is for first-time players only.');
-      const el = lines.filter(l => !P.compIds?.length || P.compIds.includes(l.c.id));
+      const el = lines.filter(l => (!P.compIds?.length || P.compIds.includes(l.c.id)) && !l.flash);
       const base = el.reduce((a, l) => a + l.gross, 0);
+      if (!base && lines.some(l => l.flash)) return bad('Promo codes can’t be used on Happy Hour prices.');
       if (!base) return bad(P.compIds?.length ? 'That code doesn’t apply to anything in your basket.' : 'Add a paid entry to use that code.');
       if (P.minSpend && base < P.minSpend) return bad(`Spend ${gbp(P.minSpend)} or more to use that code.`);
       let disc = P.type === 'percent' ? Math.floor(base * Math.min(100, P.value) / 100) : Math.min(base, P.value);
@@ -170,10 +177,10 @@
       return { discount: disc, promo: { code, label: P.type === 'percent' ? `${P.value}% off${P.cap ? ` (up to ${gbp(P.cap)})` : ''}` : `${gbp(P.value)} off` } };
     }
     function priceLines(db, u, paid, promoCode) {
-      const lines = paid.map(x => ({ ...x, gross: x.c.price * x.qty, disc: 0 }));
+      const lines = paid.map(x => { const F = activeFlash(db, x.c), gross = x.c.price * x.qty; return { ...x, gross, disc: F && F.kind === 'percent' ? Math.floor(gross * F.value / 100) : 0, flash: F ? F.id : null }; });
       const pr = applyPromo(db, u, promoCode, lines);
-      const subtotal = lines.reduce((a, l) => a + l.gross, 0);
-      return { lines, subtotal, discount: pr.discount || 0, total: subtotal - (pr.discount || 0), promo: pr.promo || null, promoError: pr.error || null };
+      const subtotal = lines.reduce((a, l) => a + l.gross, 0), fd = lines.reduce((a, l) => a + (l.flash ? l.disc : 0), 0);
+      return { lines, subtotal, discount: (pr.discount || 0) + fd, flashDisc: fd, total: subtotal - (pr.discount || 0) - fd, promo: pr.promo || null, promoError: pr.error || null };
     }
     // money we actually received and approved (credit spent is not new money)
     const paidAmt = o => Math.max(0, (o.total || 0) - (o.credit || 0));
@@ -229,6 +236,7 @@
       }
       if (drawAlerts(db)) dirty = true;
       if (urgentAlerts(db)) dirty = true;
+      if (flashStart(db)) dirty = true;
       if (runScheduledCampaigns(db)) dirty = true;
       if (db.nextLive && Date.parse(db.nextLive.at) < t - 3 * 3600e3) { db.nextLive = null; dirty = true; }
       const sl = db.sessions.length; db.sessions = db.sessions.filter(s => s.exp > t); if (db.sessions.length !== sl) dirty = true;
@@ -246,7 +254,7 @@
         endsAt: c.endsAt, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((P, i) => ({ prize: P.prize, icon: P.icon || '', credit: !!P.credit, count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
-        appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
+        appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
         auto: !!c.auto, eliteWeek: c.eliteWeek || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
         bankerPlayers: c.bankerPlayers || 1, bankerMax: c.bankerMax || 0, winnerPhoto: c.winnerPhoto || '',
         sold: s.taken, confirmed: s.confirmed, pending: s.pending, available: s.available, pct: s.pct,
@@ -511,6 +519,20 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
       if (c && !['drawn'].includes(c.status)) { const at = Date.parse(L.at);
         if (c.drawTimeAlert !== L.at && at > t + 70 * 60e3) { c.drawTimeAlert = L.at; d = true; sendDrawAlert(db, c, 'time'); }
         if (c.drawSoonAlert !== L.at && at > t && at - t <= 60 * 60e3) { c.drawSoonAlert = L.at; c.drawTimeAlert = c.drawTimeAlert || L.at; d = true; sendDrawAlert(db, c, 'soon'); } }
+      return d;
+    }
+    function flashStart(db) {
+      let d = false; const s = db.settings, site = (s.siteUrl || '').replace(/\/+$/, '');
+      for (const f of db.flash || []) { if (f.announced || !flashOn(db, f)) continue; f.announced = iso(now()); d = true; if (!f.notify) continue;
+        const comps2 = db.comps.filter(c => c.status === 'live' && flashFits(f, c)); if (!comps2.length) continue;
+        const ends = new Date(f.endAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' });
+        const ok3 = u => !(u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now());
+        pushTo(db, x => { const u = db.users.find(y => y.id === x.userId); return !u || ok3(u); }, { title: `⚡ ${f.title}: ${flashLabel(f)}!`, body: `${f.compIds?.length ? comps2.map(c => c.title).slice(0, 2).join(', ') : 'Every competition'} – until ${ends} only. Be quick!`, url: f.compIds?.length === 1 ? '/#comp-' + f.compIds[0] : '/#competitions' });
+        if (!site) continue;
+        const list = db.users.filter(u => u.marketing && ok3(u)).map(u => { if (!u.unsubTok) u.unsubTok = hex(12); return { e: u.email, f: u.first, u: `${site}/#unsub-${u.id}-${u.unsubTok}` }; });
+        const cards = comps2.slice(0, 4).map(c => `${compHero(db, c)}<div style="text-align:center;margin:-4px 0 14px"><div style="font-size:17px;font-weight:800;color:#fff">${esc(c.title)}</div><div style="color:#ffd84d;font-weight:900;font-size:18px">${f.kind === 'percent' ? `<s style="color:#8f9ac0;font-weight:600">${gbp(c.price)}</s> ${gbp(Math.round(c.price * (100 - f.value) / 100))}` : gbp(c.price) + ' · ' + flashLabel(f)}</div>${emailBtn(site + '/c/' + c.id, 'ENTER NOW →')}</div>`).join('');
+        bulkJob(db, 'flash', `⚡ ${flashLabel(f)} – ${f.title} until ${ends}!`, wrapEmail(db, `⚡ ${f.title}`, `<p>Hi {{FIRST}},</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td align="center" style="background:#e0102a;border-radius:14px;padding:18px;color:#fff"><div style="font-size:34px;font-weight:900;letter-spacing:1px">${flashLabel(f)}</div><div style="font-size:15px;font-weight:700;margin-top:4px">${f.compIds?.length ? 'on the prizes below' : 'on EVERY competition'} · ends ${ends} tonight</div></td></tr></table>${cards}`, { pre: `${flashLabel(f)} until ${ends} – be quick!`, unsub: '{{UNSUB}}' }), list);
+      }
       return d;
     }
     // ----- "only X left" to everyone who has entered before -----
@@ -779,7 +801,7 @@ ${name} ${phone || ''} ${town || ''}
       // ---------------- public ----------------
       if (p === '/api/site' && M === 'GET') {
         const jpd = await jpCommit(db);
-        return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
+        return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, flash: (() => { const t = now(), L = (db.flash || []).filter(f => !f.cancelled && Date.parse(f.endAt) > t && Date.parse(f.startAt) - t < DAY).sort((a, z) => a.startAt.localeCompare(z.startAt)); return L.slice(0, 3).map(flashPublic); })(), postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
           facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
@@ -1269,12 +1291,13 @@ ${name} ${phone || ''} ${town || ''}
             if (gone.length) return err(409, `${c.title}: ticket${gone.length > 1 ? 's' : ''} #${gone.slice(0, 5).join(', #')} ${gone.length > 1 ? 'have' : 'has'} just been taken – please pick another.`, { compId, taken: gone });
           }
           let bonus = c.type === 'paid' ? bundleBonus(c, qty) : 0;
+          { const F = activeFlash(db, c); if (F && F.kind === 'bogo') bonus += Math.floor(qty / F.buy) * F.free; }
           if (bonus) { if (c.maxPerPerson) bonus = Math.min(bonus, c.maxPerPerson - have - qty); if (st.available !== null) bonus = Math.min(bonus, st.available - qty); bonus = Math.max(0, bonus); }
           (c.type === 'free' ? free : paid).push({ c, qty, picks, bonus });
         }
         const PR = priceLines(db, u, paid, b.promo);
         if (b.promo && PR.promoError) return err(400, PR.promoError, { promo: true });
-        if (b.quote) return ok({ lines: PR.lines.map(l => ({ compId: l.c.id, qty: l.qty, bonus: l.bonus, gross: l.gross, disc: l.disc })), subtotal: PR.subtotal, discount: PR.discount, total: PR.total, promo: PR.promo, credit: Math.min(ensureWallet(u).credit, PR.total), cash: u.balance || 0, bankPct: Math.max(0, Number(s.bankDiscount) || 0) });
+        if (b.quote) return ok({ lines: PR.lines.map(l => ({ compId: l.c.id, qty: l.qty, bonus: l.bonus, gross: l.gross, disc: l.disc })), subtotal: PR.subtotal, flashDisc: PR.flashDisc || 0, discount: PR.discount, total: PR.total, promo: PR.promo, credit: Math.min(ensureWallet(u).credit, PR.total), cash: u.balance || 0, bankPct: Math.max(0, Number(s.bankDiscount) || 0) });
         const spend = PR.total;
         if (spend) for (const [k, ms, label] of [['day', DAY, 'daily'], ['week', 7 * DAY, 'weekly'], ['month', 30 * DAY, 'monthly']]) {
           const lim = sf.limits[k]; if (!lim) continue;
@@ -1297,7 +1320,8 @@ ${name} ${phone || ''} ${town || ''}
           db.orders.push(o); // push first so allocation sees earlier items of this order
           for (const x of PR.lines) { const [it] = mk([x]); o.items.push(it); }
           o.total = o.items.reduce((a, i) => a + i.amount, 0); o.due = o.total; ensureWallet(u);
-          if (PR.discount) { o.subtotal = PR.subtotal; o.discount = PR.discount; o.promo = PR.promo.code; }
+          if (PR.discount) { o.subtotal = PR.subtotal; o.discount = PR.discount; o.promo = PR.promo ? PR.promo.code : null; if (PR.flashDisc) o.flashDisc = PR.flashDisc; }
+          { const fl = PR.lines.find(l => l.flash) || paid.find(x => { const F = activeFlash(db, x.c); return F && F.kind === 'bogo'; }); if (fl) o.flashId = fl.flash || activeFlash(db, fl.c).id; }
           if (b.useCredit !== false && u.credit > 0) { const use = Math.min(u.credit, o.total); o.credit = use; o.due = o.total - use; addCredit(u, -use, 'spent', `Used on order ${o.ref}`); }
           if (b.useCash !== false && u.balance > 0 && o.due > 0) { const use = Math.min(u.balance, o.due); o.cash = use; o.due -= use; credit(u, -use, 'spent', `Used on order ${o.ref}`); }
           if (!o.cardOnly) applyBankDisc(s, o);
@@ -1567,6 +1591,16 @@ ${name} ${phone || ''} ${town || ''}
         const months = Math.max(1, Math.min(24, int(b.months) || 1)), base = memberActive(db, u) ? Date.parse(u.member.until) : now(), d = new Date(base); d.setUTCMonth(d.getUTCMonth() + months);
         u.member = { since: u.member?.since || iso(now()), until: iso(d.getTime()), by: admin.email }; log('added membership', `${fullName(u)} +${months} month${months > 1 ? 's' : ''} → ${u.member.until.slice(0, 10)}`); return ok({ member: u.member });
       }
+      if (p === '/api/admin/flash' && M === 'GET') return ok((db.flash || []).slice(0, 40).map(f => ({ ...flashPublic(f), notify: !!f.notify, cancelled: !!f.cancelled, by: f.by, live: flashOn(db, f), done: !f.cancelled && Date.parse(f.endAt) <= now(), orders: db.orders.filter(o => o.flashId === f.id && o.status !== 'cancelled').length })));
+      if (p === '/api/admin/flash' && M === 'POST') {
+        const kind = b.kind === 'bogo' ? 'bogo' : 'percent', value = Math.max(5, Math.min(75, int(b.value) || 0)), buy = Math.max(1, Math.min(20, int(b.buy) || 1)), free = Math.max(1, Math.min(20, int(b.free) || 1));
+        const st = b.startAt ? Date.parse(b.startAt) : now(), en = Date.parse(b.endAt); if (!Number.isFinite(st) || !Number.isFinite(en) || en <= st || en <= now()) return err(400, 'Choose an end time after the start time.'); if (en - st > 3 * DAY) return err(400, 'A flash sale can last up to 3 days.');
+        if (kind === 'percent' && !int(b.value)) return err(400, 'Enter the % off.');
+        const compIds = (Array.isArray(b.compIds) ? b.compIds : []).filter(id => db.comps.some(c => c.id === id && c.type === 'paid'));
+        db.flash = db.flash || []; const f = { id: newId(), title: str(b.title, 40) || 'Happy Hour', kind, value: kind === 'percent' ? value : 0, buy, free, compIds, startAt: iso(Math.max(st, now() - 1000)), endAt: iso(en), notify: b.notify !== false, by: admin.email, at: iso(now()) };
+        db.flash.unshift(f); if (db.flash.length > 60) db.flash.length = 60; log('created flash sale', `${f.title}: ${flashLabel(f)} ${f.startAt} → ${f.endAt}`); return ok(flashPublic(f));
+      }
+      if ((m = /^\/api\/admin\/flash\/([a-f0-9]{16})\/cancel$/.exec(p)) && M === 'POST') { const f = (db.flash || []).find(x => x.id === m[1]); if (!f) return err(404, 'Not found.'); f.cancelled = iso(now()); log('ended flash sale', f.title); return ok({ ok: true }); }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/og$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.'); const url = str(b.url, 200);
         if (!/^\/uploads\/[a-f0-9]+\.(jpg|png|webp)$/.test(url)) return err(400, 'Image not valid.');
