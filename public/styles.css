@@ -2245,3 +2245,6 @@ s.was{color:var(--muted);font-size:.7em;font-weight:600}.sale{color:#ffd84d}
 .fs-host:fullscreen .fs-btn,.fs-host.fs-fake .fs-btn{opacity:.2;transition:opacity .2s}.fs-host:fullscreen .fs-btn:hover{opacity:1}
 .st-fs{top:auto;bottom:12px;right:12px;opacity:.5}.st-wrap:fullscreen .st-fs{opacity:0}.st-wrap:fullscreen .st-fs:hover{opacity:1}
 body.fs-lock{overflow:hidden}
+.cp-share2{margin:22px 0 8px;text-align:center}.cp-share2 small{display:block;color:var(--muted);margin-bottom:8px;font-weight:600}
+.cp-share2>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;margin:0 auto}.cp-share2 .btn{width:100%;justify-content:center}
+.fb-btn{background:#1877f2!important;color:#fff!important;border-color:#1877f2!important;font-weight:800}
