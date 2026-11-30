@@ -312,13 +312,29 @@ async function shareDlg(id) {
   if (c.ogSig !== ogSig(c)) refreshOg([c], true);
 }
 
+// ================= FULL SCREEN (draws, reveals, streaming) =================
+function fsSupported() { return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen); }
+function fsIsOn(el) { return document.fullscreenElement === el || document.webkitFullscreenElement === el || el.classList.contains('fs-fake'); }
+function fsFit(el) { const inner = el.querySelector('.fs-inner'); if (!inner) return; inner.style.zoom = 1;
+  if (!fsIsOn(el)) return; requestAnimationFrame(() => { const w = inner.scrollWidth, h = inner.scrollHeight; const z = Math.max(.5, Math.min(3, (innerWidth * .97) / w, (innerHeight * .95) / h)); inner.style.zoom = z.toFixed(3); }); }
+async function fsToggle(el) {
+  if (fsIsOn(el)) { if (el.classList.contains('fs-fake')) { el.classList.remove('fs-fake'); document.body.classList.remove('fs-lock'); fsFit(el); } else (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  try { await (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch { el.classList.add('fs-fake'); document.body.classList.add('fs-lock'); }
+  setTimeout(() => fsFit(el), 120);
+}
+document.addEventListener('fullscreenchange', () => $$('.fs-host').forEach(fsFit)); document.addEventListener('webkitfullscreenchange', () => $$('.fs-host').forEach(fsFit));
+window.addEventListener('resize', () => $$('.fs-host').forEach(el => fsIsOn(el) && fsFit(el)));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.fs-fake').forEach(el => fsToggle(el)); });
+function fsButton(el, label) { el.classList.add('fs-host'); const b = document.createElement('button'); b.type = 'button'; b.className = 'fs-btn'; b.title = 'Full screen (Esc to exit)'; b.innerHTML = `<span>⛶</span> ${label || 'Full screen'}`; b.onclick = () => fsToggle(el); el.prepend(b); return b; }
+
 // ================= LUCKY REFUNDS REVEAL =================
 async function luckyBoard(c, pool, refunds) {
   const nums = [...new Set([...(pool.tickets || []).map(t => Array.isArray(t) ? t[0] : t), ...(c.winners || []).map(w => w.ticket), ...refunds.map(r => r.ticket)])].filter(n => Number.isFinite(+n)).map(Number).sort((a, b) => a - b);
   const all = !c.unlimited && c.totalTickets && c.totalTickets <= 1500 ? Array.from({ length: c.totalTickets }, (_, i) => i + 1) : nums, big = all.length > 400;
   const ov = document.createElement('div'); ov.className = 'lr-ov'; ov.innerHTML = `<div class="lr-wrap"><div class="lr-head"><span>🍀</span><div><small>LUCKY REFUNDS</small><b>${esc(c.title)}</b></div><em><b id="lrCount">0</b> / ${refunds.length}</em><button class="lr-x" aria-label="Close">×</button></div>
     <div class="lr-main"><div class="lr-board ${big ? 'big' : ''}">${all.map(n => `<span data-n="${n}">${n}</span>`).join('')}</div><div class="lr-list"><small>MONEY BACK 💷</small><div id="lrList"></div></div></div><div class="lr-pop" id="lrPop"></div></div>`;
-  document.body.appendChild(ov); const close = () => { ov.remove(); }; ov.querySelector('.lr-x').onclick = close;
+  document.body.appendChild(ov); const close = () => { if (document.fullscreenElement === ov) document.exitFullscreen(); ov.remove(); }; ov.querySelector('.lr-x').onclick = close;
+  { const b = document.createElement('button'); b.className = 'fs-btn lr-fs'; b.innerHTML = '<span>⛶</span> Full screen'; b.onclick = () => document.fullscreenElement === ov ? document.exitFullscreen() : (ov.requestFullscreen || ov.webkitRequestFullscreen || (() => { })).call(ov); ov.querySelector('.lr-head').insertBefore(b, ov.querySelector('.lr-x')); }
   const cells = [...ov.querySelectorAll('.lr-board span')], cellOf = n => ov.querySelector(`.lr-board [data-n="${n}"]`), wait = ms => new Promise(r => setTimeout(r, ms));
   const fast = refunds.length > 25;
   for (let i = 0; i < refunds.length; i++) { if (!ov.isConnected) return; const r = refunds[i], target = cellOf(r.ticket);
@@ -609,15 +625,16 @@ async function vDrawStudio(id, keepMethod) {
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Draw studio</h1><div class="row"><a class="btn gold sm" href="./#stream" target="_blank" rel="noopener">📺 Open stream screen</a><button class="btn ghost sm" data-copy="${location.href.replace(/admin(\.html)?(#.*)?$/, '').replace(/[^/]*$/, '')}#stream">Copy stream link</button><a class="btn ghost" href="#draws">← Draws</a></div></div><div id="cStats"></div>
   <div class="card remote-tip"><b>📺 One stream screen for everything</b> Keep the stream screen open on your laptop (full screen, or an OBS <i>Browser source</i> at 1920×1080). It automatically shows whichever draw you open here – wheel spins, Google number reveals, races and Elite Banker – so run the whole night from this page on your iPad or phone.</div>
   <div class="card live-bar"><div><b>Live draw chat</b> <span class="muted" id="liveState"></span></div><div id="liveBtn"></div></div>
-  <div class="studio"><div class="card" style="text-align:center">
+  <div class="studio"><div class="card fs-card" style="text-align:center"><div class="fs-inner">
       <h2 class="d chrome" style="margin:0">${esc(c.title)}</h2>
       <div class="muted" style="margin-bottom:12px">${pool.tickets.length} tickets in the draw · ${pool.groups.length} entrants${finished ? '' : ' · drawing <b style="color:var(--text)">' + esc(prizes[nextI]) + '</b>'}</div>
       ${early && !finished ? `<div class="warn" style="margin-bottom:12px;text-align:left">${c.unlimited ? 'This open-ended draw hasn\'t reached its end date yet.' : `Not sold out yet (${c.pct}% sold).`} Only draw early if your terms allow it – drawing closes the competition to new entries.</div>` : ''}
-      ${tabs}${stage}<div class="err" id="drawErr"></div></div>
+      ${tabs}${stage}<div class="err" id="drawErr"></div></div></div>
     <div class="card"><h3>🔴 Live draw comments <small class="muted" style="font:600 12px Inter">updates every few seconds</small></h3><div class="acms" id="studioChat" style="max-height:340px"></div>
       <form id="scf" style="display:flex;gap:8px;margin-top:10px"><input id="scIn" maxlength="300" placeholder="Reply as host…"><button class="btn sm">Post</button></form></div>
     <div>${queue}${c.refundCount || c.refunds?.length ? `<div class="card lr-card" style="margin-top:14px"><h3>🍀 Lucky refunds</h3>${c.refunds?.length ? `<p class="muted" style="margin-top:0">${c.refunds.length} tickets won their money back.</p><button class="btn ghost sm" id="lrShow">▶ Replay the reveal</button>` : `<p class="muted" style="margin-top:0"><b style="color:var(--text)">${c.refundCount}</b> random paid tickets win their ticket price back as credit. Do this after the main draw – it’s great live.</p><div class="row" style="gap:8px;align-items:center"><input id="lrN" type="number" min="1" max="500" value="${c.refundCount}" style="width:90px"><button class="btn gold" id="lrGo">🍀 Draw lucky refunds</button></div>`}</div>` : ''}</div></div>`;
   compStats(id);
+  fsButton($('.fs-card'));
   const lrShow = refunds => luckyBoard(c, pool, refunds);
   if ($('#lrShow')) $('#lrShow').onclick = () => lrShow(c.refunds);
   if ($('#lrGo')) $('#lrGo').onclick = () => confirmDlg('Draw lucky refunds?', `<p><b>${+$('#lrN').value}</b> random paid tickets win their money back as site credit. Each winner is emailed. This can only be done once.</p>`, 'Draw them', async () => { try { const r = await api(`/api/admin/comps/${id}/refunds`, { count: +$('#lrN').value, force: early }); c.refunds = r.refunds; lrShow(r.refunds); } catch (e) { toast(e.message); } });

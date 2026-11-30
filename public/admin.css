@@ -245,3 +245,15 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
 @keyframes lrPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
 @keyframes lrPop2{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @keyframes lrHit{from{transform:scale(1.8)}}@keyframes lrRow{from{opacity:0;transform:translateX(20px)}}
+
+/* ---- full screen ---- */
+.fs-host{position:relative}
+.fs-btn{position:absolute;top:10px;right:10px;z-index:20;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(5,8,22,.75);color:#fff;font:800 12px Inter;letter-spacing:.04em;cursor:pointer;backdrop-filter:blur(6px)}
+.fs-btn span{font-size:16px;line-height:1}.fs-btn:hover{background:rgba(31,91,255,.6)}
+.lr-fs{position:static;margin-left:12px}
+.fs-host:fullscreen,.fs-host.fs-fake{position:fixed;inset:0;z-index:999;margin:0;border-radius:0;border:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#16205a,#050816 70%)}
+.fs-host:-webkit-full-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#050816}
+.fs-host:fullscreen .fs-inner,.fs-host.fs-fake .fs-inner{width:min(1200px,96vw);flex:none}
+.fs-host:fullscreen .fs-btn,.fs-host.fs-fake .fs-btn{opacity:.25;transition:opacity .2s}.fs-host:fullscreen .fs-btn:hover,.fs-host.fs-fake .fs-btn:hover{opacity:1}
+body.fs-lock{overflow:hidden}
+.lr-ov:fullscreen{padding:24px}

@@ -237,6 +237,12 @@ function miniCard(c, kind) {
 // jump (not glide) to the top on every page change – iOS can stop a smooth scroll halfway while the new page is drawing
 function toTop() { const h = document.documentElement, prev = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); requestAnimationFrame(() => { window.scrollTo(0, 0); setTimeout(() => { if (window.scrollY > 0 && !toTop.user) window.scrollTo(0, 0); h.style.scrollBehavior = prev; }, 120); }); }
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+// ---- full screen for live draws, games & the stream screen ----
+function fsToggle(el) { const on = document.fullscreenElement === el || document.webkitFullscreenElement === el || el.classList.contains('fs-fake');
+  if (on) { if (el.classList.contains('fs-fake')) { el.classList.remove('fs-fake'); document.body.classList.remove('fs-lock'); } else (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen; if (req) req.call(el).catch(() => { el.classList.add('fs-fake'); document.body.classList.add('fs-lock'); }); else { el.classList.add('fs-fake'); document.body.classList.add('fs-lock'); } }
+function fsButton(el, cls) { if (!el || el.querySelector(':scope > .fs-btn')) return; el.classList.add('fs-host'); const b = document.createElement('button'); b.type = 'button'; b.className = 'fs-btn ' + (cls || ''); b.title = 'Full screen (Esc to exit)'; b.innerHTML = '<span>⛶</span> Full screen'; b.onclick = e => { e.stopPropagation(); fsToggle(el); }; el.prepend(b); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.fs-fake').forEach(fsToggle); });
 // ---- Happy Hour flash sales ----
 const saleP = c => c.flash && c.flash.kind === 'percent' ? Math.round(c.price * (100 - c.flash.value) / 100) : null;
 const priceHTML = (c, fmt = gbp) => { const sp = saleP(c); return sp != null ? `<s class="was">${fmt(c.price)}</s> <span class="sale">${fmt(sp)}</span>` : fmt(c.price); };
@@ -446,7 +452,7 @@ async function viewPlay(compId, waitRef) {
     <div class="play-stat"><span>Prizes still to be won</span><span>${C.prizes.map(p => `${IGames.iconHTML(p.icon)} <b>${p.left}</b>/${p.count}`).join(' · ')}</span></div>
     <div id="plSum"></div>
     <p class="muted" style="font-size:12px;text-align:center;margin-top:14px">Results were locked when this competition opened – the game just reveals them. Prizes are paid as soon as they're revealed, and anything you don't play is revealed for you after 24 hours.</p></div>`;
-  const host = $('#igHost'); playGame = IGames.create(C.game, host, { theme: T, prizes: C.prizes, logo: 'logo-sm.jpg' });
+  const host = $('#igHost'); playGame = IGames.create(C.game, host, { theme: T, prizes: C.prizes, logo: 'logo-sm.jpg' }); fsButton(host.parentElement === $('#view') ? host : host.parentElement);
   const sb = document.createElement('button'); sb.className = 'ig-snd'; sb.textContent = IGames.Snd.on ? '🔊' : '🔇'; sb.onclick = () => { sb.textContent = IGames.Snd.toggle() ? '🔊' : '🔇'; }; host.appendChild(sb);
   const one = $('#plOne'), all = $('#plAll');
   host.addEventListener('igaction', () => { if (!one.disabled) one.click(); });
@@ -1013,7 +1019,7 @@ function viewStream(id) {
     <div class="st-body" id="stBody"></div>
     <footer class="st-foot"><span>Enter at <b>${esc(host)}</b></span><span id="stFoot">Every prize drawn live · Supporting our local community, one prize at a time</span></footer>
   </div><button class="st-sound hidden" id="stSound">🔊 Click once to turn the sound on</button></div>`;
-  const stage = $('#stStage');
+  const stage = $('#stStage'); fsButton($('.st-wrap'), 'st-fs');
   let fit = () => { if (!stage.isConnected) return window.removeEventListener('resize', fit); const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16; stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.style.setProperty('--u', (w / 1920).toFixed(4)); stage.style.setProperty('--z', (w / 1600).toFixed(4)); };
   const fitBank = () => {
     for (const [sel, w, h] of [['.bk2-wrap.stream', 1600, 900], ['.st-draw .sd', 1600, 820]]) { const el = stage.querySelector(sel); if (!el) continue; const r = el.parentElement.getBoundingClientRect(); el.style.zoom = Math.min(r.width / w, r.height / h).toFixed(4); }
@@ -1909,6 +1915,7 @@ async function viewGames() {
     <section><h2 class="d chrome">How the games work</h2><div class="trust2">${how.map(([i, a, b], k) => segBox(`<div class="gh"><span style="font-size:30px">${i}</span><b class="d">${a}</b><small>${b}</small></div>`, 'gtile', 60 + k)).join('')}</div></section>
     <section><h2 class="d chrome">Enter a game</h2><div class="grid2">${gs.filter(c => c.status === 'live').map(card).join('') || '<div class="empty">New live games are coming soon – turn on notifications to hear first.</div>'}</div></section></div>`;
   toTop();
+  $$('.live-game').forEach(el => fsButton(el));
   const ctls = {};
   const feed = data => {
     for (const l of data.live) {
