@@ -243,6 +243,11 @@ function fsToggle(el) { const on = document.fullscreenElement === el || document
   const req = el.requestFullscreen || el.webkitRequestFullscreen; if (req) req.call(el).catch(() => { el.classList.add('fs-fake'); document.body.classList.add('fs-lock'); }); else { el.classList.add('fs-fake'); document.body.classList.add('fs-lock'); } }
 function fsButton(el, cls) { if (!el || el.querySelector(':scope > .fs-btn')) return; el.classList.add('fs-host'); const b = document.createElement('button'); b.type = 'button'; b.className = 'fs-btn ' + (cls || ''); b.title = 'Full screen (Esc to exit)'; b.innerHTML = '<span>⛶</span> Full screen'; b.onclick = e => { e.stopPropagation(); fsToggle(el); }; el.prepend(b); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.fs-fake').forEach(fsToggle); });
+// ---- "notify me if tickets come back" ----
+document.addEventListener('click', async e => { const b = e.target.closest('#waitBtn'); if (!b) return; const id = (/^#comp-([a-f0-9]{16})/.exec(location.hash) || [])[1]; if (!id) return;
+  if (!me) { toast('Log in and we’ll tell you the moment tickets come back'); location.hash = '#login'; return; }
+  const on = !/We’ll tell you/.test(b.textContent); b.disabled = true;
+  try { await api(`/api/comps/${id}/waitlist`, { on }); b.className = `btn ${on ? 'ghost' : 'gold'} block`; b.textContent = on ? '✅ We’ll tell you – tap to cancel' : '🔔 Notify me if tickets come back'; toast(on ? '🔔 Done – we’ll message you by app & email the moment tickets come back' : 'You’ve left the waiting list'); } catch (er) { toast(er.message, true); } b.disabled = false; });
 // ---- Happy Hour flash sales ----
 const saleP = c => c.flash && c.flash.kind === 'percent' ? Math.round(c.price * (100 - c.flash.value) / 100) : null;
 const priceHTML = (c, fmt = gbp) => { const sp = saleP(c); return sp != null ? `<s class="was">${fmt(c.price)}</s> <span class="sale">${fmt(sp)}</span>` : fmt(c.price); };
@@ -1120,7 +1125,7 @@ function buyPanel(c, d, maxQ, qty, inBasket) {
   if (c.winners.length) return '';
   if (c.status === 'scheduled') return `<div class="soon-panel"><b>🚀 Launching ${fdt(c.goLiveAt)}</b><p class="muted" style="margin:0">Tap 🤍 Save and we'll tell you when it's live.</p></div>`;
   if (c.status !== 'live') return `<div class="good" style="text-align:center">${c.status === 'soldout' ? '🎉 <b>Sold out!</b> The live draw will happen soon – join our Facebook group to watch.' : c.status === 'ended' ? '<b>Entries are closed.</b> The draw will happen soon.' : '<b>This competition has been drawn.</b> See the winners below.'}</div>`;
-  if (maxQ <= 0) return `<div class="warn" style="text-align:center">${d.mine ? `You've reached the limit of <b>${c.maxPerPerson}</b> entries for this competition. Good luck!` : 'All tickets are currently reserved – check back soon.'}</div>`;
+  if (maxQ <= 0) return `<div class="warn" style="text-align:center">${d.mine ? `You've reached the limit of <b>${c.maxPerPerson}</b> entries for this competition. Good luck!` : `<b>All tickets are reserved – some are waiting for payment.</b><br>Unpaid tickets go back on sale when their time runs out.<button class="btn ${d.waiting ? 'ghost' : 'gold'} block" id="waitBtn" style="margin-top:12px">${d.waiting ? '✅ We’ll tell you – tap to cancel' : '🔔 Notify me if tickets come back'}</button>`}</div>`;
   if (c.ticketMode === 'pick') {
     const quickP = autoChips(c, maxQ);
     return `<div class="pick-head"><b>Pick your lucky numbers</b><span id="pickCount">0 selected</span></div>

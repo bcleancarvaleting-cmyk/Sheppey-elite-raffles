@@ -234,6 +234,7 @@
         if (due.length) { db.pushQueue = db.pushQueue.filter(q => Date.parse(q.at) > t); dirty = true;
           for (const q of due) { let who = () => true; if (q.audience === 'entrants' && q.compId) { const ids = new Set(db.orders.filter(o => o.userId && o.status === 'confirmed' && o.items.some(i => i.compId === q.compId)).map(o => o.userId)); who = sub => ids.has(sub.userId); } pushTo(db, who, q.payload); } }
       }
+      if (waitlistAlerts(db)) dirty = true;
       if (drawAlerts(db)) dirty = true;
       if (urgentAlerts(db)) dirty = true;
       if (flashStart(db)) dirty = true;
@@ -521,6 +522,18 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
       if (c && !['drawn'].includes(c.status)) { const at = Date.parse(L.at);
         if (c.drawTimeAlert !== L.at && at > t + 70 * 60e3) { c.drawTimeAlert = L.at; d = true; sendDrawAlert(db, c, 'time'); }
         if (c.drawSoonAlert !== L.at && at > t && at - t <= 60 * 60e3) { c.drawSoonAlert = L.at; c.drawTimeAlert = c.drawTimeAlert || L.at; d = true; sendDrawAlert(db, c, 'soon'); } }
+      return d;
+    }
+    // tickets released from unpaid orders → tell everyone waiting, straight away
+    function waitlistAlerts(db) {
+      let d = false;
+      for (const c of db.comps) { if (!c.waitlist?.length) continue; if (c.status !== 'live') { c.waitlist = []; d = true; continue; }
+        const st = stats(db, c), left = unl(c) ? 1 : st.available; if (left <= 0) continue;
+        const ids = new Set(c.waitlist); c.waitlist = []; d = true; const site = (db.settings.siteUrl || '').replace(/\/+$/, '');
+        pushTo(db, x => ids.has(x.userId), { title: `🔔 ${unl(c) ? 'Tickets' : left + ' ticket' + (left === 1 ? '' : 's')} back for ${c.title}!`, body: 'Unpaid tickets were just released – be quick before they’re gone again.', url: '/#comp-' + c.id });
+        for (const uid of ids) { const u = db.users.find(x => x.id === uid); if (!u) continue;
+          queueEmail(db, u.email, `🔔 ${left} ticket${left === 1 ? '' : 's'} back – ${c.title}`, 'waitlist', wrapEmail(db, 'Tickets are back! 🔔', `<p>Hi ${esc(u.first)}, you asked us to tell you – some unpaid tickets for <b>${esc(c.title)}</b> have just been released.</p>${compHero(db, c)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#e0102a;border-radius:12px;padding:14px;color:#fff;font-size:20px;font-weight:900">🎟️ ${left} TICKET${left === 1 ? '' : 'S'} AVAILABLE NOW</td></tr></table><p style="text-align:center">Other people were waiting too, so they won’t last long.</p>${site ? emailBtn(site + '/c/' + c.id, 'GET MY TICKETS →') : ''}`, { pre: 'Be quick – they won’t last long' })); }
+      }
       return d;
     }
     function flashStart(db) {
@@ -823,7 +836,7 @@ ${name} ${phone || ''} ${town || ''}
         const recent = db.orders.filter(o => (o.status === 'pending' || o.status === 'confirmed') && o.items.some(it => it.compId === c.id)).sort((x, z) => String(z.createdAt).localeCompare(String(x.createdAt))).slice(0, 8)
           .map(o => { const who = entrantOf(db, o), it = o.items.find(i => i.compId === c.id); return { name: who.name, town: who.town, qty: it.qty, at: o.createdAt }; });
         const since = now() - DAY, today = db.orders.filter(o => (o.status === 'pending' || o.status === 'confirmed') && Date.parse(o.createdAt) > since && o.items.some(it => it.compId === c.id)).length;
-        return ok({ comp: publicComp(db, c), entries, mine: u ? userHeld(db, u.id, c.id) : 0, recent, today, instant: instantPublic(c) });
+        return ok({ comp: publicComp(db, c), entries, mine: u ? userHeld(db, u.id, c.id) : 0, waiting: !!(u && (c.waitlist || []).includes(u.id)), recent, today, instant: instantPublic(c) });
       }
       if (p === '/api/donations' && M === 'GET') {
         const list = db.comps.filter(c => c.charityName && c.charityAmount && c.status !== 'hidden').map(c => ({
@@ -1088,6 +1101,12 @@ ${name} ${phone || ''} ${town || ''}
         if (s.uniquePence && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = (o.pennyOff || 0) + pp; it.amount -= pp; break; } }
         refreshComp(db, c); emailPending(db, u, o, true);
         return ok({ pending: { ...orderView(o), bank: bankOf(s) }, added: tickets });
+      }
+      if ((m = /^\/api\/comps\/([a-f0-9]{16})\/waitlist$/.exec(p)) && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in so we can tell you.');
+        const c = db.comps.find(x => x.id === m[1] && x.status === 'live'); if (!c) return err(404, 'This competition isn’t open.');
+        c.waitlist = (c.waitlist || []).filter(x => x !== u.id); if (b.on !== false) { if (c.waitlist.length >= 2000) return err(400, 'The waiting list is full.'); c.waitlist.push(u.id); }
+        return ok({ waiting: b.on !== false, count: c.waitlist.length }, { dirty: true });
       }
       if (p === '/api/me/marketing' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); u.marketing = !!b.on; if (u.marketing) u.consentAt = u.consentAt || iso(now()); return ok({ marketing: u.marketing }, { dirty: true }); }
       if (p === '/api/me/fav' && M === 'POST') {
@@ -1543,7 +1562,7 @@ ${name} ${phone || ''} ${town || ''}
           log('confirmed order', `${o.ref} ${gbp(o.total)}`);
         } else if (m[2] === 'cancel') {
           if (o.status === 'confirmed') return err(400, 'Confirmed orders can’t be cancelled here.');
-          o.status = 'cancelled'; releaseCredit(db, o, 'cancelled'); log('cancelled order', o.ref);
+          o.status = 'cancelled'; releaseCredit(db, o, 'cancelled'); log('cancelled order', o.ref); for (const it of o.items) { const cc = db.comps.find(x => x.id === it.compId); if (cc) refreshComp(db, cc); } waitlistAlerts(db);
         } else {
           if (o.status !== 'expired' && o.status !== 'cancelled') return err(400, 'Only expired or cancelled orders can be reopened.');
           const e = reallocate(db, o); if (e) return err(409, e);
