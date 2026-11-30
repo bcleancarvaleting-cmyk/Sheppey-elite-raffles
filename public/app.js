@@ -211,7 +211,7 @@ function card(c) {
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="cat offer">Buy ${c.bundles[0].buy} <em>+${c.bundles[0].free} free</em></span>` : ''}
     </div>
     <div class="body">
-      ${(() => { const t = [c.eligibility === 'kent' ? '<span class="ct kent">📍 Kent only</span>' : '', c.appOnly ? '<span class="ct app">📱 App exclusive</span>' : '', (c.prizes || []).length > 1 && c.status !== 'drawn' ? `<span class="ct wn">🏆 ${c.prizes.length} winners</span>` : ''].join(''); return t ? `<div class="ctags">${t}</div>` : ''; })()}
+      ${(() => { const t = [c.eligibility === 'kent' ? '<span class="ct kent">📍 Kent only</span>' : '', c.appOnly ? '<span class="ct app">📱 App exclusive</span>' : '', c.membersOnly ? `<span class="ct club">👑 ${esc(site.club?.name || 'Elite Club')} only</span>` : '', (c.prizes || []).length > 1 && c.status !== 'drawn' ? `<span class="ct wn">🏆 ${c.prizes.length} winners</span>` : ''].join(''); return t ? `<div class="ctags">${t}</div>` : ''; })()}
       ${c.status === 'live' ? iwLine(c.instant, { card: true }) : ''}
       <h3>${esc(c.title)}</h3>
       ${c.endsAt && c.status === 'live' ? cdHTML(c.endsAt) : ''}
@@ -237,6 +237,15 @@ function miniCard(c, kind) {
 // jump (not glide) to the top on every page change – iOS can stop a smooth scroll halfway while the new page is drawing
 function toTop() { const h = document.documentElement, prev = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); requestAnimationFrame(() => { window.scrollTo(0, 0); setTimeout(() => { if (window.scrollY > 0 && !toTop.user) window.scrollTo(0, 0); h.style.scrollBehavior = prev; }, 120); }); }
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+// ---- sharing with the customer's own referral code ----
+function refBase() { const base = (site.siteUrl || location.origin).replace(/\/+$/, ''), code = me?.referral?.code; return { base, code }; }
+function shareLink(compId) { const { base, code } = refBase(); return `${base}/${code ? '?ref=' + code : ''}${compId ? '#comp-' + compId : ''}`; }
+function waShareText(c, entered) {
+  const { code } = refBase(), link = shareLink(c && c.id), rw = me?.referral?.reward;
+  const head = c ? `🏆 ${entered ? 'I’ve just entered' : 'Check out'} *${c.title}* on ${site.siteName || 'Sheppey Elite Raffles'}!\n🎟️ ${c.type === 'free' ? 'It’s FREE to enter' : `Tickets only ${gbp2(c.price)}`} – drawn live on Facebook 🔴` : `👋 Have you tried ${site.siteName || 'Sheppey Elite Raffles'}? Local competitions from the Isle of Sheppey – cash, tech & more, all drawn live 🔴`;
+  return `${head}\n\n👉 ${code ? 'Join with my link' : 'Take a look'}: ${link}${code && rw ? '\n\n(Sign up with my link and we both get rewarded 🎁)' : ''}`;
+}
+const waHref = (c, entered) => 'https://wa.me/?text=' + encodeURIComponent(waShareText(c, entered));
 function viewHome(scrollTo) {
   clearInterval(tickTimer);
   setCrumbs([['Home', '#home']]); setNav(scrollTo || 'home');
@@ -321,6 +330,11 @@ function viewHome(scrollTo) {
     <p class="muted" style="margin-bottom:0">${postalText()}</p>
   </div></div></section>`}
 
+  ${(() => { const ph = winners.filter(w => w.photo).slice(0, 8); return ph.length ? `<section id="winners-wall"><div class="wrap">
+    <div class="sec-head"><h2 class="d win-big sec-big" style="margin:0"><span class="chrome">WINNERS</span><span class="rb">WALL 📸</span></h2><a class="pill-btn" href="#winners">All winners</a></div>
+    <p class="sec-sub">Real people, real prizes – straight from the Isle of Sheppey &amp; Kent</p>
+    <div class="ww-grid">${ph.map((w, i) => `<a class="ww" href="#comp-${w.compId}" style="--r:${[-3, 2, -1.5, 3, -2, 1.5, -2.5, 2.5][i]}deg"><span class="ww-ph" style="${img(w.photo)}"></span><span class="ww-prize">${esc(w.prize)}</span><b>${esc(w.name)}</b><small>📍 ${esc(w.town || '')} · ${fd(w.at)}</small>${w.quote ? `<q>${esc(w.quote)}</q>` : ''}</a>`).join('')}</div>
+  </div></section>` : ''; })()}
   <section id="recent-winners"><div class="wrap">
     <div class="sec-head"><h2 class="d win-big sec-big" style="margin:0"><span class="chrome">RECENT</span><span class="rb">WINNERS</span></h2><a class="pill-btn" href="#winners">See all</a></div>
     ${winners.length ? `<div class="wmarquee"><div class="wm-track" style="--n:${Math.min(16, winners.length)}">${winners.slice(0, 16).map(winCard).join('')}${winners.slice(0, 16).map(winCard).join('')}</div></div>` : '<div class="empty">Our first winners will appear here.</div>'}
@@ -636,6 +650,8 @@ async function viewComp(id) {
           <div class="ending"><span class="dot"></span><span id="countdown">${c.winners.length ? (c.status === 'drawn' ? 'Draw complete' : 'Draw in progress') : c.endsAt ? (Date.parse(c.endsAt) > Date.now() ? 'Closes ' + fdt(c.endsAt) + (c.unlimited ? '' : ' or when it sells out') : 'Entries closed') : 'Drawn live the moment it sells out'}</span></div>
           ${c.eligibility === 'kent' ? '<div class="kent-note">📍 Open to Kent residents only</div>' : ''}
           ${c.appOnly ? '<div class="kent-note app-note">📱 App-exclusive competition – enter in the Sheppey Elite app</div>' : ''}
+          <div class="cp-share"><a class="btn sm wa-btn" href="${waHref(c)}" target="_blank" rel="noopener">💬 Share on WhatsApp</a><a class="btn sm ghost" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(c.id))}" target="_blank" rel="noopener">Share on Facebook</a>${me?.referral?.code ? '<small class="muted">Your invite code is built in</small>' : ''}</div>
+          ${c.membersOnly ? `<div class="kent-note club-note">👑 ${esc(site.club?.name || 'Elite Club')} members only${me?.user?.member ? ' – you’re a member ✅' : site.club?.perks ? ' – ' + esc(site.club.perks) : ''}</div>` : ''}
           ${c.prizePay === 'tickets' && c.prizeTickets ? `<div class="kent-note pay-note">🎫 Won as <b>${c.prizeTickets.qty} free ticket${c.prizeTickets.qty > 1 ? 's' : ''}</b> in <a href="#comp-${esc(c.prizeTickets.compId)}">${esc(c.prizeTickets.title)}</a> – entered straight into the winner’s account${c.gameMode && c.gameMode !== 'standard' ? ' the moment the game finishes' : ''}.</div>` : ''}
           ${c.prizePay === 'credit' || c.prizePay === 'cash' ? `<div class="kent-note pay-note">${c.prizePay === 'credit' ? '🎟️ Won as <b>credit</b> – paid straight into the winner’s credit balance to spend on any competition' : '💷 Won as <b>cash</b> – paid straight into the winner’s cash balance to withdraw'}${c.gameMode && c.gameMode !== 'standard' ? ' the moment the game finishes' : ''}.</div>` : ''}
           ${c.gameMode && c.gameMode !== 'standard' ? `<div class="kent-note game-note">${{ duck: `🦆 <b>Duck Race</b> – every ticket is a numbered duck. ${c.races > 1 ? `${c.races} races of up to 25 ducks (tickets split in order)` : 'Up to 25 ducks'} race around the Isle of Sheppey live when it sells out – first duck home wins.`, race: `🏁 <b>Race Around Sheppey</b> – every ticket is a numbered car. ${c.races > 1 ? `${c.races} races of up to 25 cars. ` : ''}They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.`, hilo: `🃏 <b>Higher or Lower</b> – when it sells out ${c.hiloPlayers} player${c.hiloPlayers > 1 ? 's are' : ' is'} picked live at random. Call higher or lower to climb the prize ladder to <b>${gbp(c.hiloMax)}</b> – cash out any time, with safe levels on the way.`, banker: `💼 <b>Elite Banker</b> – when it sells out ${c.bankerPlayers} player${c.bankerPlayers > 1 ? 's are' : ' is'} picked live at random to play for up to <b>${gbp(c.bankerMax)}</b>. 22 boxes, the Banker calls with offers – deal or no deal?` }[c.gameMode]}</div>` : ''}
@@ -1353,6 +1369,7 @@ function viewCheckout() {
     ${pc ? `${bigHead('PAID FROM YOUR', 'BALANCE! 🎉', 'clamp(28px,7vw,52px)')}<p class="lead-c">${[pc.credit ? gbp2(pc.credit) + ' credit' : '', pc.cash ? gbp2(pc.cash) + ' cash' : ''].filter(Boolean).join(' and ')} used and your entries are <span class="st confirmed">Confirmed</span> – good luck!</p>${itemCards(pc.items, 'confirmed')}` : ''}
     ${f ? `${p || pc ? '<h2 class="d sub-head">Free entries confirmed 🎉</h2>' : bigHead('YOU\'RE', 'IN! 🎉', 'clamp(30px,8vw,58px)') + '<p class="lead-c">Your free entries are confirmed – good luck!</p>'}${itemCards(f.items, 'confirmed')}` : ''}
     <div class="cta-row"><a class="btn lg" href="#account-tickets">View my tickets</a><a class="btn lg ghost" href="#competitions">Enter more</a></div>
+    ${(() => { const it = (p || pc || f)?.items?.[0], c = it && comps.find(x => x.id === it.compId); return `<div class="share-box"><span class="sb-ico">💬</span><div><b>Tell your mates!</b><small>Share it on WhatsApp – your invite code is built into the link${me?.referral?.reward ? ` and you earn ${gbp(me.referral.reward)} when a friend joins and plays` : ''}.</small></div><a class="btn wa-btn" href="${waHref(c || null, true)}" target="_blank" rel="noopener">Share on WhatsApp</a></div>`; })()}
     ${site.facebookUrl ? `<div class="fb" style="margin-top:26px"><div class="fbi">${ICON.fb}</div><div><h3 class="d">Watch the live draw</h3><p>Join our ${esc(site.facebookGroupName)} and invite your friends.</p></div><a class="btn white" href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">Join</a></div>` : ''}
   </div>`;
   toTop();
@@ -1519,7 +1536,7 @@ async function viewAccount(tab) {
       ${LV.history.length ? `<h2 class="d sub-head">Cashback history</h2><div class="ledger">${LV.history.map(x => `<div><span><b>${ic(x.level)} ${esc(x.level)}</b> · ${esc(x.month)}<br><small class="muted">spent ${gbp(x.spent)}</small></span><span></span><b class="g">+${gbp(x.amount)}</b></div>`).join('')}</div>` : ''}</div>`;
   } else if (tab === 'refer') {
     const R2 = me.referral || { code: '', invited: [], visits: 0 }, link = `${(site.siteUrl || location.origin).replace(/\/+$/, '')}/?ref=${R2.code}`, entered = R2.invited.filter(x => x.enteredAt).length;
-    const shareTxt = encodeURIComponent(`Join me on Sheppey Elite Raffles – prizes drawn live every week! ${link}`);
+    const shareTxt = encodeURIComponent(waShareText(null));
     body = `<div class="panel refer">${segBox(`<div class="rf-in"><span class="rf-ico">🤝</span><b class="d">Invite your friends</b><p>Share your personal link. When friends join and enter, they show up here.</p>
         <div class="rf-perks">${R2.reward ? `<span>💷 <b>${gbp(R2.reward)}</b> for you when a friend spends ${gbp(R2.rewardMin || 0)}+</span>` : ''}${site.boardReferral ? `<span>🏅 <b>+${site.boardReferral}</b> leaderboard points for every friend who joins</span>` : ''}</div>
         <div class="rf-link"><input readonly value="${esc(link)}" id="rfLink"><button class="btn sm" data-copy-ref>Copy</button></div>
@@ -1551,6 +1568,7 @@ async function viewAccount(tab) {
       <label>Address</label><input id="dA1" value="${esc(a.line1)}" required><input id="dA2" value="${esc(a.line2)}" placeholder="Address line 2 (optional)" style="margin-top:8px">
       <div class="row2"><div><label>Town</label>${townPicker('dT', a.town)}</div><div><label>Postcode</label><input id="dPc" value="${esc(a.postcode)}" required></div></div>
       <button class="btn lg block" style="margin-top:18px">Save details</button><div class="err" id="dErr"></div></form>
+      ${me.user.member ? `<div class="panel club-card" style="margin-top:14px"><b>👑 ${esc(site.club?.name || 'Elite Club')} member</b><br><small class="muted">Your membership runs until ${fd(me.user.member.until)} – members-only draws are open to you.</small></div>` : ''}
       <div class="panel" style="margin-top:14px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>📣 News &amp; new prizes by email</b><br><small class="muted">Be first to hear about new competitions, offers and updates. Unsubscribe any time.</small></div><label class="af-chk" style="margin:0"><input type="checkbox" id="mkOn" ${me.user.marketing ? "checked" : ""}><i></i><span>On</span></label></div>
       <form class="panel form2" id="pwForm" style="margin-top:14px"><h2 class="d sub-head" style="margin-top:0">Change password</h2>
       <div class="row2"><div><label>Current password</label><input type="password" id="pC" required autocomplete="current-password"></div><div><label>New password</label><input type="password" id="pN" minlength="8" required autocomplete="new-password"></div></div>
@@ -2079,7 +2097,7 @@ function renderHold() {
   setTimeout(async function chk() { try { const s2 = await api('/api/site'); if (!s2.hold) return location.reload(); } catch { } if (holdActive()) setTimeout(chk, 60000); }, 60000);
 }
 // SOLD OUT / WINNER DRAWN stamp over a prize's picture
-function stamp(c, big) { const t = c.status === 'drawn' ? ['WINNER', 'DRAWN', 'won'] : ['soldout', 'ended', 'drawing'].includes(c.status) ? ['SOLD', 'OUT', 'so'] : null;
+function stamp(c, big) { const t = c.status === 'drawn' ? ['WINNER', 'DRAWN', 'won'] : ['soldout', 'ended', 'drawing'].includes(c.status) ? ['SOLD', 'OUT', 'so'] : c.status === 'live' && !c.unlimited && c.available === 0 && c.pending > 0 ? ['PAYMENTS', 'OUTSTANDING', 'po'] : null;
   return t ? `<span class="stamp ${t[2]} ${big ? 'big' : ''}" aria-label="${t[0]} ${t[1]}"><b>${t[0]}</b><b>${t[1]}</b></span>` : ''; }
 })();
 

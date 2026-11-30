@@ -227,6 +227,8 @@
         if (due.length) { db.pushQueue = db.pushQueue.filter(q => Date.parse(q.at) > t); dirty = true;
           for (const q of due) { let who = () => true; if (q.audience === 'entrants' && q.compId) { const ids = new Set(db.orders.filter(o => o.userId && o.status === 'confirmed' && o.items.some(i => i.compId === q.compId)).map(o => o.userId)); who = sub => ids.has(sub.userId); } pushTo(db, who, q.payload); } }
       }
+      if (drawAlerts(db)) dirty = true;
+      if (runScheduledCampaigns(db)) dirty = true;
       if (db.nextLive && Date.parse(db.nextLive.at) < t - 3 * 3600e3) { db.nextLive = null; dirty = true; }
       const sl = db.sessions.length; db.sessions = db.sessions.filter(s => s.exp > t); if (db.sessions.length !== sl) dirty = true;
       const al = db.adminSessions.length; db.adminSessions = db.adminSessions.filter(s => s.exp > t && s.idle > t); if (db.adminSessions.length !== al) dirty = true;
@@ -243,7 +245,7 @@
         endsAt: c.endsAt, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((P, i) => ({ prize: P.prize, icon: P.icon || '', credit: !!P.credit, count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
-        appOnly: !!c.appOnly, gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
+        appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
         auto: !!c.auto, eliteWeek: c.eliteWeek || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
         bankerPlayers: c.bankerPlayers || 1, bankerMax: c.bankerMax || 0, winnerPhoto: c.winnerPhoto || '',
         sold: s.taken, confirmed: s.confirmed, pending: s.pending, available: s.available, pct: s.pct,
@@ -365,7 +367,7 @@
       return d;
     }
     function publicUser(u) {
-      return { id: u.id, first: u.first, last: u.last, email: u.email, phone: u.phone, address: u.address, createdAt: u.createdAt, verified: u.verified !== false };
+      return { id: u.id, first: u.first, last: u.last, email: u.email, phone: u.phone, address: u.address, createdAt: u.createdAt, verified: u.verified !== false, member: u.member && Date.parse(u.member.until) > now() ? { until: u.member.until } : null };
     }
     const parsePence = t => { const m = /£\s?([\d,]+(?:\.\d{1,2})?)/.exec(String(t || '')); return m ? Math.round(parseFloat(m[1].replace(/,/g, '')) * 100) : 0; };
     const ensureWallet = u => { if (typeof u.balance !== 'number') u.balance = 0; if (typeof u.credit !== 'number') u.credit = 0; if (!Array.isArray(u.ledger)) u.ledger = []; return u; };
@@ -469,6 +471,69 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
         <p>Free competitions are added to your account straight away – no payment needed.</p>`),
         `Welcome ${u.first}! Pick a competition, check out, pay by bank transfer using your unique reference. Entries show pending until we confirm payment. Prizes are drawn once competitions sell out.`);
     }
+    // ----- bulk personal emails (sent in batches by the server, like campaigns) -----
+    function entrantTickets(db, c) { const m = new Map(); for (const o of db.orders) if (o.userId && o.status === 'confirmed') for (const i of o.items) if (i.compId === c.id) { const a = m.get(o.userId) || []; a.push(...i.tickets); m.set(o.userId, a); } return m; }
+    function bulkJob(db, kind, subject, html, list, by) {
+      if (!list.length) return null; db.campaigns = db.campaigns || [];
+      const c = { id: newId(), kind, subject, at: iso(now()), by: by || 'system', html, queue: list, total: list.length, sent: 0, failed: 0, status: 'sending' };
+      db.campaigns.unshift(c); if (db.campaigns.length > 50) db.campaigns.length = 50; return c;
+    }
+    const chipRow = (ts, bg = '#16a34a', fg = '#fff') => ts.slice(0, 200).map(t => `<span style="display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:9px;background:${bg};color:${fg};font-weight:900;font-size:15px;font-family:'Courier New',monospace">#${t}</span>`).join('') + (ts.length > 200 ? `<span style="color:#a9b4d8">+${ts.length - 200} more</span>` : '');
+    function compHero(db, c) { const im = emailImg(db, c.image); return im ? `<img src="${esc(im)}" width="600" alt="${esc(c.title)}" style="display:block;width:100%;height:auto;border-radius:14px;margin:0 0 14px">` : ''; }
+    function drawEmail(db, c, kind) {
+      const s = db.settings, L = db.nextLive && db.nextLive.compId === c.id && Date.parse(db.nextLive.at) > now() - 3600e3 ? db.nextLive : null;
+      const when = L ? new Date(L.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '';
+      const watch = (L && /^https?:/.test(L.link) ? L.link : '') || s.facebookUrl || (s.siteUrl ? s.siteUrl.replace(/\/+$/, '') + '/#live' : '');
+      const T = { sold: [`🔥 SOLD OUT – ${c.title}`, 'SOLD OUT! The draw is coming 🎉', `Every ticket for <b>${esc(c.title)}</b> has gone – thank you! You’re in the draw.`],
+        time: [`📅 Live draw ${when} – ${c.title}`, 'Your live draw is booked 📅', `The live draw for <b>${esc(c.title)}</b> is on <b>${esc(when)}</b>.`],
+        soon: [`🔴 Going live soon – ${c.title}`, 'We’re going live soon 🔴', `The live draw for <b>${esc(c.title)}</b> starts at <b>${esc(when)}</b> – get ready!`] }[kind];
+      const html = wrapEmail(db, T[1], `<p>Hi {{FIRST}},</p><p>${T[2]}</p>${compHero(db, c)}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 14px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px"><tr><td style="padding:14px 16px"><div style="font-size:11px;font-weight:800;letter-spacing:2px;color:#22d36b;margin-bottom:8px">YOUR TICKETS IN THIS DRAW</div>{{TICKETS}}</td></tr></table>
+        ${when ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px"><tr><td align="center" style="background:#1f5bff;border-radius:12px;padding:14px;color:#fff;font-size:17px;font-weight:900">🔴 LIVE DRAW · ${esc(when)}</td></tr></table>` : `<p style="text-align:center;color:#ffd84d;font-weight:700">We’ll announce the draw time very soon – keep an eye on your inbox and our Facebook group.</p>`}
+        ${watch ? emailBtn(watch, /facebook/i.test(watch) ? '▶ WATCH ON FACEBOOK' : '▶ WATCH LIVE', '#1f5bff') : ''}<p style="text-align:center;color:#8f9ac0;font-size:13px">Good luck! 🍀</p>`, { pre: T[0] });
+      return [T[0], html];
+    }
+    function sendDrawAlert(db, c, kind) {
+      const m = entrantTickets(db, c); if (!m.size) return 0; const [subject, html] = drawEmail(db, c, kind);
+      const list = [...m].map(([uid, ts]) => { const u = db.users.find(x => x.id === uid); return u && { e: u.email, f: u.first, t: chipRow(ts.sort((a, b) => a - b)) }; }).filter(Boolean);
+      bulkJob(db, 'draw', subject, html, list);
+      pushTo(db, x => m.has(x.userId), { title: kind === 'sold' ? '🔥 SOLD OUT – you’re in the draw!' : kind === 'time' ? '📅 Live draw booked' : '🔴 Going live soon!', body: subject.replace(/^\S+\s/, '').slice(0, 150), url: '/#comp-' + c.id });
+      return list.length;
+    }
+    function drawAlerts(db) {
+      if (db.settings.drawAlerts === false) return false; let d = false; const t = now();
+      for (const c of db.comps) {
+        if (!c.soldAlert && (['drawing', 'drawn'].includes(c.status) || c.winners?.length)) { c.soldAlert = 'skip'; d = true; continue; }
+        if (!c.soldAlert && ['soldout', 'ended'].includes(c.status)) { c.soldAlert = iso(t); d = true; sendDrawAlert(db, c, 'sold'); }
+      }
+      const L = db.nextLive, c = L && L.compId && db.comps.find(x => x.id === L.compId);
+      if (c && !['drawn'].includes(c.status)) { const at = Date.parse(L.at);
+        if (c.drawTimeAlert !== L.at && at > t + 70 * 60e3) { c.drawTimeAlert = L.at; d = true; sendDrawAlert(db, c, 'time'); }
+        if (c.drawSoonAlert !== L.at && at > t && at - t <= 60 * 60e3) { c.drawSoonAlert = L.at; c.drawTimeAlert = c.drawTimeAlert || L.at; d = true; sendDrawAlert(db, c, 'soon'); } }
+      return d;
+    }
+    // ----- marketing audiences + scheduling -----
+    const memberActive = (db, u) => !!(u && u.member && Date.parse(u.member.until) > now());
+    function audienceOf(db, a = {}) {
+      const t = now(), kentSet = h.kent || new Set(), cat = String(a.category || ''), act = String(a.activity || 'all');
+      const lastBuy = new Map(), cats = new Map();
+      for (const o of db.orders) if (o.userId && o.status === 'confirmed' && o.source !== 'free' && o.source !== 'prize') { const at = Date.parse(o.createdAt); if (at > (lastBuy.get(o.userId) || 0)) lastBuy.set(o.userId, at);
+        if (cat) for (const i of o.items) { const c = db.comps.find(x => x.id === i.compId); if (c && c.category === cat) cats.set(o.userId, true); } }
+      return db.users.filter(u => mkOk(u)
+        && (!cat || cats.has(u.id))
+        && (a.area !== 'kent' || kentSet.has(u.address?.town))
+        && (act === 'all' || (act === 'active30' && t - (lastBuy.get(u.id) || 0) < 30 * DAY) || (act === 'lapsed30' && lastBuy.has(u.id) && t - lastBuy.get(u.id) >= 30 * DAY) || (act === 'never' && !lastBuy.has(u.id)))
+        && (!a.members || memberActive(db, u)));
+    }
+    function audienceLabel(a = {}) { return [a.category ? `bought ${a.category}` : '', a.area === 'kent' ? 'Kent' : '', { active30: 'bought in last 30 days', lapsed30: 'not bought in 30+ days', never: 'never bought' }[a.activity] || '', a.members ? 'club members' : ''].filter(Boolean).join(' · ') || 'everyone opted in'; }
+    function runScheduledCampaigns(db) {
+      let d = false; const site = (db.settings.siteUrl || '').replace(/\/+$/, '');
+      for (const c of db.campaigns || []) if (c.status === 'scheduled' && Date.parse(c.sendAt) <= now()) {
+        const list = audienceOf(db, c.audience).map(u => { if (!u.unsubTok) u.unsubTok = hex(12); return { e: u.email, f: u.first, u: `${site}/#unsub-${u.id}-${u.unsubTok}` }; });
+        c.queue = list; c.total = list.length; c.status = list.length ? 'sending' : 'sent'; c.at = iso(now()); d = true;
+      }
+      return d;
+    }
     function notifyAdmin(db, kind, o, u) {
       const s = db.settings, to = String(s.notifyEmail || '').trim(); if (!to) return;
       const on = { new: s.notifyNew !== false, paid: s.notifyPaid !== false, free: !!s.notifyFree, manual: !!s.notifyManual }[kind]; if (!on) return;
@@ -494,12 +559,17 @@ ${name} ${phone || ''} ${town || ''}
         <p style="color:#8f9ac0;font-size:13px">Tickets are held until ${new Date(o.expiresAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. You'll get another email once your entries are confirmed.</p>`, { pre: `Pay ${gbp(o.due ?? o.total)} with reference ${o.ref} to confirm your tickets` }),
         `Order ${o.ref}: pay ${gbp(o.due ?? o.total)} to ${db.settings.accountName} ${db.settings.sortCode} ${db.settings.accountNumber} using reference ${o.ref}.`);
     }
+    function shareBlock(db, u, c) {
+      const site = (db.settings.siteUrl || '').replace(/\/+$/, ''); if (!site) return ''; const code = ensureRef(db, u), link = `${site}/?ref=${code}${c ? '#comp-' + c.id : ''}`;
+      const msg = `${c ? `🏆 I've just entered *${c.title}* on ${db.settings.siteName}!\n🎟️ ${c.type === 'free' ? 'It’s FREE to enter' : 'Tickets only ' + gbp(c.price)} – drawn live on Facebook 🔴` : `👋 Have you tried ${db.settings.siteName}?`}\n\n👉 Join with my link: ${link}`;
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;background:#0d2a1c;border:1px solid #25d366;border-radius:14px"><tr><td align="center" style="padding:16px"><div style="font-size:17px;font-weight:800;color:#fff">💬 Tell your mates!</div><div style="color:#b8e8c9;font-size:13px;margin:4px 0 0">Share on WhatsApp – your invite code is built into the link${db.settings.refReward ? ` and you earn ${gbp(db.settings.refReward)} when a friend joins and plays` : ''}.</div>${emailBtn('https://wa.me/?text=' + encodeURIComponent(msg), 'SHARE ON WHATSAPP', '#25d366')}</td></tr></table>`;
+    }
     function emailConfirmed(db, u, o) {
       notifyAdmin(db, o.source === 'free' ? 'free' : /@/.test(o.confirmedBy || '') ? 'manual' : 'paid', o, u);
       queueEmail(db, u.email, o.source === 'free' ? 'Your free entries are confirmed' : `Entries confirmed – ${o.ref}`, 'confirmed', wrapEmail(db, o.source === 'free' ? 'Free entries confirmed ✅' : 'Entries confirmed ✅', `
         ${statusBanner('confirmed')}<p>Good luck ${esc(u.first)}! ${o.source === 'free' ? 'Your free entries have been added.' : `We've received your payment for order <b>${o.ref}</b>.`} Your entries are now <b style="color:#22d36b">confirmed</b>:</p>
         ${ticketsBlock(db, o.items, 'confirmed')}
-        <p style="text-align:center">Draws happen live as soon as each competition sells out – watch on our Facebook group.</p>`, { pre: 'Your entries are confirmed – good luck!' }),
+        <p style="text-align:center">Draws happen live as soon as each competition sells out – watch on our Facebook group.</p>${shareBlock(db, u, o.items[0] && db.comps.find(x => x.id === o.items[0].compId))}`, { pre: 'Your entries are confirmed – good luck!' }),
         `Entries confirmed for ${o.ref}: ` + o.items.map(i => `${i.title} #${i.tickets.join(', #')}`).join('; '));
     }
     function emailWinner(db, email, first, c, w) {
@@ -554,7 +624,7 @@ ${name} ${phone || ''} ${town || ''}
         quickAdd: [...new Set(quick)].sort((a, c) => a - c).slice(0, 6), endsAt, featured: !!b.featured, prizes,
         bundles: (Array.isArray(b.bundles) ? b.bundles : []).slice(0, 4).map(x => ({ buy: Math.max(1, Math.min(1000, int(x.buy) || 0)), free: Math.max(0, Math.min(1000, int(x.free) || 0)) })).filter(x => x.buy >= 1 && x.free >= 1).sort((a, z) => a.buy - z.buy),
         charityName: str(b.charityName, 80), charityAmount: Math.max(0, int(b.charityAmount) || 0), ticketMode: b.ticketMode === 'pick' ? 'pick' : 'random', eligibility: b.eligibility === 'kent' ? 'kent' : 'all',
-        appOnly: !!b.appOnly, gameMode: ['duck', 'race', 'banker', 'hilo'].includes(b.gameMode) ? b.gameMode : 'standard',
+        appOnly: !!b.appOnly, membersOnly: !!b.membersOnly, gameMode: ['duck', 'race', 'banker', 'hilo'].includes(b.gameMode) ? b.gameMode : 'standard',
         drawMethod: DRAW_METHODS.includes(b.drawMethod) ? b.drawMethod : (type === 'free' ? 'wheel' : 'number'),
         hiloPlayers: Math.min(10, Math.max(1, int(b.hiloPlayers) || 1)), hiloMax: Math.max(0, int(b.hiloMax) || 0),
         iwGame: IW_GAMES.includes(b.iwGame) ? b.iwGame : 'none', iwTheme: ['auto', 'standard', 'christmas', 'halloween', 'birthday'].includes(b.iwTheme) ? b.iwTheme : 'auto',
@@ -682,14 +752,14 @@ ${name} ${phone || ''} ${town || ''}
       // ---------------- public ----------------
       if (p === '/api/site' && M === 'GET') {
         const jpd = await jpCommit(db);
-        return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
+        return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
           facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
-        return ok(db.comps.filter(c => c.status !== 'hidden').map(c => publicComp(db, c)));
+        return ok(db.comps.filter(c => c.status !== 'hidden' && (!c.membersOnly || db.settings.clubOn)).map(c => publicComp(db, c)));
       }
       if ((m = /^\/api\/comps\/([a-f0-9]{16})$/.exec(p)) && M === 'GET') {
-        const c = db.comps.find(x => x.id === m[1] && x.status !== 'hidden');
+        const c = db.comps.find(x => x.id === m[1] && x.status !== 'hidden' && (!x.membersOnly || db.settings.clubOn));
         if (!c) return err(404, 'Competition not found.');
         const entries = [];
         for (const o of db.orders) {
@@ -1140,6 +1210,7 @@ ${name} ${phone || ''} ${town || ''}
           const c = db.comps.find(x => x.id === compId);
           if (!c || c.status !== 'live') return err(400, `${c ? c.title : 'A competition in your basket'} is no longer open.`, { compId });
           if (c.auto) return err(400, `${c.title} is automatic – make a paid entry this week and you're in.`, { compId });
+          if (c.membersOnly && !(s.clubOn && memberActive(db, u))) return err(403, `${c.title} is for ${s.clubName || 'Elite Club'} members only.`, { compId, membersOnly: true });
           if (c.appOnly && !req.app) return err(403, `${c.title} is an app-exclusive competition – download our app to enter.`, { compId, appOnly: true });
           if (c.eligibility === 'kent' && !(h.kent && h.kent.has(u.address.town))) return err(403, `${c.title} is only open to people living in Kent. Your account town is ${u.address.town}.`, { compId });
           const have = userHeld(db, u.id, c.id);
@@ -1354,8 +1425,13 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/marketing' && M === 'GET') {
         const aud = db.users.filter(mkOk).length;
-        return ok({ audience: aud, total: db.users.length, from: s.emailFrom || '', siteUrl: s.siteUrl || '', comps: db.comps.filter(c => ['live', 'scheduled'].includes(c.status)).map(c => ({ id: c.id, title: c.title, image: c.image, price: c.price, type: c.type })),
-          campaigns: (db.campaigns || []).slice(0, 30).map(c => ({ id: c.id, subject: c.subject, at: c.at, by: c.by, total: c.total, sent: c.sent, failed: c.failed, status: c.status })) });
+        return ok({ audience: aud, total: db.users.length, from: s.emailFrom || '', siteUrl: s.siteUrl || '', categories: s.categories || [], clubOn: !!s.clubOn, clubName: s.clubName || 'Elite Club', comps: db.comps.filter(c => ['live', 'scheduled'].includes(c.status)).map(c => ({ id: c.id, title: c.title, image: c.image, price: c.price, type: c.type })),
+          campaigns: (db.campaigns || []).slice(0, 30).map(c => ({ id: c.id, kind: c.kind || 'marketing', subject: c.subject, at: c.at, sendAt: c.sendAt || null, audience: c.audience ? audienceLabel(c.audience) : '', by: c.by, total: c.total, sent: c.sent, failed: c.failed, status: c.status })) });
+      }
+      if (p === '/api/admin/marketing/count' && M === 'POST') return ok({ n: audienceOf(db, b.audience || {}).length, label: audienceLabel(b.audience || {}) });
+      if ((m = /^\/api\/admin\/marketing\/([a-f0-9]{16})\/cancel$/.exec(p)) && M === 'POST') {
+        const c = (db.campaigns || []).find(x => x.id === m[1]); if (!c || c.status !== 'scheduled') return err(400, 'Only scheduled emails can be cancelled.');
+        c.status = 'cancelled'; log('cancelled scheduled email', c.subject); return ok({ ok: true });
       }
       if (/^\/api\/admin\/marketing\/(preview|test|send)$/.test(p) && M === 'POST') {
         const subject = str(b.subject, 150).trim(), heading = str(b.heading, 150).trim() || subject, body = text(b.body, 6000).trim(), btnText = str(b.btnText, 40).trim(), btnUrl = str(b.btnUrl, 300).trim();
@@ -1373,12 +1449,17 @@ ${name} ${phone || ''} ${town || ''}
         if (!site) return err(400, 'Set your Site address in Settings first (e.g. https://sheppeycomps.co.uk) – it’s needed for images, links and unsubscribe.');
         if (!s.emailFrom) return err(400, 'Set the “From” email in Settings first.');
         db.campaigns = db.campaigns || [];
-        const recent = db.campaigns.find(c => c.subject === subject && now() - Date.parse(c.at) < 10 * 60e3); if (recent) return err(409, 'You sent a campaign with this subject in the last 10 minutes.');
-        const list = db.users.filter(mkOk).map(u => { if (!u.unsubTok) u.unsubTok = hex(12); return { e: u.email, f: u.first, u: `${site}/#unsub-${u.id}-${u.unsubTok}` }; });
-        if (!list.length) return err(400, 'Nobody has opted in to marketing emails yet.');
-        const c = { id: newId(), subject, at: iso(now()), by: admin.email, html: html('{{UNSUB}}'), queue: list, total: list.length, sent: 0, failed: 0, status: 'sending' };
+        const recent = db.campaigns.find(c => c.subject === subject && c.status !== 'cancelled' && now() - Date.parse(c.at) < 10 * 60e3); if (recent) return err(409, 'You sent a campaign with this subject in the last 10 minutes.');
+        const A = b.audience && typeof b.audience === 'object' ? { category: str(b.audience.category, 40), area: b.audience.area === 'kent' ? 'kent' : '', activity: ['active30', 'lapsed30', 'never'].includes(b.audience.activity) ? b.audience.activity : 'all', members: !!b.audience.members } : {};
+        const aud = audienceOf(db, A);
+        if (b.sendAt) { const at = Date.parse(b.sendAt); if (!Number.isFinite(at) || at < now() + 60e3) return err(400, 'Choose a send time in the future.'); if (at > now() + 60 * DAY) return err(400, 'You can schedule up to 60 days ahead.');
+          const c = { id: newId(), kind: 'marketing', subject, at: iso(now()), sendAt: iso(at), audience: A, by: admin.email, html: html('{{UNSUB}}'), queue: [], total: aud.length, sent: 0, failed: 0, status: 'scheduled' };
+          db.campaigns.unshift(c); if (db.campaigns.length > 50) db.campaigns.length = 50; log('scheduled marketing email', `${subject} for ${b.sendAt} (${audienceLabel(A)})`); return ok({ ok: true, scheduled: c.sendAt, total: aud.length }); }
+        const list = aud.map(u => { if (!u.unsubTok) u.unsubTok = hex(12); return { e: u.email, f: u.first, u: `${site}/#unsub-${u.id}-${u.unsubTok}` }; });
+        if (!list.length) return err(400, 'Nobody matches that audience yet.');
+        const c = { id: newId(), kind: 'marketing', subject, at: iso(now()), audience: A, by: admin.email, html: html('{{UNSUB}}'), queue: list, total: list.length, sent: 0, failed: 0, status: 'sending' };
         db.campaigns.unshift(c); if (db.campaigns.length > 50) db.campaigns.length = 50;
-        log('sent marketing email', `${subject} → ${list.length} people`); return ok({ ok: true, total: list.length });
+        log('sent marketing email', `${subject} → ${list.length} people (${audienceLabel(A)})`); return ok({ ok: true, total: list.length });
       }
       if (p === '/api/admin/orders' && M === 'GET') {
         const userName = id => { const u = db.users.find(x => x.id === id); return u ? { name: fullName(u), email: u.email, phone: u.phone, town: u.address.town } : null; };
@@ -1436,6 +1517,20 @@ ${name} ${phone || ''} ${town || ''}
         const t = await makeToken(u, 'reset', 24 * HOUR), link = linkFor(req, db, 'reset-' + t);
         emailReset(db, u, link); log('sent password reset', `${u.first} ${u.last}`);
         return ok({ link, email: u.email, phone: u.phone });
+      }
+      if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})\/member$/.exec(p)) && M === 'POST') {
+        const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
+        if (b.off) { u.member = null; log('ended membership', fullName(u)); return ok({ member: null }); }
+        const months = Math.max(1, Math.min(24, int(b.months) || 1)), base = memberActive(db, u) ? Date.parse(u.member.until) : now(), d = new Date(base); d.setUTCMonth(d.getUTCMonth() + months);
+        u.member = { since: u.member?.since || iso(now()), until: iso(d.getTime()), by: admin.email }; log('added membership', `${fullName(u)} +${months} month${months > 1 ? 's' : ''} → ${u.member.until.slice(0, 10)}`); return ok({ member: u.member });
+      }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/members-enter$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]); if (!c || c.status !== 'live') return err(400, 'The competition must be live.'); if (!c.membersOnly) return err(400, 'Mark this competition as members-only first.');
+        const qty = Math.max(1, Math.min(50, int(b.qty) || 1)); let n = 0;
+        for (const u of db.users.filter(x => memberActive(db, x))) { if (userHeld(db, u.id, c.id) >= qty) continue; const st = stats(db, c); if (!unl(c) && st.available < qty) break;
+          const tickets = allocate(db, c, qty); const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'free', status: 'confirmed', total: 0, createdAt: iso(now()), confirmedAt: iso(now()), confirmedBy: 'members', items: [{ compId: c.id, title: c.title, qty, unit: 0, amount: 0, tickets }] };
+          db.orders.push(o); emailConfirmed(db, u, o); n++; }
+        refreshComp(db, c); log('entered members', `${c.title} – ${n} members ×${qty}`); return ok({ entered: n });
       }
       if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})$/.exec(p)) && M === 'GET') {
         const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
@@ -2029,8 +2124,11 @@ ${name} ${phone || ''} ${town || ''}
         if ('reservationHours' in b) s.reservationHours = Math.min(336, Math.max(1, int(b.reservationHours) || 12));
         if ('cardPayments' in b) s.cardPayments = (b.cardPayments === true || b.cardPayments === 'true' || b.cardPayments === 'on') && dnaKeysSet(s);
         if ('eliteWeekly' in b) s.eliteWeekly = !!b.eliteWeekly;
+        if ('clubName' in b) s.clubName = str(b.clubName, 40) || 'Elite Club';
+        if ('clubPrice' in b) s.clubPrice = Math.max(0, Math.min(100000, int(b.clubPrice) || 0));
+        if ('clubPerks' in b) s.clubPerks = text(b.clubPerks, 600);
         if ('notifyEmail' in b) { const v = str(b.notifyEmail, 200).trim(); if (v && !v.split(/[,; ]+/).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return err(400, 'Notification email doesn’t look right.'); s.notifyEmail = v.split(/[,; ]+/).filter(Boolean).join(', '); }
-        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
+        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
         if ('eliteWeeklyMin' in b) s.eliteWeeklyMin = Math.max(0, int(b.eliteWeeklyMin) || 0);
         if ('refReward' in b) { const v = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if (v > 0 && !(s.refReward > 0)) s.refRewardFrom = iso(now()); s.refReward = v; }
@@ -2228,11 +2326,15 @@ ${name} ${phone || ''} ${town || ''}
       for (const u of db.users) {
         if (u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > t) continue;
         // basket left without checking out (push only, once, after 2 hours)
-        if (u.basket && !u.basket.reminded && t - Date.parse(u.basket.at) > 2 * HOUR && t - Date.parse(u.basket.at) < 2 * DAY && hasPush(u.id)) {
+        if (u.basket && !u.basket.reminded && t - Date.parse(u.basket.at) > 2 * HOUR && t - Date.parse(u.basket.at) < 2 * DAY && (hasPush(u.id) || (u.marketing && db.settings.basketEmails !== false))) {
           u.basket.reminded = true; d = true;
           const ordered = db.orders.some(o => o.userId === u.id && Date.parse(o.createdAt) > Date.parse(u.basket.at));
           const c = db.comps.find(x => x.id === u.basket.items[0].compId && x.status === 'live');
-          if (!ordered && c) { const st = stats(db, c); pushTo(db, x => x.userId === u.id, { title: '🛒 Your tickets are waiting', body: `${c.title}${!unl(c) && st.available != null ? ` – only ${st.available} left` : ''}. Finish your entry before it sells out!`, url: '/#comp-' + c.id }); }
+          if (!ordered && c) { const st = stats(db, c); pushTo(db, x => x.userId === u.id, { title: '🛒 Your tickets are waiting', body: `${c.title}${!unl(c) && st.available != null ? ` – only ${st.available} left` : ''}. Finish your entry before it sells out!`, url: '/#comp-' + c.id });
+            if (u.marketing && db.settings.basketEmails !== false && (!u.lastBasketMail || t - Date.parse(u.lastBasketMail) > DAY)) { u.lastBasketMail = iso(t); if (!u.unsubTok) u.unsubTok = hex(12); const site = (db.settings.siteUrl || '').replace(/\/+$/, '');
+              const rows = u.basket.items.map(it => { const cc = db.comps.find(x => x.id === it.compId && x.status === 'live'); if (!cc) return ''; const s2 = stats(db, cc), im = emailImg(db, cc.image);
+                return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px;overflow:hidden">${im ? `<tr><td><img src="${esc(im)}" width="600" alt="" style="display:block;width:100%;height:auto"></td></tr>` : ''}<tr><td style="padding:14px 16px"><div style="font-size:17px;font-weight:800;color:#fff">${esc(cc.title)}</div><div style="color:#a9b4d8;font-size:14px;margin-top:4px">${it.qty} ticket${it.qty === 1 ? '' : 's'} · ${cc.type === 'free' ? 'FREE' : gbp(cc.price) + ' each'}${!unl(cc) && s2.available != null ? ` · <b style="color:#ff6a80">only ${s2.available} left</b>` : ''}</div></td></tr></table>`; }).join('');
+              if (rows) queueEmail(db, u.email, '🛒 You left tickets in your basket', 'basket', wrapEmail(db, 'Your tickets are waiting 🛒', `<p>Hi ${esc(u.first)}, you left these in your basket – they’re not reserved until you check out, so grab them before they sell out:</p>${rows}${site ? emailBtn(site + '/#basket', 'FINISH MY ENTRY →') : ''}`, { pre: 'Finish your entry before it sells out', unsub: site ? `${site}/#unsub-${u.id}-${u.unsubTok}` : '' })); } }
         }
         // favourites: nearly sold out / closing within 24h (once each)
         for (const id of u.favs || []) { const c = db.comps.find(x => x.id === id); if (!c || c.status !== 'live') continue; u.favAlert = u.favAlert || {};

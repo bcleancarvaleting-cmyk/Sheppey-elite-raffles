@@ -224,3 +224,4 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
 .mk-c{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;border:1px solid var(--line);cursor:pointer;position:relative}.mk-c input{position:absolute;top:10px;left:10px;z-index:2}
 .mk-c .th{display:block;height:80px;border-radius:8px;background-size:cover;background-position:center}.mk-c b{font-size:13px;line-height:1.25}.mk-c small{color:var(--muted)}
 .mk-c.on{border-color:#ffd84d;box-shadow:0 0 0 2px rgba(255,216,77,.35)}
+.mk-aud{margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(34,211,107,.08);border:1px solid rgba(34,211,107,.35)}.mk-aud b{font-size:20px;color:var(--green,#22d36b)}
