@@ -629,7 +629,7 @@ async function vDraws() {
     <div class="card" style="margin-bottom:14px"><h3>Still selling</h3>${live.length ? `<table class="t">${live.map(c => row(c, 'Draw early…', 'ghost')).join('')}</table>` : '<p class="muted">—</p>'}</div>
     <div class="card"><h3>Completed</h3>${done.length ? `<table class="t">${done.map(c => `<tr><td><b>${esc(c.title)}</b></td><td>${c.winners.map(w => `${esc(w.prize)}: #${w.ticket} ${esc(w.name)}${w.ticketsGiven ? ` <small class="muted">🎫 ${w.ticketsGiven.qty} tickets in ${esc(w.ticketsGiven.title)} (${esc(w.ticketsGiven.ref)})</small>` : ''}${w.ticketsProblem ? ` <small style="color:#ff4d6d;font-weight:700">⚠️ ${esc(w.ticketsProblem)}</small>` : ''}`).join('<br>')}</td><td style="text-align:right"><a class="btn ghost sm" href="#draw-${c.id}">Open</a></td></tr>`).join('')}</table>` : '<p class="muted">—</p>'}</div>`;
 }
-let drawMethod = null, activeReel = null, stageBeat = null, liveClock = null, liveCam = (() => { try { return localStorage.getItem('ser_livecam') !== '0'; } catch { return true; } })();
+let drawMethod = null, activeReel = null, stageBeat = null, liveClock = null, liveSideT = null, liveCam = (() => { try { return localStorage.getItem('ser_livecam') !== '0'; } catch { return true; } })();
 // ================= LIVE STREAM MODE (one screen: queue on the left, draws on the right, room for your camera) =================
 const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 function liveShell(title) {
@@ -645,7 +645,7 @@ function liveShell(title) {
   const clk = () => { const e = $('#lvClock'); if (!e) return clearInterval(liveClock); e.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }; clk(); clearInterval(liveClock); liveClock = setInterval(clk, 10000);
   $('#lvCam').onclick = () => { liveCam = !liveCam; try { localStorage.setItem('ser_livecam', liveCam ? '1' : '0'); } catch { } $('#lvStage').classList.toggle('cam', liveCam); liveFit(); };
   $('#lvFs').onclick = () => { const el = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); };
-  liveSide(); return $('#lvFit');
+  liveSide(); clearInterval(liveSideT); liveSideT = setInterval(() => { if (!LIVE() || !$('#lvSide')) return clearInterval(liveSideT); liveSide(); }, 5000); return $('#lvFit');
 }
 function liveFit() {
   const st = $('#lvStage'), box = $('#lvFit'); if (!st || !box) return; const inner = box.firstElementChild; if (!inner) return;
