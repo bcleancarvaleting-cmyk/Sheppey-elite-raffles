@@ -53,8 +53,8 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
   const todo = D?.todo || {}, payN = (todo.withdrawals || 0) + (todo.ids || 0), live = !!D?.live;
@@ -104,6 +104,7 @@ async function route() {
     if (h === 'social') return vSocial();
     if (h === 'marketing') return await vMarketing();
     if (h === 'flash') return await vFlash();
+    if (h === 'import') return vImport();
     if (h === 'app') return await vApp();
     if ((m = /^app-([a-f0-9]{16})$/.exec(h))) return await vApp(m[1]);
     if (h === 'donations') return await vDonations();
@@ -344,6 +345,42 @@ async function luckyBoard(c, pool, refunds) {
     ov.querySelector('#lrList').insertAdjacentHTML('afterbegin', `<div><b>#${r.ticket}</b><span>${esc(r.name)}<small>${esc(r.town || '')}</small></span><em>${gbp(r.amount)}</em></div>`); ov.querySelector('#lrCount').textContent = i + 1;
     await wait(fast ? 700 : 1500); }
   const pop = ov.querySelector('#lrPop'); pop.innerHTML = `<div class="lr-card2 done"><span>🎉</span><b>${refunds.length} LUCKY REFUNDS</b><em>${gbp(refunds.reduce((a, r) => a + r.amount, 0))} back to players</em></div>`; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+}
+
+// ================= IMPORT CUSTOMERS (old site CSV) =================
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) { const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; } else f += ch; }
+  if (f || row.length) { row.push(f); rows.push(row); } return rows.filter(r => r.some(x => x.trim()));
+}
+function csvToCustomers(text) {
+  const R = parseCSV(text.replace(/^﻿/, '')); if (!R.length) return [];
+  const H = R[0].map(x => x.trim().toLowerCase()), col = (...names) => { for (const n of names) { const i = H.indexOf(n); if (i >= 0) return i; } return -1; };
+  const C = { email: col('email', 'e-mail'), phone: col('phone', 'mobile', 'phone_number'), first: col('first_name', 'first name', 'firstname', 'first'), last: col('last_name', 'last name', 'lastname', 'surname', 'last'), street: col('street', 'address', 'address1', 'line1'), town: col('town', 'city'), county: col('county', 'region'), postcode: col('postcode', 'post code', 'zip'), joined: col('joined_at', 'joined', 'created_at'), wallet: col('wallet', 'credit', 'balance'), cash: col('cash_wallet', 'cash') };
+  if (C.email < 0) throw new Error('That file has no “email” column.');
+  return R.slice(1).map(r => Object.fromEntries(Object.entries(C).map(([k, i]) => [k, i >= 0 ? (r[i] || '').trim() : ''])));
+}
+function vImport() {
+  let rows = [];
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">📥 Import customers</h1></div><p class="muted" style="margin-top:-6px">Bring customers across from your old site. Only <b>Kent</b> customers are added (by county, ME/CT postcode or a Kent town). Anyone already registered here is skipped.</p>
+  <div class="mk-grid"><div class="card"><h3>1. Choose your export file(s)</h3><input type="file" id="imF" accept=".csv,text/csv" multiple>
+    <label style="margin-top:12px">Old site name (used in the welcome email)</label><input id="imSrc" value="Kent Competitions" maxlength="60">
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="imCr" checked> 💷 Carry over wallet balances as site credit</label>
+    <label class="switch"><input type="checkbox" id="imEm" checked> ✉️ Send everyone the welcome email with a link to set their password</label>
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn ghost" id="imPrev" disabled>👀 Check first</button><button class="btn" id="imGo" disabled>📥 Import</button></div><div class="err" id="imE"></div></div>
+    <div class="card" id="imOut"><h3>Preview</h3><p class="muted">Choose a file to see who will be imported.</p></div></div>
+  <div class="card" style="margin-top:14px"><h3>How it works for customers</h3><p class="muted" style="margin:0">Imported customers can’t log in until they set a password from the welcome email (the link lasts 30 days). If they try to log in or register instead, we automatically email them a fresh link. When they set their password they confirm they’re 18+, agree to your terms and choose whether they want offers by email – nobody is signed up to marketing automatically.</p></div>`;
+  $('#imF').onchange = async e => { $('#imE').textContent = ''; rows = []; try { for (const f of e.target.files) rows.push(...csvToCustomers(await f.text())); } catch (er) { $('#imE').textContent = er.message; } $('#imPrev').disabled = $('#imGo').disabled = !rows.length; if (rows.length) run(true); };
+  const run = async dry => { const body = { rows, source: $('#imSrc').value, credit: $('#imCr').checked, sendEmail: $('#imEm').checked, dryRun: dry };
+    try { const r = await api('/api/admin/import-users', body);
+      $('#imOut').innerHTML = `<h3>${dry ? 'Preview' : '✅ Imported'}</h3><div class="imp-stats"><div><b>${r.added}</b><small>${dry ? 'will be added' : 'added'}</small></div><div><b>${r.notKent}</b><small>not Kent – skipped</small></div><div><b>${r.existing}</b><small>already here – skipped</small></div><div><b>${r.invalid}</b><small>bad/duplicate email</small></div></div>
+        ${r.credit ? `<p>💷 <b>${gbp(r.credit)}</b> of old balances ${dry ? 'will be' : 'was'} carried over as credit.</p>` : ''}${!dry && r.emailed ? `<p>✉️ Welcome emails are sending to <b>${r.emailed}</b> customers – progress shows in Email marketing → Sent emails.</p>` : ''}
+        ${dry && r.sample.length ? `<div class="tw" style="max-height:340px;overflow:auto"><table class="t"><thead><tr><th>Name</th><th>Town</th><th>Postcode</th><th>Balance</th></tr></thead>${r.sample.map(x => `<tr><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.email)}</small></td><td>${esc(x.town)}</td><td>${esc(x.postcode)}</td><td>${x.balance ? `<b style="color:${x.balance >= 2000 ? 'var(--red,#ff4d5e)' : 'inherit'}">${gbp(x.balance)}</b>` : '–'}</td></tr>`).join('')}</table></div><small class="muted">Showing the first ${r.sample.length}.</small>` : ''}`;
+      if (!dry) { $('#imGo').disabled = true; $('#imF').value = ''; } } catch (er) { $('#imE').textContent = er.message; } };
+  $('#imPrev').onclick = () => run(true);
+  $('#imGo').onclick = () => confirmDlg('Import these customers?', `<p>Kent customers from your file are added${$('#imCr').checked ? ', old balances carried over as credit' : ''}${$('#imEm').checked ? ' and everyone is emailed a welcome with a link to set their password' : ''}. Run “Check first” if you haven’t.</p>`, 'Import', () => run(false));
 }
 
 // ================= HAPPY HOUR FLASH SALES =================

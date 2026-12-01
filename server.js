@@ -271,7 +271,7 @@ async function sendCampaigns() {
     if (!RESEND_API_KEY || !db.settings.emailFrom) { c.status = 'not sent – email not set up'; save(); continue; }
     for (let round = 0; round < 5 && c.queue.length; round++) {
       const chunk = c.queue.slice(0, 100);
-      const payload = chunk.map(r => ({ from: db.settings.emailFrom, to: [r.e], subject: c.subject, html: c.html.replace(/\{\{FIRST\}\}/g, escH(r.f || 'there')).replace(/\{\{UNSUB\}\}/g, escH(r.u || '')).replace(/\{\{TICKETS\}\}/g, () => r.t || ''),
+      const payload = chunk.map(r => ({ from: db.settings.emailFrom, to: [r.e], subject: c.subject, html: c.html.replace(/\{\{FIRST\}\}/g, escH(r.f || 'there')).replace(/\{\{UNSUB\}\}/g, escH(r.u || '')).replace(/\{\{TICKETS\}\}/g, () => r.t || '').replace(/\{\{LINK\}\}/g, () => escH(r.l || '')),
         ...(r.u ? { headers: { 'List-Unsubscribe': `<${r.u}>` } } : {}) }));
       try {
         const res = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });

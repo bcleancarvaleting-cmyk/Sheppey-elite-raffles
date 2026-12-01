@@ -257,3 +257,4 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
 .fs-host:fullscreen .fs-btn,.fs-host.fs-fake .fs-btn{opacity:.25;transition:opacity .2s}.fs-host:fullscreen .fs-btn:hover,.fs-host.fs-fake .fs-btn:hover{opacity:1}
 body.fs-lock{overflow:hidden}
 .lr-ov:fullscreen{padding:24px}
+.imp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.imp-stats div{padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-align:center}.imp-stats b{display:block;font:800 24px Inter}.imp-stats small{color:var(--muted)}

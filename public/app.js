@@ -1835,6 +1835,22 @@ function forgotDialog(prefill) {
     } catch (er) { $('#fgErr').textContent = er.message; b.disabled = false; }
   };
 }
+async function claimDialog(token) {
+  let info; try { info = await api('/api/auth/claim-info', { token }); } catch (er) { openDlg(`<button class="x" data-close-dlg>×</button><h3 class="d">Link expired</h3><p>${esc(er.message)}</p><button class="btn block" data-forgot>Send me a new link</button>`); return; }
+  openDlg(`<button class="x" data-close-dlg>×</button><div style="text-align:center"><img src="logo-sm.jpg" alt="" style="width:76px;height:76px;border-radius:50%;border:3px solid #ffd84d"><h3 class="d" style="margin:10px 0 4px">Welcome, ${esc(info.first)}! 👋</h3>
+    <p class="muted" style="margin:0 0 6px">${info.from ? `${esc(info.from)} is now <b style="color:var(--text)">Sheppey Elite Raffles</b>. ` : ''}Your account is ready – just choose a password.</p>${info.credit ? `<div class="good" style="margin:8px 0">💷 Your <b>${gbp2(info.credit)}</b> balance has come with you</div>` : ''}</div>
+    <form id="clForm" class="authf"><label>Email</label><input value="${esc(info.email)}" disabled>
+    <label>Choose a password</label><input id="clP" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters">
+    <label>Type it again</label><input id="clP2" type="password" minlength="8" required autocomplete="new-password">
+    <div class="af-checks"><label class="af-chk"><input type="checkbox" id="cl18"><i></i><span>I’m 18 or over and live in the UK</span></label>
+      <label class="af-chk"><input type="checkbox" id="clCons"><i></i><span>I agree to the <a href="#terms" target="_blank" rel="noopener">terms</a> and <a href="#privacy" target="_blank" rel="noopener">privacy policy</a></span></label>
+      <label class="af-chk"><input type="checkbox" id="clMk"><i></i><span>Email me about new competitions <em>(optional)</em></span></label></div>
+    <button class="btn lg block" style="margin-top:16px">Let’s go 🚀</button><div class="err" id="clErr"></div></form>`);
+  $('#clForm').onsubmit = async e => { e.preventDefault(); $('#clErr').textContent = '';
+    if ($('#clP').value !== $('#clP2').value) return ($('#clErr').textContent = 'The two passwords don’t match.');
+    try { await api('/api/auth/claim', { token, password: $('#clP').value, over18: $('#cl18').checked, consent: $('#clCons').checked, marketing: $('#clMk').checked }); closeDlg(); await loadMe(); renderVerifyBar(); toast('🎉 Welcome to Sheppey Elite Raffles!'); location.hash = 'competitions'; }
+    catch (er) { $('#clErr').textContent = er.message; } };
+}
 function resetDialog(token) {
   openDlg(`<button class="x" data-close-dlg>×</button><h3 class="d">Choose a new password</h3>
     <form id="rsForm"><label>New password</label><input id="rsP" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters">
@@ -1898,6 +1914,7 @@ async function route() {
   if (h === 'results') return viewResults();
   if (h === 'protection' || h === 'fair-draws') return viewProtection();
   if ((m = /^reset-([a-f0-9]{48})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home'); return resetDialog(m[1]); }
+  if ((m = /^claim-([a-f0-9]{48})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home'); return claimDialog(m[1]); }
   if ((m = /^verify-([a-f0-9]{48})$/.exec(h))) return doVerify(m[1]);
   if ((m = /^unsub-([a-f0-9]{16})-([a-f0-9]{24})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home');
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }

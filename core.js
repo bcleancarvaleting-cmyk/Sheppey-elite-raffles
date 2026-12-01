@@ -589,6 +589,27 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
       }
       return d;
     }
+    // ----- importing customers from an old site -----
+    const PC_TOWN = { ME1: 'Rochester', ME2: 'Strood', ME3: 'Hoo', ME4: 'Chatham', ME5: 'Chatham', ME6: 'Snodland', ME7: 'Gillingham', ME8: 'Rainham (Kent)', ME9: 'Sittingbourne', ME10: 'Sittingbourne', ME11: 'Queenborough', ME12: 'Sheerness', ME13: 'Faversham', ME14: 'Maidstone', ME15: 'Maidstone', ME16: 'Maidstone', ME17: 'Maidstone', ME18: 'Maidstone', ME19: 'West Malling', ME20: 'Aylesford', CT1: 'Canterbury', CT2: 'Canterbury', CT3: 'Canterbury', CT4: 'Canterbury', CT5: 'Whitstable', CT6: 'Herne Bay', CT7: 'Birchington', CT8: 'Westgate-on-Sea', CT9: 'Margate', CT10: 'Broadstairs', CT11: 'Ramsgate', CT12: 'Ramsgate', CT13: 'Sandwich', CT14: 'Deal', CT15: 'Dover', CT16: 'Dover', CT17: 'Dover', CT18: 'Folkestone', CT19: 'Folkestone', CT20: 'Folkestone', CT21: 'Hythe' };
+    const TOWN_ALIAS = { 'minster': 'Minster-on-Sea', 'minster on sea': 'Minster-on-Sea', 'minster-on-sea': 'Minster-on-Sea', 'leysdown': 'Leysdown-on-Sea', 'leysdown on sea': 'Leysdown-on-Sea', 'rainham': 'Rainham (Kent)', 'halfway': 'Halfway Houses', 'isle of sheppey': 'Sheerness', 'sheppey': 'Sheerness' };
+    function importTown(town, pc) {
+      const kent = h.kent || new Set(), all = h.towns || new Set(), byLow = new Map([...all].map(t => [t.toLowerCase(), t]));
+      const clean = String(town || '').split(',')[0].replace(/\s+/g, ' ').trim().toLowerCase();
+      const hit = TOWN_ALIAS[clean] || byLow.get(clean); if (hit && !/^(kent|swale|medway)$/i.test(hit)) return hit;
+      const d = (String(pc || '').toUpperCase().replace(/\s+/g, '').match(/^([A-Z]{1,2}\d{1,2})\d[A-Z]{2}$/) || [])[1], g = d && PC_TOWN[d];
+      return g && (all.has(g) || kent.has(g)) ? g : g || (hit || String(town || '').split(',')[0].trim());
+    }
+    const fmtPc = pc => { const c = String(pc || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(c) ? c.slice(0, -3) + ' ' + c.slice(-3) : String(pc || '').trim().toUpperCase(); };
+    const isKentRow = r => /kent/i.test(r.county || '') || /^(ME|CT)\d/i.test(String(r.postcode || '').replace(/\s+/g, '')) || (h.kent && h.kent.has(importTown(r.town, r.postcode)));
+    async function claimEmail(db, req, u, tok) {
+      const link = linkFor(req, db, 'claim-' + tok), src = u.imported?.from || 'our old site';
+      queueEmail(db, u.email, `Welcome to Sheppey Elite Raffles, ${u.first} 👋`, 'claim', wrapEmail(db, 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, u, src).replace('{{FIRST}}', esc(u.first)) + emailBtn(link, 'SET MY PASSWORD →') + `<p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { pre: `${src} is now Sheppey Elite Raffles – set your password to get started` }));
+    }
+    function claimBody(db, u, src) {
+      return `<p>Hi {{FIRST}},</p><p>You were a member of <b>${esc(src)}</b> – we’ve rebranded to a more localised offering, built for the Isle of Sheppey and Kent. <b>Welcome to Sheppey Elite Raffles!</b></p>
+        <p>We’ve moved your account across for you, so there’s nothing to fill in – just choose a password and you’re ready to go.</p>${(u ? u.credit : 0) >= 100 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 14px"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:18px;font-weight:900">💷 Your ${gbp(u.credit)} balance has come with you</td></tr></table>` : ''}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 6px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px"><tr><td style="padding:14px 18px;color:#dfe5f7;font-size:14px;line-height:1.8">🏝️ Local prizes for Sheppey &amp; Kent<br>🔴 Every draw streamed live on Facebook<br>🎮 Live games, instant wins &amp; a growing jackpot<br>🔒 Your details are safe and never shared</td></tr></table>`;
+    }
     function notifyAdmin(db, kind, o, u) {
       const s = db.settings, to = String(s.notifyEmail || '').trim(); if (!to) return;
       const on = { new: s.notifyNew !== false, paid: s.notifyPaid !== false, free: !!s.notifyFree, manual: !!s.notifyManual }[kind]; if (!on) return;
@@ -790,7 +811,7 @@ ${name} ${phone || ''} ${town || ''}
     const lockKey = req => { const { method: M, path: p } = req; if (M === 'GET') return null;
       let m; if ((m = p.match(/^\/api\/admin\/comps\/([a-f0-9]+)\//))) return 'comp:' + m[1];
       if (p.startsWith('/api/admin/')) return 'admin';
-      if (p === '/api/auth/register' || p === '/api/auth/reset') return 'accounts';
+      if (p === '/api/auth/register' || p === '/api/auth/reset' || p === '/api/auth/claim') return 'accounts';
       if (p.startsWith('/api/pay/')) return 'pay';
       return req.userToken ? 'u:' + String(req.userToken).slice(0, 64) : null; };
     async function handle(db, req) {
@@ -992,6 +1013,7 @@ ${name} ${phone || ''} ${town || ''}
         if (!postcodeOk(address.postcode)) return err(400, 'Please enter a valid UK postcode.');
         if (!b.over18) return err(400, 'You must confirm you are 18 or over and a UK resident.');
         if (!b.consent) return err(400, 'Please agree to the terms and privacy policy.');
+        { const ex = db.users.find(u => u.email === email); if (ex && !ex.pass && ex.imported) { if (!throttle('fgu:' + ex.id, 4, HOUR)) { const t = await makeToken(ex, 'reset', 7 * DAY); await claimEmail(db, req, ex, t); } return err(409, `Good news – you already have an account from ${ex.imported.from}! We’ve emailed you a link to set your password.`, { dirty: true }); } }
         if (db.users.some(u => u.email === email)) return err(409, 'An account with this email already exists – please log in, or use "Forgot password".');
         if (db.users.some(u => normPhone(u.phone) === normPhone(phone))) return err(409, 'An account with this mobile number already exists – please log in, or use "Forgot password". Only one account per person.');
         const refBy = b.ref ? db.users.find(x => x.refCode === String(b.ref).toUpperCase().slice(0, 12)) : null;
@@ -1022,9 +1044,18 @@ ${name} ${phone || ''} ${town || ''}
         const email = str(b.email, 120).toLowerCase();
         const u = db.users.find(x => x.email === email);
         let dev;
-        if (u && !throttle('fgu:' + u.id, 4, HOUR)) { const t = await makeToken(u, 'reset', HOUR); emailReset(db, u, linkFor(req, db, 'reset-' + t)); dev = h.demo ? 'reset-' + t : undefined; }
+        if (u && !throttle('fgu:' + u.id, 4, HOUR)) { if (!u.pass && u.imported) { const t = await makeToken(u, 'reset', 7 * DAY); await claimEmail(db, req, u, t); dev = h.demo ? 'claim-' + t : undefined; } else { const t = await makeToken(u, 'reset', HOUR); emailReset(db, u, linkFor(req, db, 'reset-' + t)); dev = h.demo ? 'reset-' + t : undefined; } }
         return ok({ ok: true, devReset: dev }, { dirty: true });
       }
+      if (p === '/api/auth/claim' && M === 'POST') {
+        const u = await findByToken(db, 'reset', b.token);
+        if (!u) return err(400, 'This link has expired or already been used. Use “Forgot password” on the login page and we’ll send a new one.');
+        const pw = String(b.password || ''); if (pw.length < 8 || pw.length > 200) return err(400, 'Password must be at least 8 characters.');
+        if (!b.over18) return err(400, 'You must confirm you are 18 or over and a UK resident.'); if (!b.consent) return err(400, 'Please agree to the terms and privacy policy.');
+        u.pass = await h.hash(pw); delete u.resetHash; delete u.resetExp; u.verified = true; u.consentAt = iso(now()); u.marketing = !!b.marketing; if (u.imported) u.imported.claimedAt = iso(now());
+        const token = await startUserSession(db, u); return ok({ user: publicUser(u) }, { setUser: token, dirty: true });
+      }
+      if (p === '/api/auth/claim-info' && M === 'POST') { const u = await findByToken(db, 'reset', b.token); if (!u) return err(400, 'This link has expired or already been used. Use “Forgot password” on the login page and we’ll send a new one.'); return ok({ first: u.first, email: u.email, imported: !!u.imported, from: u.imported?.from || '', credit: u.credit || 0 }); }
       if (p === '/api/auth/reset' && M === 'POST') {
         const u = await findByToken(db, 'reset', b.token);
         if (!u) return err(400, 'This reset link has expired or already been used. Please ask for a new one.');
@@ -1040,7 +1071,8 @@ ${name} ${phone || ''} ${town || ''}
         const email = str(b.email, 120).toLowerCase();
         const u = db.users.find(x => x.email === email);
         if (u && tooMany('ulf:' + u.id, 8, 15 * 60e3)) return err(429, 'Too many wrong passwords for this account. Wait 15 minutes, or use “Forgot password”.');
-        const good = u ? await h.verify(String(b.password || ''), u.pass) : (await h.hash('x'), false);
+        if (u && !u.pass && u.imported) return err(401, `Welcome! Your ${u.imported.from} account has moved here. Tap “Forgot password” and we’ll email you a link to set your password.`, { claim: true });
+        const good = u && u.pass ? await h.verify(String(b.password || ''), u.pass) : (await h.hash('x'), false);
         if (!good) { if (u) throttle('ulf:' + u.id, 8, 15 * 60e3); return err(401, 'Wrong email or password.'); }
         const token = await startUserSession(db, u);
         return ok({ user: publicUser(u) }, { setUser: token, dirty: true });
@@ -1414,6 +1446,7 @@ ${name} ${phone || ''} ${town || ''}
         if (!P.write && M !== 'GET') return no('Your account is view-only.');
         if (/^\/api\/admin\/staff/.test(p) && !P.staff) return no('Only the owner can manage staff accounts.');
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
+        if (/^\/api\/admin\/import/.test(p) && !P.staff) return no('Only the owner can import customers.');
         if (!P.money) {
           if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
@@ -1611,6 +1644,33 @@ ${name} ${phone || ''} ${town || ''}
         if (b.off) { u.member = null; log('ended membership', fullName(u)); return ok({ member: null }); }
         const months = Math.max(1, Math.min(24, int(b.months) || 1)), base = memberActive(db, u) ? Date.parse(u.member.until) : now(), d = new Date(base); d.setUTCMonth(d.getUTCMonth() + months);
         u.member = { since: u.member?.since || iso(now()), until: iso(d.getTime()), by: admin.email }; log('added membership', `${fullName(u)} +${months} month${months > 1 ? 's' : ''} → ${u.member.until.slice(0, 10)}`); return ok({ member: u.member });
+      }
+      if (p === '/api/admin/import-users' && M === 'POST') {
+        const rows = Array.isArray(b.rows) ? b.rows.slice(0, 20000) : []; if (!rows.length) return err(400, 'No customers in that file.');
+        const src = str(b.source, 60) || 'Kent Competitions', dry = !!b.dryRun, out = { added: 0, existing: 0, notKent: 0, invalid: 0, credit: 0, emailed: 0, sample: [] };
+        const emails = new Set(db.users.map(u => u.email)), phones = new Set(db.users.map(u => normPhone(u.phone)).filter(Boolean)), seen = new Set(); const made = [];
+        for (const r0 of rows) {
+          const r = { email: str(r0.email, 120).trim().toLowerCase(), first: str(r0.first, 40).trim(), last: str(r0.last, 40).trim(), phone: str(r0.phone, 20).trim(), street: str(r0.street, 120).trim(), town: str(r0.town, 60), county: str(r0.county, 60), postcode: str(r0.postcode, 12), joined: str(r0.joined, 30), wallet: Math.max(0, Math.round((parseFloat(r0.wallet) || 0) * 100)), cash: Math.max(0, Math.round((parseFloat(r0.cash) || 0) * 100)) };
+          if (!emailOk(r.email) || seen.has(r.email)) { out.invalid++; continue; } seen.add(r.email);
+          if (!isKentRow(r)) { out.notKent++; continue; }
+          if (emails.has(r.email)) { out.existing++; continue; }
+          if (!r.first) r.first = r.email.split('@')[0]; const town = importTown(r.town, r.postcode), ph = normPhone(r.phone), phone = ph && !phones.has(ph) ? r.phone : '';
+          const j = /^(\d{2})-(\d{2})-(\d{4})/.exec(r.joined), joined = j ? `${j[3]}-${j[2]}-${j[1]}` : null;
+          const bal = (b.credit ? r.wallet + r.cash : 0); out.added++; out.credit += bal;
+          if (out.sample.length < 40) out.sample.push({ email: r.email, name: `${r.first} ${r.last}`.trim(), town, postcode: fmtPc(r.postcode), balance: bal });
+          if (dry) continue;
+          const u = { id: newId(), referredBy: null, first: r.first, last: r.last, email: r.email, phone, address: { line1: r.street, town, postcode: fmtPc(r.postcode) }, pass: null, createdAt: iso(now()), marketing: false, verified: false, balance: 0, ledger: [], imported: { from: src, at: iso(now()), joined, by: admin.email } };
+          db.users.push(u); ensureRef(db, u); emails.add(r.email); if (ph) phones.add(ph);
+          if (bal > 0) addCredit(u, bal, 'adjust', `Balance carried over from ${src}`);
+          made.push(u);
+        }
+        if (!dry && b.sendEmail && made.length) {
+          const list = []; for (const u of made) { const t = await makeToken(u, 'reset', 30 * DAY); list.push({ e: u.email, f: u.first, l: linkFor(req, db, 'claim-' + t), t: u.credit >= 100 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 14px"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:18px;font-weight:900">💷 Your ${gbp(u.credit)} balance has come with you</td></tr></table>` : '' }); }
+          const html = wrapEmail(db, 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, null, src).replace('</p>\n        <p>We’ve', '</p>\n        <p>We’ve') + '{{TICKETS}}' + `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto"><tr><td style="border-radius:12px;background:#e0102a"><a href="{{LINK}}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:800;color:#ffffff;text-decoration:none;letter-spacing:.5px">SET MY PASSWORD →</a></td></tr></table><p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { pre: `${src} is now Sheppey Elite Raffles – set your password to get started` });
+          bulkJob(db, 'import', `Welcome to Sheppey Elite Raffles 👋 (formerly ${src})`, html, list, admin.email); out.emailed = list.length;
+        }
+        if (!dry) log('imported customers', `${out.added} from ${src}${out.credit ? `, ${gbp(out.credit)} credit carried over` : ''}${out.emailed ? `, ${out.emailed} welcome emails` : ''}`);
+        return ok(out, { dirty: !dry });
       }
       if (p === '/api/admin/flash' && M === 'GET') return ok((db.flash || []).slice(0, 40).map(f => ({ ...flashPublic(f), notify: !!f.notify, cancelled: !!f.cancelled, by: f.by, live: flashOn(db, f), done: !f.cancelled && Date.parse(f.endAt) <= now(), orders: db.orders.filter(o => o.flashId === f.id && o.status !== 'cancelled').length })));
       if (p === '/api/admin/flash' && M === 'POST') {
