@@ -303,3 +303,11 @@ body.live-mode .mainx{padding:0!important;max-width:none!important}
 .lv-send{width:42px;border:0;border-radius:10px;background:#ffd84d;color:#1a1000;font-weight:900;cursor:pointer}
 @keyframes lvIn{from{opacity:0;transform:translateY(8px)}}
 .lv-chat .lv-camslot{position:relative;right:auto;bottom:auto;width:100%;display:none;flex:none}.lv.cam .lv-chat .lv-camslot{display:flex}
+.lv-bigbar{position:absolute;top:10px;right:12px;z-index:6;display:flex;gap:8px}
+.lv-bigbtn,.lv-finbtn{padding:8px 14px;border-radius:10px;border:1px solid rgba(255,216,77,.6);background:rgba(5,8,22,.75);color:#ffd84d;font:900 13px Inter;cursor:pointer;opacity:.55;transition:opacity .2s}.lv-bigbtn:hover,.lv-finbtn:hover{opacity:1}
+.lv-finbtn{display:none;background:#19c37d;border-color:#19c37d;color:#fff;opacity:.8}
+.lv.big .lv-bigbtn{display:none}.lv.big .lv-finbtn{display:block}
+.lv.big{grid-template-columns:1fr}.lv.big .lv-side,.lv.big .lv-chat{display:none}
+.lv.big.bigchat:not(.nochat){grid-template-columns:1fr 21%}.lv.big.bigchat:not(.nochat) .lv-chat{display:flex}
+.lv.big .lv-stage .lv-camslot{width:20%}
+.lv.big .fs-inner>h2,.lv.big .fs-inner>.muted,.lv.big .fs-inner>.warn{display:none}.lv.big .lv-fit>*{width:1400px}

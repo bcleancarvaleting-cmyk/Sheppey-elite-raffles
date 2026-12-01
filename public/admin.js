@@ -629,6 +629,7 @@ async function vDraws() {
     <div class="card" style="margin-bottom:14px"><h3>Still selling</h3>${live.length ? `<table class="t">${live.map(c => row(c, 'Draw early…', 'ghost')).join('')}</table>` : '<p class="muted">—</p>'}</div>
     <div class="card"><h3>Completed</h3>${done.length ? `<table class="t">${done.map(c => `<tr><td><b>${esc(c.title)}</b></td><td>${c.winners.map(w => `${esc(w.prize)}: #${w.ticket} ${esc(w.name)}${w.ticketsGiven ? ` <small class="muted">🎫 ${w.ticketsGiven.qty} tickets in ${esc(w.ticketsGiven.title)} (${esc(w.ticketsGiven.ref)})</small>` : ''}${w.ticketsProblem ? ` <small style="color:#ff4d6d;font-weight:700">⚠️ ${esc(w.ticketsProblem)}</small>` : ''}`).join('<br>')}</td><td style="text-align:right"><a class="btn ghost sm" href="#draw-${c.id}">Open</a></td></tr>`).join('')}</table>` : '<p class="muted">—</p>'}</div>`;
 }
+let liveBig = false;
 let drawMethod = null, activeReel = null, stageBeat = null, liveClock = null, liveSideT = null, liveCam = (() => { try { return localStorage.getItem('ser_livecam') !== '0'; } catch { return true; } })();
 // ================= LIVE STREAM MODE (one screen: queue on the left, draws on the right, room for your camera) =================
 const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -639,7 +640,7 @@ function liveShell(title) {
     <div class="lv-live"><span class="rec"></span>LIVE DRAWS</div><div class="lv-clock" id="lvClock"></div>
     <div class="lv-ctl"><button class="lv-b" id="lvCam" title="Show/hide the camera space">📷</button><button class="lv-b" id="lvFs" title="Full screen">⛶</button><button class="lv-b" id="lvChatT" title="Show/hide live chat">💬</button><a class="lv-b" href="#draws" title="Leave live mode">✕</a></div></header>
     <aside class="lv-side" id="lvSide"><div class="lv-load">Loading draws…</div></aside>
-    <section class="lv-stage ${liveCam ? 'cam' : ''}" id="lvStage"><div class="lv-fit" id="lvFit"></div><div class="lv-camslot"><span>📷 YOUR CAMERA</span></div></section>
+    <section class="lv-stage ${liveCam ? 'cam' : ''}" id="lvStage"><div class="lv-bigbar"><button class="lv-bigbtn" id="lvBig">⛶ Full screen</button><button class="lv-finbtn" id="lvFin">✓ Finish game</button></div><div class="lv-fit" id="lvFit"></div><div class="lv-camslot"><span>📷 YOUR CAMERA</span></div></section>
     <aside class="lv-chat" id="lvChat"><div class="lv-sh">💬 LIVE CHAT <b id="lvChatN">0</b></div><div class="lv-msgs" id="lvMsgs"><div class="lv-load">Waiting for messages…</div></div>
       <form class="lv-say" id="lvSay"><input id="lvSayIn" maxlength="300" placeholder="Reply as host…" autocomplete="off"><button class="lv-send" title="Send">➤</button></form></aside>
     <footer class="lv-foot"><span>Enter at <b>${esc((SITE_URL || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span><span>Every prize drawn live · secure random draw · supporting our local community</span></footer></div>`;
@@ -647,14 +648,21 @@ function liveShell(title) {
   const clk = () => { const e = $('#lvClock'); if (!e) return clearInterval(liveClock); e.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }; clk(); clearInterval(liveClock); liveClock = setInterval(clk, 10000);
   $('#lvCam').onclick = () => { liveCam = !liveCam; try { localStorage.setItem('ser_livecam', liveCam ? '1' : '0'); } catch { } $('#lvStage').classList.toggle('cam', liveCam); $('#lv').classList.toggle('cam', liveCam); liveFit(); };
   $('#lvFs').onclick = () => { const el = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); };
-  const lvEl = $('#lv'), camEl = lvEl.querySelector('.lv-camslot'), camHome = () => { (liveChatOn ? $('#lvChat') : $('#lvStage')).insertBefore(camEl, liveChatOn ? $('#lvChat').firstChild : null); lvEl.classList.toggle('cam', liveCam); };
-  lvEl.classList.toggle('nochat', !liveChatOn); camHome();
+  let camHome; const lvEl = $('#lv'), camEl = lvEl.querySelector('.lv-camslot'), camHome0 = () => { (liveChatOn ? $('#lvChat') : $('#lvStage')).insertBefore(camEl, liveChatOn ? $('#lvChat').firstChild : null); lvEl.classList.toggle('cam', liveCam); };
+  const chatShown = () => liveChatOn && (!liveBig || lvEl.classList.contains('bigchat'));
+  camHome = () => { (chatShown() ? $('#lvChat') : $('#lvStage')).insertBefore(camEl, chatShown() ? $('#lvChat').firstChild : null); lvEl.classList.toggle('cam', liveCam); };
+  const bigApply = () => { lvEl.classList.toggle('big', liveBig); lvEl.classList.toggle('bigchat', liveBig && drawMethod === 'banker' && /^#live-/.test(location.hash)); camHome(); setTimeout(liveFit, 30); };
+  $('#lvBig').onclick = () => { liveBig = true; bigApply(); };
+  $('#lvFin').onclick = () => { liveBig = false; bigApply(); if (location.hash !== '#live') location.hash = '#live'; };
+  lvKeys = e => { if (!LIVE() || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return; if (e.key === 'Escape' && liveBig) { liveBig = false; bigApply(); } };
+  lvEl.classList.toggle('nochat', !liveChatOn); bigApply();
   $('#lvChatT').onclick = () => { liveChatOn = !liveChatOn; try { localStorage.setItem('ser_livechat', liveChatOn ? '1' : '0'); } catch { } lvEl.classList.toggle('nochat', !liveChatOn); camHome(); liveFit(); };
   $('#lvSay').onsubmit = async e => { e.preventDefault(); const i = $('#lvSayIn'), t = i.value.trim(); if (!t) return; i.value = ''; try { await api('/api/admin/chat', { room: 'live', text: t }); liveChat(); } catch (er) { i.value = t; toast(er.message); } };
   $('#lvMsgs').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; await api('/api/admin/chat/' + b.dataset.del, null, 'DELETE').catch(() => { }); liveChat(); };
   liveChat(); clearInterval(liveChatT); liveChatT = setInterval(() => { if (!LIVE() || !$('#lvMsgs')) return clearInterval(liveChatT); liveChat(); }, 3000);
   liveSide(); clearInterval(liveSideT); liveSideT = setInterval(() => { if (!LIVE() || !$('#lvSide')) return clearInterval(liveSideT); liveSide(); }, 5000); return $('#lvFit');
 }
+let lvKeys = null; window.addEventListener('keydown', e => lvKeys && lvKeys(e));
 let liveChatOn = (() => { try { return localStorage.getItem('ser_livechat') !== '0'; } catch { return true; } })(), liveChatT = null, liveChatLast = '';
 async function liveChat() {
   const box = $('#lvMsgs'); if (!box) return; const d = await api('/api/admin/chat?room=live').catch(() => null); if (!d || !$('#lvMsgs')) return;
@@ -665,7 +673,7 @@ async function liveChat() {
 }
 function liveFit() {
   const st = $('#lvStage'), box = $('#lvFit'); if (!st || !box) return; const inner = box.firstElementChild; if (!inner) return;
-  inner.style.zoom = 1; const cs = st.getBoundingClientRect(), camH = st.classList.contains('cam') && st.querySelector('.lv-camslot') ? st.querySelector('.lv-camslot').getBoundingClientRect().height + 14 : 0;
+  inner.style.zoom = 1; const cs = st.getBoundingClientRect(), camH = st.classList.contains('cam') && !$('#lv').classList.contains('big') && st.querySelector('.lv-camslot') ? st.querySelector('.lv-camslot').getBoundingClientRect().height + 14 : 0;
   const w = inner.scrollWidth || 1, h = inner.scrollHeight || 1, z = Math.max(.35, Math.min(2.2, (cs.width - 24) / w, (cs.height - 20 - camH) / h));
   inner.style.zoom = z.toFixed(3); box.style.flex = 'none'; box.style.height = (cs.height - camH) + 'px';
 }
