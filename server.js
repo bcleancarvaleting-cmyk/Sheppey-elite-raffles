@@ -18,6 +18,7 @@ const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const PRIVATE_DIR = path.join(DATA_DIR, 'private');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const ADMIN_PATH = '/' + String(process.env.ADMIN_PATH || 'admin').replace(/[^a-z0-9-]/gi, '');
+let ADMIN_HTML = null;
 const BUILD = Date.now().toString(36); // changes every deploy, so phones fetch fresh CSS/JS
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
@@ -412,7 +413,9 @@ async function handle(req, res) {
 
   if (M !== 'GET' && M !== 'HEAD') return json(req, res, 405, { error: 'Method not allowed' });
   if (p.startsWith('/uploads/')) return serveFile(req, res, UPLOAD_DIR, p.slice(9));
-  if (p === ADMIN_PATH || p === ADMIN_PATH + '/') return serveFile(req, res, PUBLIC_DIR, 'admin.html', { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
+  if (p === ADMIN_PATH || p === ADMIN_PATH + '/') { // versioned asset links so phones never keep an old admin after a deploy
+    if (!ADMIN_HTML) ADMIN_HTML = fs.readFileSync(path.join(PUBLIC_DIR, 'admin.html'), 'utf8').replace(/(href|src)="([a-z0-9-]+\.(?:css|js))"/g, `$1="$2?v=${BUILD}"`);
+    res.writeHead(200, { ...baseHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }); return res.end(ADMIN_HTML); }
   if (p === '/admin.html') return json(req, res, 404, { error: 'Not found' });
   if (p === '/' || p === '/index.html') return serveIndex(req, res, null);
   { const cm = /^\/c\/([a-f0-9]{16})\/?$/.exec(p); if (cm) return serveIndex(req, res, cm[1]); }
