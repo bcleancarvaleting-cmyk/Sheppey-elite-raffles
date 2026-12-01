@@ -53,7 +53,7 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
 const NAV_NEED = { import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
@@ -93,6 +93,8 @@ async function route() {
     if ((m = /^comp-edit-(new|[a-f0-9]{16})$/.exec(h))) return await vCompEdit(m[1]);
     if (h === 'draws') return await vDraws();
     if ((m = /^draw-([a-f0-9]{16})$/.exec(h))) return await vDrawStudio(m[1]);
+    if (h === 'live') return await vLive();
+    if ((m = /^live-([a-f0-9]{16})$/.exec(h))) return await vDrawStudio(m[1]);
     if (h === 'customers') return await vCustomers();
     if ((m = /^customer-([a-f0-9]{16})$/.exec(h))) return await vCustomer(m[1]);
     if (h === 'emails') return await vEmails();
@@ -622,13 +624,65 @@ async function vDraws() {
   const list = await api('/api/admin/comps');
   const ready = list.filter(c => ['soldout', 'ended', 'drawing'].includes(c.status)), live = list.filter(c => c.status === 'live' && c.confirmed > 0), done = list.filter(c => c.status === 'drawn');
   const row = (c, label, cls) => `<tr><td><div class="mini"><div class="th" style="${img(c.image)}"></div><div><b>${esc(c.title)}</b><br><small class="muted">${c.confirmed} confirmed tickets · ${(c.prizes.length || 1)} prize${c.prizes.length > 1 ? 's' : ''} · ${c.gameMode && c.gameMode !== 'standard' ? { duck: '🦆 duck race', race: '🏁 Race Around Sheppey', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' }[c.gameMode] : c.type === 'free' ? '🎡 wheel' : '🔢 Google number'}</small></div></div></td><td><span class="badge2 b-${c.status}">${c.status}</span></td><td style="text-align:right;white-space:nowrap"><a class="btn ghost sm" href="#app-${c.id}" title="Send a notification">📣 Notify</a> <a class="btn ${cls} sm" href="#draw-${c.id}">${label}</a></td></tr>`;
-  $('#main').innerHTML = `<div class="ph"><h1 class="d">Draws</h1></div>
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">Draws</h1><a class="btn gold" href="#live">📺 Live stream mode</a></div>
     <div class="card" style="margin-bottom:14px"><h3>Ready to draw</h3>${ready.length ? `<table class="t">${ready.map(c => row(c, '🎡 Open draw studio', '')).join('')}</table>` : '<p class="muted">Nothing is sold out yet. Competitions appear here once every ticket is confirmed (or their end date passes).</p>'}</div>
     <div class="card" style="margin-bottom:14px"><h3>Still selling</h3>${live.length ? `<table class="t">${live.map(c => row(c, 'Draw early…', 'ghost')).join('')}</table>` : '<p class="muted">—</p>'}</div>
     <div class="card"><h3>Completed</h3>${done.length ? `<table class="t">${done.map(c => `<tr><td><b>${esc(c.title)}</b></td><td>${c.winners.map(w => `${esc(w.prize)}: #${w.ticket} ${esc(w.name)}${w.ticketsGiven ? ` <small class="muted">🎫 ${w.ticketsGiven.qty} tickets in ${esc(w.ticketsGiven.title)} (${esc(w.ticketsGiven.ref)})</small>` : ''}${w.ticketsProblem ? ` <small style="color:#ff4d6d;font-weight:700">⚠️ ${esc(w.ticketsProblem)}</small>` : ''}`).join('<br>')}</td><td style="text-align:right"><a class="btn ghost sm" href="#draw-${c.id}">Open</a></td></tr>`).join('')}</table>` : '<p class="muted">—</p>'}</div>`;
 }
-let drawMethod = null, activeReel = null, stageBeat = null;
-window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#draw-') && stageBeat) { clearInterval(stageBeat); stageBeat = null; api('/api/admin/stage', { compId: null }).catch(() => {}); } });
+let drawMethod = null, activeReel = null, stageBeat = null, liveClock = null, liveCam = (() => { try { return localStorage.getItem('ser_livecam') !== '0'; } catch { return true; } })();
+// ================= LIVE STREAM MODE (one screen: queue on the left, draws on the right, room for your camera) =================
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+function liveShell(title) {
+  document.body.classList.add('live-mode');
+  const host = $('#main'), keep = document.createElement('div'); keep.className = 'lv-keep'; while (host.firstChild) keep.appendChild(host.firstChild);
+  host.innerHTML = `<div class="lv" id="lv"><header class="lv-head"><img src="logo-sm.jpg" alt=""><div class="lv-brand"><b>SHEPPEY <i>ELITE</i> RAFFLES</b><span>${esc(title)}</span></div>
+    <div class="lv-live"><span class="rec"></span>LIVE DRAWS</div><div class="lv-clock" id="lvClock"></div>
+    <div class="lv-ctl"><button class="lv-b" id="lvCam" title="Show/hide the camera space">📷</button><button class="lv-b" id="lvFs" title="Full screen">⛶</button><a class="lv-b" href="#draws" title="Leave live mode">✕</a></div></header>
+    <aside class="lv-side" id="lvSide"><div class="lv-load">Loading draws…</div></aside>
+    <section class="lv-stage ${liveCam ? 'cam' : ''}" id="lvStage"><div class="lv-fit" id="lvFit"></div><div class="lv-camslot"><span>📷 YOUR CAMERA</span></div></section>
+    <footer class="lv-foot"><span>Enter at <b>${esc((SITE_URL || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span><span>Every prize drawn live · secure random draw · supporting our local community</span></footer></div>`;
+  host.appendChild(keep);
+  const clk = () => { const e = $('#lvClock'); if (!e) return clearInterval(liveClock); e.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }; clk(); clearInterval(liveClock); liveClock = setInterval(clk, 10000);
+  $('#lvCam').onclick = () => { liveCam = !liveCam; try { localStorage.setItem('ser_livecam', liveCam ? '1' : '0'); } catch { } $('#lvStage').classList.toggle('cam', liveCam); liveFit(); };
+  $('#lvFs').onclick = () => { const el = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); };
+  liveSide(); return $('#lvFit');
+}
+function liveFit() {
+  const st = $('#lvStage'), box = $('#lvFit'); if (!st || !box) return; const inner = box.firstElementChild; if (!inner) return;
+  inner.style.zoom = 1; const cs = st.getBoundingClientRect(), camH = st.classList.contains('cam') ? st.querySelector('.lv-camslot').getBoundingClientRect().height + 14 : 0;
+  const w = inner.scrollWidth || 1, h = inner.scrollHeight || 1, z = Math.max(.35, Math.min(2.2, (cs.width - 24) / w, (cs.height - 20 - camH) / h));
+  inner.style.zoom = z.toFixed(3); box.style.flex = 'none'; box.style.height = (cs.height - camH) + 'px';
+}
+let lvRO = null;
+function liveWatch() { const inner = $('#lvFit')?.firstElementChild; if (!inner) return; if (lvRO) lvRO.disconnect(); let t; lvRO = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(liveFit, 60); }); lvRO.observe(inner); liveFit(); }
+window.addEventListener('resize', () => LIVE() && liveFit());
+async function liveSide(curId) {
+  const L = await api('/api/admin/comps').catch(() => []); const side = $('#lvSide'); if (!side) return;
+  const cur = curId || (/^#live-([a-f0-9]{16})/.exec(location.hash) || [])[1];
+  const pend = L.filter(c => ['soldout', 'ended', 'drawing'].includes(c.status) || c.id === cur && c.status !== 'drawn');
+  const done = L.filter(c => c.status === 'drawn' && (c.winners || []).some(w => Date.parse(w.at) >= today0()));
+  side.innerHTML = `<div class="lv-sh">🎟️ DRAWS TO DO <b>${pend.length}</b></div>${pend.map((c, i) => `<a class="lv-item ${c.id === cur ? 'on' : ''}" href="#live-${c.id}"><span class="th" style="${img(c.image)}"></span><span class="tx"><b>${esc(c.title)}</b><small>${c.confirmed} tickets · ${(c.prizes || []).length || 1} prize${(c.prizes || []).length > 1 ? 's' : ''}${(c.winners || []).length ? ` · ${(c.winners || []).length} drawn` : ''}</small></span>${c.id === cur ? '<em>NOW</em>' : `<em class="n">${i + 1}</em>`}</a>`).join('') || '<div class="lv-none">Nothing waiting – all done! 🎉</div>'}
+    ${done.length ? `<div class="lv-sh done">✅ DRAWN TODAY <b>${done.length}</b></div>${done.map(c => `<div class="lv-item d"><span class="th" style="${img(c.image)}"></span><span class="tx"><b>${esc(c.title)}</b>${c.winners.filter(w => Date.parse(w.at) >= today0()).map(w => `<small class="w">🏆 ${esc(w.name)} · #${w.ticket}</small>`).join('')}</span></div>`).join('')}` : ''}`;
+  return { pend, done, L };
+}
+function liveLayout(c) {
+  const card = $('.fs-card'); if (!card) return; const fit = liveShell(c.title); fit.appendChild(card); card.classList.add('lv-card'); liveWatch();
+}
+async function vLive() {
+  if (!SITE_URL) { try { SITE_URL = (await api('/api/admin/settings')).siteUrl || ''; } catch { } }
+  $('#main').innerHTML = ''; const fit = liveShell('Live draws'); const d = await liveSide(); if (!d) return;
+  if (d.pend.length) { fit.innerHTML = `<div class="lv-pick"><div class="lv-pk-ico">🎡</div><h2>Ready to go live</h2><p>${d.pend.length} draw${d.pend.length > 1 ? 's' : ''} waiting. Pick one on the left – or start with the first.</p><a class="btn lg gold" href="#live-${d.pend[0].id}">▶ Start: ${esc(d.pend[0].title)}</a></div>`; liveWatch(); return; }
+  // every draw done → the big finish
+  const W = d.done.flatMap(c => c.winners.filter(w => Date.parse(w.at) >= today0()).map(w => ({ ...w, comp: c.title, image: c.image })));
+  fit.innerHTML = `<div class="lv-end"><div class="lv-end-t"><span>🎉</span><h1>ALL DRAWS COMPLETE</h1><p>${W.length ? `Congratulations to tonight’s ${W.length === 1 ? 'winner' : W.length + ' winners'}!` : 'Thanks for watching!'}</p></div>
+    <div class="lv-wins ${W.length > 6 ? 'many' : ''}">${W.map((w, i) => `<div class="lv-win" style="animation-delay:${.4 + i * .35}s"><span class="th" style="${img(w.image)}"></span><div><small>${esc(w.prize || w.comp)}</small><b>${esc(w.name)}</b><i>${esc(w.town || '')} · ticket #${w.ticket}</i></div></div>`).join('')}</div>
+    <div class="lv-end-f">Winners are contacted today · next draws announced in the group · good luck everyone! 🍀</div></div>`;
+  liveWatch(); try { SERGames.Sound.unlock && SERGames.Sound.unlock(); SERGames.Sound.fanfare && SERGames.Sound.fanfare(); } catch { }
+  const host = $('#lvStage'); if (host && SERGames.confetti) { SERGames.confetti(host, 260); setTimeout(() => $('#lvStage') && SERGames.confetti(host, 200), 1500); }
+}
+const LIVE = () => location.hash.startsWith('#live');
+const onStudio = id => location.hash === '#draw-' + id || location.hash === '#live-' + id;
+window.addEventListener('hashchange', () => { if (!LIVE()) { document.body.classList.remove('live-mode'); clearInterval(liveClock); } if (!location.hash.startsWith('#draw-') && !location.hash.startsWith('#live-') && stageBeat) { clearInterval(stageBeat); stageBeat = null; api('/api/admin/stage', { compId: null }).catch(() => {}); } });
 async function vDrawStudio(id, keepMethod) {
   if (activeReel) { activeReel.stop(); activeReel = null; }
   const list = await api('/api/admin/comps'); const c = list.find(x => x.id === id); if (!c) throw new Error('Not found');
@@ -667,7 +721,7 @@ async function vDrawStudio(id, keepMethod) {
       <div class="numbox"><label for="gNum">Number from Google (1–${c.totalTickets})</label><div style="display:flex;gap:8px"><input id="gNum" type="number" inputmode="numeric" min="1" max="${c.totalTickets}" placeholder="e.g. 42"><button class="btn blue" id="numBtn">Reveal</button></div></div>`;
   const isGame = drawMethod === 'game' || drawMethod === 'banker' || drawMethod === 'hilo';
   api('/api/admin/stage', { compId: id }).catch(() => {});
-  clearInterval(stageBeat); stageBeat = setInterval(() => { if (location.hash !== '#draw-' + id) { clearInterval(stageBeat); return api('/api/admin/stage', { compId: null }).catch(() => {}); } api('/api/admin/stage', { compId: id }).catch(() => {}); }, 15000);
+  clearInterval(stageBeat); stageBeat = setInterval(() => { if (!onStudio(id)) { clearInterval(stageBeat); return api('/api/admin/stage', { compId: null }).catch(() => {}); } api('/api/admin/stage', { compId: id }).catch(() => {}); }, 15000);
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Draw studio</h1><div class="row"><a class="btn gold sm" href="./#stream" target="_blank" rel="noopener">📺 Open stream screen</a><button class="btn ghost sm" data-copy="${location.href.replace(/admin(\.html)?(#.*)?$/, '').replace(/[^/]*$/, '')}#stream">Copy stream link</button><a class="btn ghost" href="#draws">← Draws</a></div></div><div id="cStats"></div>
   <div class="card remote-tip"><b>📺 One stream screen for everything</b> Keep the stream screen open on your laptop (full screen, or an OBS <i>Browser source</i> at 1920×1080). It automatically shows whichever draw you open here – wheel spins, Google number reveals, races and Elite Banker – so run the whole night from this page on your iPad or phone.</div>
   <div class="card live-bar"><div><b>Live draw chat</b> <span class="muted" id="liveState"></span></div><div id="liveBtn"></div></div>
@@ -681,6 +735,7 @@ async function vDrawStudio(id, keepMethod) {
     <div>${queue}${c.refundCount || c.refunds?.length ? `<div class="card lr-card" style="margin-top:14px"><h3>🍀 Lucky refunds</h3>${c.refunds?.length ? `<p class="muted" style="margin-top:0">${c.refunds.length} tickets won their money back.</p><button class="btn ghost sm" id="lrShow">▶ Replay the reveal</button>` : `<p class="muted" style="margin-top:0"><b style="color:var(--text)">${c.refundCount}</b> random paid tickets win their ticket price back as credit. Do this after the main draw – it’s great live.</p><div class="row" style="gap:8px;align-items:center"><input id="lrN" type="number" min="1" max="500" value="${c.refundCount}" style="width:90px"><button class="btn gold" id="lrGo">🍀 Draw lucky refunds</button></div>`}</div>` : ''}</div></div>`;
   compStats(id);
   fsButton($('.fs-card'));
+  if (LIVE()) liveLayout(c);
   const lrShow = refunds => luckyBoard(c, pool, refunds);
   if ($('#lrShow')) $('#lrShow').onclick = () => lrShow(c.refunds);
   if ($('#lrGo')) $('#lrGo').onclick = () => confirmDlg('Draw lucky refunds?', `<p><b>${+$('#lrN').value}</b> random paid tickets win their money back as site credit. Each winner is emailed. This can only be done once.</p>`, 'Draw them', async () => { try { const r = await api(`/api/admin/comps/${id}/refunds`, { count: +$('#lrN').value, force: early }); c.refunds = r.refunds; lrShow(r.refunds); } catch (e) { toast(e.message); } });
@@ -690,10 +745,10 @@ async function vDrawStudio(id, keepMethod) {
     $('#liveBtn').innerHTML = d.live.on ? '<button class="btn ghost sm" data-golive="0">End live draw</button>' : `<button class="btn red sm" data-golive="1" data-comp="${id}">🔴 Go live</button>`;
     const b = $('#studioChat'), bot = b.scrollHeight - b.scrollTop - b.clientHeight < 60; b.innerHTML = chatList(d, true); if (bot) b.scrollTop = b.scrollHeight;
   };
-  pollStudio(); clearInterval(chatPoll); chatPoll = setInterval(() => { if (!location.hash.startsWith('#draw-')) return clearInterval(chatPoll); pollStudio(); }, 3000);
+  pollStudio(); clearInterval(chatPoll); chatPoll = setInterval(() => { if (!location.hash.startsWith('#draw-') && !location.hash.startsWith('#live-')) return clearInterval(chatPoll); pollStudio(); }, 3000);
   $('#scf').onsubmit = async e => { e.preventDefault(); if (!$('#scIn').value.trim()) return; await api('/api/admin/chat', { room: 'live', text: $('#scIn').value }); $('#scIn').value = ''; pollStudio(); };
   const reveal = (w) => { const q = $$('.prq div')[w.prizeIndex]; if (q) { q.className = 'won'; q.innerHTML = `<span>${w.prizeIndex + 1}. ${esc(w.prize)}</span><span>#${w.ticket} · ${esc(w.name)} <small>(${esc(w.town)})</small></span>`; } $('#reveal').innerHTML = `<div class="tw">${esc(w.prize)}</div><div class="nm chrome pop">${esc(w.name)}</div><div class="tn">Ticket #${w.ticket}</div><div class="muted">${esc(w.town)}</div>`; };
-  const after = r => setTimeout(() => { $('#reveal').insertAdjacentHTML('beforeend', `<button class="btn ${r.remaining ? '' : 'ghost'}" style="margin-top:12px" id="nextBtn">${r.remaining ? 'Next prize →' : 'Done'}</button>`); $('#nextBtn').onclick = () => r.remaining ? vDrawStudio(id) : (location.hash = 'draws'); }, 500);
+  const after = r => setTimeout(() => { $('#reveal').insertAdjacentHTML('beforeend', `<button class="btn ${r.remaining ? '' : 'ghost'}" style="margin-top:12px" id="nextBtn">${r.remaining ? 'Next prize →' : 'Done'}</button>`); $('#nextBtn').onclick = () => r.remaining ? vDrawStudio(id) : (location.hash = LIVE() ? 'live' : 'draws'); }, 500);
   if (drawMethod === 'game' && finished && winners.length && $('#raceHost')) { const w = winners[winners.length - 1]; if (w.race) SERGames.runRace($('#raceHost'), w.race, w.ticket, { live: true, offset: 0 }); }
   if (drawMethod === 'game' && !finished) {
     $('#raceBtn').onclick = async () => {
