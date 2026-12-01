@@ -1844,7 +1844,7 @@ async function claimDialog(token) {
     <label>Type it again</label><input id="clP2" type="password" minlength="8" required autocomplete="new-password">
     <div class="af-checks"><label class="af-chk"><input type="checkbox" id="cl18"><i></i><span>I’m 18 or over and live in the UK</span></label>
       <label class="af-chk"><input type="checkbox" id="clCons"><i></i><span>I agree to the <a href="#terms" target="_blank" rel="noopener">terms</a> and <a href="#privacy" target="_blank" rel="noopener">privacy policy</a></span></label>
-      <label class="af-chk"><input type="checkbox" id="clMk"><i></i><span>Email me about new competitions <em>(optional)</em></span></label></div>
+      <label class="af-chk"><input type="checkbox" id="clMk" ${info.imported ? 'checked' : ''}><i></i><span>Send me news, new competitions &amp; offers by email <em>(${info.imported ? 'untick if you’d rather not – unsubscribe any time' : 'optional'})</em></span></label></div>
     <button class="btn lg block" style="margin-top:16px">Let’s go 🚀</button><div class="err" id="clErr"></div></form>`);
   $('#clForm').onsubmit = async e => { e.preventDefault(); $('#clErr').textContent = '';
     if ($('#clP').value !== $('#clP2').value) return ($('#clErr').textContent = 'The two passwords don’t match.');
