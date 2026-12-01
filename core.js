@@ -1560,7 +1560,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/marketing' && M === 'GET') {
         const aud = db.users.filter(mkOk).length;
-        return ok({ audience: aud, total: db.users.length, from: s.emailFrom || '', siteUrl: s.siteUrl || '', categories: s.categories || [], clubOn: !!s.clubOn, clubName: s.clubName || 'Elite Club', comps: db.comps.filter(c => ['live', 'scheduled'].includes(c.status)).map(c => ({ id: c.id, title: c.title, image: c.image, price: c.price, type: c.type })),
+        return ok({ audience: aud, total: db.users.length, importedOff: db.users.filter(u => u.imported && !u.unsubAt && !u.imported.claimedAt && !u.marketing).length, from: s.emailFrom || '', siteUrl: s.siteUrl || '', categories: s.categories || [], clubOn: !!s.clubOn, clubName: s.clubName || 'Elite Club', comps: db.comps.filter(c => ['live', 'scheduled'].includes(c.status)).map(c => ({ id: c.id, title: c.title, image: c.image, price: c.price, type: c.type })),
           campaigns: (db.campaigns || []).slice(0, 30).map(c => ({ id: c.id, kind: c.kind || 'marketing', subject: c.subject, at: c.at, sendAt: c.sendAt || null, audience: c.audience ? audienceLabel(c.audience) : '', by: c.by, total: c.total, sent: c.sent, failed: c.failed, status: c.status })) });
       }
       if (p === '/api/admin/marketing/count' && M === 'POST') return ok({ n: audienceOf(db, b.audience || {}).length, label: audienceLabel(b.audience || {}) });
@@ -1664,6 +1664,13 @@ ${name} ${phone || ''} ${town || ''}
         const src = str(b.source, 60) || 'Kent Competitions';
         return ok({ html: wrapEmail(db, str(b.heading, 100) || 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, null, src, text(b.intro, 3000).trim()).replace('{{FIRST}}', 'Sam') + emailBtn('#', 'SET MY PASSWORD →') + `<p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. As a ${esc(src)} customer you’ll also get our news and offers by email – you can unsubscribe at any time. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { unsub: '#' }), defaultIntro: s.importIntro || IMPORT_INTRO(src) });
       }
+      if (p === '/api/admin/import/marketing' && M === 'POST') {
+        // imported customers who haven't unsubscribed or unticked the box when moving over
+        const L = db.users.filter(u => u.imported && !u.unsubAt && !u.imported.claimedAt && !u.marketing);
+        if (b.dryRun) return ok({ count: L.length });
+        for (const u of L) { u.marketing = true; u.marketingSource = `existing ${u.imported.from} customer (soft opt-in) – told in welcome email, unsubscribe in every email`; }
+        log('added imported customers to marketing', `${L.length} customers`); return ok({ count: L.length });
+      }
       if (p === '/api/admin/import-users' && M === 'POST') {
         const rows = Array.isArray(b.rows) ? b.rows.slice(0, 20000) : []; if (!rows.length) return err(400, 'No customers in that file.');
         const src = str(b.source, 60) || 'Kent Competitions', dry = !!b.dryRun, out = { added: 0, existing: 0, existingPhone: 0, dupPhone: 0, notKent: 0, invalid: 0, credit: 0, emailed: 0, sample: [] };
@@ -1682,7 +1689,7 @@ ${name} ${phone || ''} ${town || ''}
           const bal = (b.credit ? r.wallet + r.cash : 0); out.added++; out.credit += bal;
           if (out.sample.length < 40) out.sample.push({ email: r.email, name: `${r.first} ${r.last}`.trim(), town, postcode: fmtPc(r.postcode), balance: bal });
           if (dry) continue;
-          const u = { id: newId(), referredBy: null, first: r.first, last: r.last, email: r.email, phone, address: { line1: r.street, town, postcode: fmtPc(r.postcode) }, pass: null, createdAt: iso(now()), marketing: false, verified: false, balance: 0, ledger: [], imported: { from: src, at: iso(now()), joined, by: admin.email } };
+          const u = { id: newId(), referredBy: null, first: r.first, last: r.last, email: r.email, phone, address: { line1: r.street, town, postcode: fmtPc(r.postcode) }, pass: null, createdAt: iso(now()), marketing: b.marketing !== false, marketingSource: b.marketing !== false ? `existing ${src} customer (soft opt-in) – told in welcome email, unsubscribe in every email` : undefined, verified: false, balance: 0, ledger: [], imported: { from: src, at: iso(now()), joined, by: admin.email } };
           db.users.push(u); ensureRef(db, u); emails.add(r.email); if (ph) phones.add(ph);
           if (bal > 0) addCredit(u, bal, 'adjust', `Balance carried over from ${src}`);
           made.push(u);

@@ -369,6 +369,7 @@ function vImport() {
     <label style="margin-top:12px">Old site name (used in the welcome email)</label><input id="imSrc" value="Kent Competitions" maxlength="60">
     <label class="switch" style="margin-top:10px"><input type="checkbox" id="imCr" checked> 💷 Carry over wallet balances as site credit</label>
     <label class="switch"><input type="checkbox" id="imEm" checked> ✉️ Send everyone the welcome email with a link to set their password</label>
+    <label class="switch"><input type="checkbox" id="imMk" checked> 📣 Add them to marketing emails (they can unsubscribe from any email)</label>
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn ghost" id="imPrev" disabled>👀 Check first</button><button class="btn" id="imGo" disabled>📥 Import</button></div><div class="err" id="imE"></div></div>
     <div class="card" id="imOut"><h3>Preview</h3><p class="muted">Choose a file to see who will be imported.</p></div></div>
   <div class="mk-grid" style="margin-top:14px"><div class="card"><h3>✉️ Welcome email</h3><label>Headline</label><input id="imH" maxlength="100" value="Welcome to Sheppey Elite Raffles! 🎉">
@@ -379,7 +380,7 @@ function vImport() {
   let pt; const prev = () => { clearTimeout(pt); pt = setTimeout(async () => { try { const r = await api('/api/admin/import-email-preview', { source: $('#imSrc').value, heading: $('#imH').value, intro: $('#imI').value }); $('#imFrame').srcdoc = r.html; if (!$('#imI').value) $('#imI').value = r.defaultIntro; } catch (er) { $('#imE').textContent = er.message; } }, 300); };
   ['#imH', '#imI', '#imSrc'].forEach(k => $(k).addEventListener('input', prev)); prev();
   $('#imF').onchange = async e => { $('#imE').textContent = ''; rows = []; try { for (const f of e.target.files) rows.push(...csvToCustomers(await f.text())); } catch (er) { $('#imE').textContent = er.message; } $('#imPrev').disabled = $('#imGo').disabled = !rows.length; if (rows.length) run(true); };
-  const run = async dry => { const body = { rows, source: $('#imSrc').value, credit: $('#imCr').checked, sendEmail: $('#imEm').checked, dryRun: dry, heading: $('#imH').value, intro: $('#imI').value };
+  const run = async dry => { const body = { rows, source: $('#imSrc').value, credit: $('#imCr').checked, sendEmail: $('#imEm').checked, dryRun: dry, heading: $('#imH').value, intro: $('#imI').value, marketing: $('#imMk').checked };
     try { const r = await api('/api/admin/import-users', body);
       $('#imOut').innerHTML = `<h3>${dry ? 'Preview' : '✅ Imported'}</h3><div class="imp-stats"><div><b>${r.added}</b><small>${dry ? 'will be added' : 'added'}</small></div><div><b>${r.notKent}</b><small>not Kent – skipped</small></div><div><b>${r.existing + r.existingPhone}</b><small>already registered – skipped</small></div><div><b>${r.invalid + r.dupPhone}</b><small>duplicates / bad emails – skipped</small></div></div>
         ${r.credit ? `<p>💷 <b>${gbp(r.credit)}</b> of old balances ${dry ? 'will be' : 'was'} carried over as credit.</p>` : ''}${!dry && r.emailed ? `<p>✉️ Welcome emails are sending to <b>${r.emailed}</b> customers – progress shows in Email marketing → Sent emails.</p>` : ''}
@@ -420,6 +421,7 @@ async function vMarketing() {
   $('#main').innerHTML = `<div class="ph"><h1 class="d">📣 Email marketing</h1></div>
   <div class="cards2 even mk-top"><div class="card"><small class="muted">Opted in to emails</small><div style="font:800 34px Inter;color:var(--green,#22d36b)">${D.audience}</div><small class="muted">of ${D.total} customers · only people who ticked “send me offers” get these</small></div>
     <div class="card"><small class="muted">Sending from</small><div style="font-weight:800;margin:6px 0">${esc(D.from || 'Not set – add in Settings')}</div><small class="muted">${D.siteUrl ? 'Images & links use ' + esc(D.siteUrl) : '⚠️ Set your Site address in Settings so images and links work'}</small></div></div>
+  ${D.importedOff ? `<div class="card" style="margin-top:14px;border-color:rgba(34,211,107,.45)"><b>📥 ${D.importedOff} imported customers aren’t on your email list yet.</b><p class="muted" style="margin:4px 0 10px">They were told in their welcome email that they’d get your news and offers. Add them now – anyone who unsubscribes (or unticks the box when they move over) is removed automatically and never re-added.</p><button class="btn" id="mkImp">Add ${D.importedOff} imported customers to the list</button></div>` : ''}
   <div class="mk-grid"><form class="card" id="mkf"><h3>Write your email</h3>
     <label>Subject line</label><input id="mS" maxlength="150" placeholder="🔥 3 new prizes just dropped – £1,000 cash up for grabs!">
     <label>Preview text <small class="muted">(the grey line after the subject in inboxes)</small></label><input id="mP" maxlength="150" placeholder="Tickets from 99p – they won’t last long">
@@ -456,6 +458,7 @@ async function vMarketing() {
   $('#mkf').onsubmit = e => { e.preventDefault(); const b = body();
     if (later() && !b.sendAt) return $('#mErr').textContent = 'Choose when to send it.';
     confirmDlg(later() ? `Schedule for ${new Date(b.sendAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}?` : `Send to ${audN} people?`, `<p>“<b>${esc(b.subject)}</b>” goes to <b>${esc($('#mAud').textContent)}</b>.${later() ? ' The list is worked out when it sends, so new sign-ups are included and anyone who unsubscribes is left out. You can cancel it until then.' : ' This can’t be undone – send yourself a test first if you haven’t.'}</p>`, later() ? 'Schedule it' : `Yes – send to ${audN}`, async () => { try { const r = await api('/api/admin/marketing/send', b); toast(r.scheduled ? `⏰ Scheduled – ${r.total} people right now` : `📣 Sending to ${r.total} people…`); vMarketing(); } catch (er) { $('#mErr').textContent = er.message; } }); };
+  if ($('#mkImp')) $('#mkImp').onclick = () => confirmDlg('Add imported customers to marketing?', `<p><b>${D.importedOff}</b> imported customers will receive your marketing emails. Each email has an unsubscribe link, and anyone who opts out is removed for good.</p>`, 'Add them', async () => { try { const r = await api('/api/admin/import/marketing', {}); toast(`📣 ${r.count} customers added to your email list`); vMarketing(); } catch (e) { toast(e.message); } });
   prev(); sendLbl(); if (D.campaigns.some(c => c.status === 'sending')) setTimeout(() => location.hash === '#marketing' && vMarketing(), 8000);
 }
 
