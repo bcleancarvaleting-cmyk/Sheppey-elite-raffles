@@ -431,7 +431,8 @@ ${opt.pre ? `<div style="display:none;max-height:0;overflow:hidden">${esc(opt.pr
 <tr><td style="height:5px;background:#1f5bff;background:linear-gradient(90deg,#1f5bff,#ffffff,#e0102a);font-size:0;line-height:0">&nbsp;</td></tr>
 <tr><td align="center" style="padding:22px 24px 14px;background:#0a1028;background:radial-gradient(120% 100% at 50% 0%,#1b2a6b 0%,#0a1028 70%)">
 ${logo ? `<a href="${esc(site || '#')}"><img src="${esc(logo)}" width="96" height="96" alt="${esc(s.siteName)}" style="display:block;width:96px;height:96px;border-radius:50%;border:3px solid #ffd84d"></a>` : ''}
-<div style="margin-top:10px;font-size:13px;font-weight:800;letter-spacing:3px;color:#ffd84d;text-transform:uppercase">${esc(s.siteName)}</div></td></tr>
+<div style="margin-top:10px;font-size:13px;font-weight:800;letter-spacing:3px;color:#ffd84d;text-transform:uppercase">${esc(s.siteName)}</div>
+${site ? `<div style="margin-top:12px;font-size:13px;font-weight:700"><a href="${esc(site)}/" style="color:#ffffff;text-decoration:none">Home</a><span style="color:#4a5894;padding:0 10px">|</span><a href="${esc(site)}/#account" style="color:#ffffff;text-decoration:none">My Account</a><span style="color:#4a5894;padding:0 10px">|</span><a href="${esc(site)}/#competitions" style="color:#ffffff;text-decoration:none">Competitions</a></div>` : ''}</td></tr>
 <tr><td style="padding:8px 26px 26px"><h1 style="margin:6px 0 16px;color:#ffffff;font-size:24px;line-height:1.25;text-align:center">${esc(title)}</h1>
 <div style="font-size:15px;line-height:1.6;color:#dfe5f7">${bodyHtml}</div></td></tr>
 <tr><td style="padding:18px 26px;background:#070c22;border-top:1px solid #26336a;color:#8f9ac0;font-size:12px;line-height:1.6;text-align:center">
@@ -605,10 +606,11 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
       const link = linkFor(req, db, 'claim-' + tok), src = u.imported?.from || 'our old site';
       queueEmail(db, u.email, `Welcome to Sheppey Elite Raffles, ${u.first} 👋`, 'claim', wrapEmail(db, 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, u, src).replace('{{FIRST}}', esc(u.first)) + emailBtn(link, 'SET MY PASSWORD →') + `<p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { pre: `${src} is now Sheppey Elite Raffles – set your password to get started` }));
     }
-    function claimBody(db, u, src) {
-      return `<p>Hi {{FIRST}},</p><p>You were a member of <b>${esc(src)}</b> – we’ve rebranded to a more localised offering, built for the Isle of Sheppey and Kent. <b>Welcome to Sheppey Elite Raffles!</b></p>
-        <p>We’ve moved your account across for you, so there’s nothing to fill in – just choose a password and you’re ready to go.</p>${(u ? u.credit : 0) >= 100 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 14px"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:18px;font-weight:900">💷 Your ${gbp(u.credit)} balance has come with you</td></tr></table>` : ''}
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 6px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px"><tr><td style="padding:14px 18px;color:#dfe5f7;font-size:14px;line-height:1.8">🏝️ Local prizes for Sheppey &amp; Kent<br>🔴 Every draw streamed live on Facebook<br>🎮 Live games, instant wins &amp; a growing jackpot<br>🔒 Your details are safe and never shared</td></tr></table>`;
+    const IMPORT_INTRO = src => `You were a member of ${src} – we’ve rebranded to a more localised offering, built for the Isle of Sheppey and Kent. Welcome to Sheppey Elite Raffles!\n\nWe’ve moved your account across for you, so there’s nothing to fill in – just choose a password and you’re ready to go.`;
+    function claimBody(db, u, src, intro) {
+      const txt = String(intro || db.settings.importIntro || IMPORT_INTRO(src)).replace(/\[old site\]/gi, src);
+      return `<p>Hi {{FIRST}},</p>${txt.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(new RegExp(esc(src).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '<b>$&</b>')}</p>`).join('')}${(u ? u.credit : 0) >= 100 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 14px"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:18px;font-weight:900">💷 Your ${gbp(u.credit)} balance has come with you</td></tr></table>` : ''}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 6px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px"><tr><td style="padding:14px 18px;color:#dfe5f7;font-size:14px;line-height:1.8">🏝️ Local prizes for Sheppey &amp; Kent<br>🔴 Every draw streamed live on Facebook<br>🎮 Live games, instant wins &amp; a growing jackpot<br>💙 A donation from every competition goes to local charities<br>🔒 Your details are safe and never shared</td></tr></table>`;
     }
     function notifyAdmin(db, kind, o, u) {
       const s = db.settings, to = String(s.notifyEmail || '').trim(); if (!to) return;
@@ -1645,16 +1647,24 @@ ${name} ${phone || ''} ${town || ''}
         const months = Math.max(1, Math.min(24, int(b.months) || 1)), base = memberActive(db, u) ? Date.parse(u.member.until) : now(), d = new Date(base); d.setUTCMonth(d.getUTCMonth() + months);
         u.member = { since: u.member?.since || iso(now()), until: iso(d.getTime()), by: admin.email }; log('added membership', `${fullName(u)} +${months} month${months > 1 ? 's' : ''} → ${u.member.until.slice(0, 10)}`); return ok({ member: u.member });
       }
+      if (p === '/api/admin/import-email-preview' && M === 'POST') {
+        const src = str(b.source, 60) || 'Kent Competitions';
+        return ok({ html: wrapEmail(db, str(b.heading, 100) || 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, null, src, text(b.intro, 3000).trim()).replace('{{FIRST}}', 'Sam') + emailBtn('#', 'SET MY PASSWORD →') + `<p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. As a ${esc(src)} customer you’ll also get our news and offers by email – you can unsubscribe at any time. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { unsub: '#' }), defaultIntro: s.importIntro || IMPORT_INTRO(src) });
+      }
       if (p === '/api/admin/import-users' && M === 'POST') {
         const rows = Array.isArray(b.rows) ? b.rows.slice(0, 20000) : []; if (!rows.length) return err(400, 'No customers in that file.');
-        const src = str(b.source, 60) || 'Kent Competitions', dry = !!b.dryRun, out = { added: 0, existing: 0, notKent: 0, invalid: 0, credit: 0, emailed: 0, sample: [] };
+        const src = str(b.source, 60) || 'Kent Competitions', dry = !!b.dryRun, out = { added: 0, existing: 0, existingPhone: 0, dupPhone: 0, notKent: 0, invalid: 0, credit: 0, emailed: 0, sample: [] };
+        const regPhones = new Set(db.users.map(u => normPhone(u.phone)).filter(Boolean)), filePhones = new Set();
         const emails = new Set(db.users.map(u => u.email)), phones = new Set(db.users.map(u => normPhone(u.phone)).filter(Boolean)), seen = new Set(); const made = [];
         for (const r0 of rows) {
           const r = { email: str(r0.email, 120).trim().toLowerCase(), first: str(r0.first, 40).trim(), last: str(r0.last, 40).trim(), phone: str(r0.phone, 20).trim(), street: str(r0.street, 120).trim(), town: str(r0.town, 60), county: str(r0.county, 60), postcode: str(r0.postcode, 12), joined: str(r0.joined, 30), wallet: Math.max(0, Math.round((parseFloat(r0.wallet) || 0) * 100)), cash: Math.max(0, Math.round((parseFloat(r0.cash) || 0) * 100)) };
           if (!emailOk(r.email) || seen.has(r.email)) { out.invalid++; continue; } seen.add(r.email);
           if (!isKentRow(r)) { out.notKent++; continue; }
           if (emails.has(r.email)) { out.existing++; continue; }
-          if (!r.first) r.first = r.email.split('@')[0]; const town = importTown(r.town, r.postcode), ph = normPhone(r.phone), phone = ph && !phones.has(ph) ? r.phone : '';
+          const ph = normPhone(r.phone);
+          if (ph && regPhones.has(ph)) { out.existingPhone++; continue; } // same mobile as someone already registered – same person
+          if (ph && filePhones.has(ph)) { out.dupPhone++; continue; } if (ph) filePhones.add(ph);
+          if (!r.first) r.first = r.email.split('@')[0]; const town = importTown(r.town, r.postcode), phone = ph ? r.phone : '';
           const j = /^(\d{2})-(\d{2})-(\d{4})/.exec(r.joined), joined = j ? `${j[3]}-${j[2]}-${j[1]}` : null;
           const bal = (b.credit ? r.wallet + r.cash : 0); out.added++; out.credit += bal;
           if (out.sample.length < 40) out.sample.push({ email: r.email, name: `${r.first} ${r.last}`.trim(), town, postcode: fmtPc(r.postcode), balance: bal });
@@ -1667,7 +1677,8 @@ ${name} ${phone || ''} ${town || ''}
         if (!dry && b.sendEmail && made.length) {
           const site = (s.siteUrl || '').replace(/\/+$/, '');
           const list = []; for (const u of made) { const t = await makeToken(u, 'reset', 30 * DAY); if (!u.unsubTok) u.unsubTok = hex(12); list.push({ e: u.email, f: u.first, l: linkFor(req, db, 'claim-' + t), u: site ? `${site}/#unsub-${u.id}-${u.unsubTok}` : '', t: u.credit >= 100 ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 14px"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:18px;font-weight:900">💷 Your ${gbp(u.credit)} balance has come with you</td></tr></table>` : '' }); }
-          const html = wrapEmail(db, 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, null, src).replace('</p>\n        <p>We’ve', '</p>\n        <p>We’ve') + '{{TICKETS}}' + `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto"><tr><td style="border-radius:12px;background:#e0102a"><a href="{{LINK}}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:800;color:#ffffff;text-decoration:none;letter-spacing:.5px">SET MY PASSWORD →</a></td></tr></table><p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. As a ${esc(src)} customer you’ll also get our news and offers by email – you can unsubscribe at any time. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { pre: `${src} is now Sheppey Elite Raffles – set your password to get started`, unsub: '{{UNSUB}}' });
+          const intro = text(b.intro, 3000).trim(); if (intro) s.importIntro = intro;
+          const html = wrapEmail(db, str(b.heading, 100) || 'Welcome to Sheppey Elite Raffles! 🎉', claimBody(db, null, src, intro) + '{{TICKETS}}' + `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto"><tr><td style="border-radius:12px;background:#e0102a"><a href="{{LINK}}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:800;color:#ffffff;text-decoration:none;letter-spacing:.5px">SET MY PASSWORD →</a></td></tr></table><p style="color:#8f9ac0;font-size:13px;text-align:center">This link works for 30 days. As a ${esc(src)} customer you’ll also get our news and offers by email – you can unsubscribe at any time. Don’t want an account with us? Just reply and we’ll delete your details.</p>`, { pre: `${src} is now Sheppey Elite Raffles – set your password to get started`, unsub: '{{UNSUB}}' });
           bulkJob(db, 'import', `Welcome to Sheppey Elite Raffles 👋 (formerly ${src})`, html, list, admin.email); out.emailed = list.length;
         }
         if (!dry) log('imported customers', `${out.added} from ${src}${out.credit ? `, ${gbp(out.credit)} credit carried over` : ''}${out.emailed ? `, ${out.emailed} welcome emails` : ''}`);
