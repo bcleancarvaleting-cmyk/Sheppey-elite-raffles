@@ -258,3 +258,4 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
 body.fs-lock{overflow:hidden}
 .lr-ov:fullscreen{padding:24px}
 .imp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.imp-stats div{padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-align:center}.imp-stats b{display:block;font:800 24px Inter}.imp-stats small{color:var(--muted)}
+.imp-prog{margin-bottom:12px}.imp-prog .bar{height:10px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}.imp-prog .bar i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#22d36b)}

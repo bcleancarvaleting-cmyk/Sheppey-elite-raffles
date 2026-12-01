@@ -1065,6 +1065,8 @@ ${name} ${phone || ''} ${town || ''}
         const pw = String(b.password || ''); if (pw.length < 8 || pw.length > 200) return err(400, 'Password must be at least 8 characters.');
         if (!b.over18) return err(400, 'You must confirm you are 18 or over and a UK resident.'); if (!b.consent) return err(400, 'Please agree to the terms and privacy policy.');
         u.pass = await h.hash(pw); delete u.resetHash; delete u.resetExp; u.verified = true; u.consentAt = iso(now()); u.marketing = u.imported ? b.marketing !== false : !!b.marketing; if (u.marketing) u.marketingSource = u.imported ? 'existing customer (soft opt-in), opt-out offered at sign-up' : 'opted in'; if (u.imported) u.imported.claimedAt = iso(now());
+        if (u.imported && db.settings.notifyEmail && db.settings.notifyClaims !== false) { const done = db.users.filter(x => x.imported?.claimedAt).length, all = db.users.filter(x => x.imported).length;
+          queueEmail(db, db.settings.notifyEmail, `👋 ${fullName(u)} has moved over to the new site (${done}/${all})`, 'admin-claim', wrapEmail(db, `${fullName(u)} has moved over 👋`, `<p><b>${esc(fullName(u))}</b> (${esc(u.email)}${u.address?.town ? ', ' + esc(u.address.town) : ''}) has just set their password and logged in to Sheppey Elite Raffles.</p><p>Marketing emails: <b>${u.marketing ? 'yes' : 'no'}</b></p><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#16a34a;border-radius:12px;padding:14px;color:#fff;font-size:18px;font-weight:900">${done} of ${all} ${esc(u.imported.from)} customers moved over</td></tr></table>`)); }
         const token = await startUserSession(db, u); return ok({ user: publicUser(u) }, { setUser: token, dirty: true });
       }
       if (p === '/api/auth/claim-info' && M === 'POST') { const u = await findByToken(db, 'reset', b.token); if (!u) return err(400, 'This link has expired or already been used. Use “Forgot password” on the login page and we’ll send a new one.'); return ok({ first: u.first, email: u.email, imported: !!u.imported, from: u.imported?.from || '', credit: u.credit || 0 }); }
@@ -1639,7 +1641,7 @@ ${name} ${phone || ''} ${town || ''}
         return ok(db.users.map(u => {
           const os = db.orders.filter(o => o.userId === u.id);
           const q = st => os.filter(o => o.status === st).reduce((a, o) => a + o.items.reduce((x, i) => x + i.qty, 0), 0);
-          return { ...publicUser(u), lastLogin: u.lastLogin || null, confirmedTickets: q('confirmed'), pendingTickets: q('pending'), balance: u.balance || 0, credit: u.credit || 0, idStatus: u.idStatus || 'none',
+          return { ...publicUser(u), lastLogin: u.lastLogin || null, imported: u.imported ? { from: u.imported.from, at: u.imported.at, claimedAt: u.imported.claimedAt || null } : null, marketing: !!u.marketing, confirmedTickets: q('confirmed'), pendingTickets: q('pending'), balance: u.balance || 0, credit: u.credit || 0, idStatus: u.idStatus || 'none',
             excluded: !!(u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now()), strikes: liveStrikes(s, u).length, strikeBan: strikeBan(u), app: db.installs.some(i => i.userId === u.id), push: db.pushSubs.some(x => x.userId === u.id),
             spent: os.filter(o => o.status === 'confirmed').reduce((a, o) => a + o.total, 0), owed: os.filter(o => o.status === 'pending').reduce((a, o) => a + o.total, 0), orders: os.length };
         }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -1647,6 +1649,7 @@ ${name} ${phone || ''} ${town || ''}
       if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})\/(reset|verify)$/.exec(p)) && M === 'POST') {
         const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
         if (m[2] === 'verify') { u.verified = true; delete u.verifyHash; delete u.verifyExp; log('marked email verified', `${u.first} ${u.last}`); return ok({ ok: true }); }
+        if (!u.pass && u.imported) { const t = await makeToken(u, 'reset', 7 * DAY), link = linkFor(req, db, 'claim-' + t); await claimEmail(db, req, u, t); log('re-sent welcome link', `${u.first} ${u.last}`); return ok({ link, email: u.email, phone: u.phone }); }
         const t = await makeToken(u, 'reset', 24 * HOUR), link = linkFor(req, db, 'reset-' + t);
         emailReset(db, u, link); log('sent password reset', `${u.first} ${u.last}`);
         return ok({ link, email: u.email, phone: u.phone });
@@ -1741,7 +1744,7 @@ ${name} ${phone || ''} ${town || ''}
       if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})$/.exec(p)) && M === 'GET') {
         const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
         const wins = []; for (const c of db.comps) for (const w of c.winners || []) if (w.userId === u.id) wins.push({ title: c.title, prize: w.prize, ticket: w.ticket, at: w.at });
-        return ok({ user: { ...publicUser(u), lastLogin: u.lastLogin || null, marketing: !!u.marketing, consentAt: u.consentAt || null, balance: u.balance || 0, credit: u.credit || 0, ledger: (u.ledger || []).slice(0, 30),
+        return ok({ user: { ...publicUser(u), lastLogin: u.lastLogin || null, imported: u.imported ? { from: u.imported.from, at: u.imported.at, claimedAt: u.imported.claimedAt || null } : null, marketing: !!u.marketing, consentAt: u.consentAt || null, balance: u.balance || 0, credit: u.credit || 0, ledger: (u.ledger || []).slice(0, 30),
           idStatus: u.idStatus || 'none', idNote: u.idNote || '', idDocs: (u.idDocs || []).map((d, i) => ({ i, kind: d.kind, at: d.at })), payout: u.payout ? { name: u.payout.name, last4: u.payout.last4, sortMask: u.payout.sortMask } : null,
           safe: u.safe || null, strikes: liveStrikes(s, u), strikeBan: strikeBan(u), strikeBans: u.strikeBans || 0, referredBy: u.referredBy ? userBrief(db, u.referredBy) : null, invited: invitedBy(db, u), refCode: ensureRef(db, u), app: db.installs.some(i => i.userId === u.id), push: db.pushSubs.some(x => x.userId === u.id), withdrawals: db.withdrawals.filter(w => w.userId === u.id) }, orders: db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(orderView), wins });
       }
@@ -2342,7 +2345,7 @@ ${name} ${phone || ''} ${town || ''}
         if ('clubPrice' in b) s.clubPrice = Math.max(0, Math.min(100000, int(b.clubPrice) || 0));
         if ('clubPerks' in b) s.clubPerks = text(b.clubPerks, 600);
         if ('notifyEmail' in b) { const v = str(b.notifyEmail, 200).trim(); if (v && !v.split(/[,; ]+/).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return err(400, 'Notification email doesn’t look right.'); s.notifyEmail = v.split(/[,; ]+/).filter(Boolean).join(', '); }
-        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn', 'offerOn', 'urgentAlerts']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
+        for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn', 'offerOn', 'urgentAlerts', 'notifyClaims']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
         if ('eliteWeeklyMin' in b) s.eliteWeeklyMin = Math.max(0, int(b.eliteWeeklyMin) || 0);
         if ('refReward' in b) { const v = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if (v > 0 && !(s.refReward > 0)) s.refRewardFrom = iso(now()); s.refReward = v; }
