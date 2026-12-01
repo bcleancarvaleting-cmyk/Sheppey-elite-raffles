@@ -268,7 +268,134 @@ function prog(p, x) {
 // slow motion for the last stretch
 const warp = t => t < 0.86 ? t / 0.86 * 0.9 : 0.9 + (t - 0.86) / 0.14 * 0.1;
 
+// ============ DUCK RACE v2: clean lane view + full live leaderboard + varied finishes ============
+// Every viewer computes the same race from race.seed, so the stream, the site and the admin all match.
+function duckPlan(race, winner) {
+  const r = prng((race.seed || 1) ^ 0x5bd1e995), n = race.field.length;
+  const roll = r(), ending = n < 3 ? 'sprint' : roll < 0.28 ? 'photo' : roll < 0.52 ? 'sprint' : roll < 0.72 ? 'comeback' : roll < 0.88 ? 'deadheat' : 'runaway';
+  const others = race.field.filter(t => t !== winner); for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+  const finish = new Map([[winner, 1]]); // finish "time" – the winner crosses at exactly 1
+  const gaps = { photo: [1.004, 1.012, 1.03], deadheat: [1.0015, 1.02, 1.035], sprint: [1.01, 1.022, 1.035], comeback: [1.012, 1.03, 1.045], runaway: [1.07, 1.09, 1.11] }[ending];
+  others.forEach((t, k) => finish.set(t, k < 3 ? gaps[k] + r() * 0.004 : gaps[2] + 0.01 + k * 0.012 + r() * 0.05));
+  const N = 240, ps = race.field.map((t, i) => {
+    const win = t === winner, rank = win ? 0 : others.indexOf(t) + 1, f = finish.get(t);
+    // pace shape: + = fast start, – = strong finish
+    let bias = (r() - 0.5) * 0.5;
+    if (ending === 'comeback') bias = win ? -0.75 : rank <= 3 ? 0.45 + r() * 0.2 : bias;
+    if (ending === 'runaway') bias = win ? 0.35 : bias;
+    if ((ending === 'sprint' || ending === 'photo' || ending === 'deadheat') && rank <= 3) bias = (r() - 0.5) * 0.9;
+    const waves = [0, 1, 2].map(k => ({ a: (ending === 'sprint' && rank <= 4 ? 0.34 : 0.22) / (k + 1) * (0.6 + r() * 0.6), f: 1 + k * 1.3 + r() * 1.4, ph: r() * 6.283 }));
+    const sp = u => Math.max(0.15, 1 + bias * (1 - 2 * u) + waves.reduce((a, w) => a + w.a * Math.sin(u * w.f * 6.283 + w.ph), 0));
+    // integrate speed over [0, f] so the duck is exactly on the line at time f
+    const tab = new Float32Array(N + 1); let acc = 0; for (let k = 1; k <= N; k++) { acc += sp((k - 0.5) / N * f) * f / N; tab[k] = acc; } for (let k = 0; k <= N; k++) tab[k] /= acc;
+    return { t, i, color: COLORS[i % COLORS.length], f, rank, tab, wob: r() * 6.283 };
+  });
+  return { ending, ps };
+}
+const duckPos = (p, u) => { if (u <= 0) return 0; if (u >= p.f) return 1 + (u - p.f) * 0.9; const x = u / p.f * 240, k = Math.floor(x), fr = x - k; return p.tab[k] + (p.tab[Math.min(240, k + 1)] - p.tab[k]) * fr; };
+function runDuckLanes(el, race, winner, opts = {}) {
+  const n = race.field.length, dur = race.dur || 17000, mine = new Set((opts.mine || []).map(Number)), { ending, ps } = duckPlan(race, winner);
+  const nm = t => (race.names && race.names[t] ? race.names[t].name : '') || '', town = t => (race.names && race.names[t] ? race.names[t].town : '') || '';
+  const short = s => { const a = String(s).trim().split(/\s+/); return a.length > 1 ? a[0] + ' ' + a[a.length - 1][0] + '.' : s; };
+  const title = `🦆 Duck Race${race.of > 1 ? ` · Race ${race.index + 1} of ${race.of}` : ''}`;
+  el.innerHTML = `<div class="dr ${opts.fill ? 'fill' : ''}"><div class="dr-top"><span class="dr-title">${title}</span><span class="dr-state">${n} ducks</span>${sndBtn()}</div>
+    <div class="dr-main"><div class="dr-board"><div class="dr-bh"><span>POS</span><span>DUCK · NAME</span></div><div class="dr-rows"></div></div>
+    <div class="dr-track"><canvas></canvas><div class="dr-big"></div></div></div><div class="dr-tick"><span>Ducks lining up on the Swale…</span></div><div class="dr-pod"></div></div>`;
+  const root = el.querySelector('.dr'), cv = root.querySelector('canvas'), c = cv.getContext('2d'), rowsEl = root.querySelector('.dr-rows'), big = root.querySelector('.dr-big'), tick = root.querySelector('.dr-tick span'), stEl = root.querySelector('.dr-state'), pod = root.querySelector('.dr-pod');
+  const many = n > 26; rowsEl.classList.toggle('many', many);
+  const rows = new Map(ps.map(p => { const d = document.createElement('div'); d.className = 'dr-row' + (mine.has(p.t) ? ' mine' : ''); d.innerHTML = `<i>–</i><b style="--c:${p.color}">${p.t}</b><span>${esc(short(nm(p.t)) || 'Ticket ' + p.t)}<small>${esc(town(p.t))}</small></span>`; rowsEl.appendChild(d); return [p.t, d]; }));
+  let W = 0, H = 0, dpr = 1, rowH = 0;
+  const size = () => { const tr = root.querySelector('.dr-track'); dpr = Math.min(2, devicePixelRatio || 1) * 1.25; W = tr.clientWidth; H = tr.clientHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = '100%'; cv.style.height = '100%';
+    const rbH = rowsEl.clientHeight; rowH = (many ? rbH * 2 : rbH) / Math.max(n, 1); rowsEl.style.setProperty('--rh', Math.max(14, Math.min(46, rowH)) + 'px'); };
+  size(); const ro = new ResizeObserver(size); ro.observe(root); ro.observe(root.querySelector('.dr-track'));
+  const say = s => { if (tick.textContent === s) return; tick.textContent = s; tick.classList.remove('in'); void tick.offsetWidth; tick.classList.add('in'); };
+  const L = () => ({ x0: Math.max(48, W * 0.06), x1: W - Math.max(40, W * 0.07), top: 26, bot: H - 18 });
+  function draw(u, t, phase, focus) {
+    const g = L(), lane = (g.bot - g.top) / n;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (focus) { const z = focus.z, fx = g.x1, fy = focus.y; c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W * 0.55 - fx * z), dpr * (H / 2 - fy * z)); }
+    // water + banks
+    const wg = c.createLinearGradient(0, 0, 0, H); wg.addColorStop(0, '#0b4f9c'); wg.addColorStop(1, '#073a78'); c.fillStyle = wg; c.fillRect(-W, -H, W * 3, H * 3);
+    c.fillStyle = '#2f7d3a'; c.fillRect(-W, -H, W * 3, H + g.top - 6); c.fillRect(-W, g.bot + 6, W * 3, H * 2);
+    c.fillStyle = '#c9b27a'; c.fillRect(-W, g.top - 8, W * 3, 4); c.fillRect(-W, g.bot + 4, W * 3, 4);
+    // lanes + rope buoys
+    for (let k = 0; k <= n; k++) { const y = g.top + k * lane; c.strokeStyle = 'rgba(255,255,255,.10)'; c.lineWidth = 1; c.beginPath(); c.moveTo(g.x0, y); c.lineTo(g.x1 + 30, y); c.stroke();
+      if (lane > 16 && k > 0 && k < n) for (let x = g.x0; x < g.x1; x += 26) { c.fillStyle = (Math.floor(x / 26) % 2) ? '#ff3d5a' : '#fff'; c.beginPath(); c.arc(x + Math.sin(t * 2 + x) * 0.8, y, 1.8, 0, 7); c.fill(); } }
+    // shimmer
+    c.strokeStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 40; i++) { const R = prng(i * 31 + 7); const x = g.x0 + R() * (g.x1 - g.x0), y = g.top + R() * (g.bot - g.top), a = Math.sin(t * 1.8 + R() * 6); if (a < 0.3) continue; c.globalAlpha = a - 0.3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 6, y - 2, x + 12, y); c.stroke(); } c.globalAlpha = 1;
+    // distance markers
+    c.font = '900 11px Inter, sans-serif'; c.textAlign = 'center'; for (const q of [0.25, 0.5, 0.75]) { const x = g.x0 + (g.x1 - g.x0) * q; c.strokeStyle = 'rgba(255,216,77,.25)'; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(x, g.top); c.lineTo(x, g.bot); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(255,216,77,.8)'; c.fillText(Math.round(q * 100) + '%', x, g.top - 12); }
+    // start + finish lines
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(g.x0 - 2, g.top, 3, g.bot - g.top);
+    for (let y = g.top, k = 0; y < g.bot; y += 6, k++) for (let j = 0; j < 2; j++) { c.fillStyle = ((k + j) & 1) ? '#111' : '#fff'; c.fillRect(g.x1 + j * 6, y, 6, 6); }
+    c.save(); c.translate(g.x1 + 24, (g.top + g.bot) / 2); c.rotate(-Math.PI / 2); c.fillStyle = '#ffd84d'; c.font = '900 13px Inter'; c.fillText('FINISH', 0, 0); c.restore();
+    // ducks (lane order fixed)
+    const sz = Math.max(7, Math.min(22, lane * 0.42));
+    ps.forEach((p, k) => { const y = g.top + (k + 0.5) * lane, d = duckPos(p, u), x = g.x0 + Math.min(1.035, d) * (g.x1 - g.x0) + Math.sin(t * 5 + p.wob) * 0.8;
+      if (lane > 13) { c.fillStyle = p.color; c.beginPath(); c.arc(g.x0 - 18, y, Math.min(11, lane * 0.4), 0, 7); c.fill(); c.fillStyle = ['#ffffff', '#ffc400', '#ffeaa7', '#fdcb6e', '#9be15d'].includes(p.color) ? '#111' : '#fff'; c.font = `900 ${Math.min(11, lane * 0.42)}px Inter`; c.textBaseline = 'middle'; c.fillText(p.t, g.x0 - 18, y + 0.5); }
+      // wake
+      if (phase === 'run') { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - sz * 1.1, y); c.lineTo(x - sz * 2.6, y - sz * 0.5); c.moveTo(x - sz * 1.1, y); c.lineTo(x - sz * 2.6, y + sz * 0.5); c.stroke(); }
+      const hi = phase === 'end' && p.t === winner; if (hi || mine.has(p.t)) { c.fillStyle = hi ? 'rgba(255,216,77,.45)' : 'rgba(34,211,107,.4)'; c.beginPath(); c.ellipse(x, y, sz * 1.6, sz * 0.95, 0, 0, 7); c.fill(); }
+      c.save(); c.translate(x, y + Math.sin(t * 7 + p.wob) * 0.6);
+      const gr = c.createRadialGradient(-sz * 0.2, -sz * 0.25, 1, 0, 0, sz); gr.addColorStop(0, '#fff7b0'); gr.addColorStop(1, '#ffc400'); c.fillStyle = gr;
+      c.beginPath(); c.ellipse(0, 0, sz, sz * 0.6, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(-sz * 0.8, -sz * 0.15); c.lineTo(-sz * 1.25, -sz * 0.5); c.lineTo(-sz * 0.9, sz * 0.15); c.fill();
+      c.beginPath(); c.arc(sz * 0.6, -sz * 0.42, sz * 0.46, 0, 7); c.fill(); c.fillStyle = '#ff7a00'; c.beginPath(); c.moveTo(sz * 0.98, -sz * 0.5); c.lineTo(sz * 1.45, -sz * 0.36); c.lineTo(sz * 0.98, -sz * 0.24); c.fill();
+      c.fillStyle = '#111'; c.beginPath(); c.arc(sz * 0.72, -sz * 0.52, Math.max(1, sz * 0.09), 0, 7); c.fill();
+      c.fillStyle = p.color; c.fillRect(-sz * 0.35, -sz * 0.6, sz * 0.5, sz * 0.2); c.restore(); });
+  }
+  const rankAt = u => ps.slice().sort((a, b) => u >= 1 ? a.f - b.f : (duckPos(b, u) - duckPos(a, u)) || (a.f - b.f));
+  let lastBoard = 0, lastLeader = null, said = {};
+  function board(u, final) {
+    const order = final ? ps.slice().sort((a, b) => a.f - b.f) : rankAt(u), rh = parseFloat(getComputedStyle(rowsEl).getPropertyValue('--rh')) || 24, half = Math.ceil(n / 2);
+    order.forEach((p, k) => { const r = rows.get(p.t); r.style.transform = many ? `translate(${k >= half ? '100%' : '0'}, ${(k % half) * rh}px)` : `translateY(${k * rh}px)`; r.querySelector('i').textContent = k + 1; r.classList.toggle('lead', k === 0); r.classList.toggle('win', !!final && k === 0); r.classList.toggle('podium', !!final && k > 0 && k < 3); });
+    return order;
+  }
+  const sync = () => Date.now() + (opts.offset || 0);
+  let t0 = opts.live && race.startAt ? Date.parse(race.startAt) : (opts.instant ? sync() - dur - 12000 : sync() + 3600);
+  if (opts.live && sync() - t0 > dur + 9000) opts.instant = true;
+  // time warp: slow motion for the last stretch (more for photo finishes)
+  const slow = ending === 'photo' || ending === 'deadheat' ? 0.78 : 0.86, wq = e => e < slow ? e / slow * 0.9 : 0.9 + (e - slow) / (1 - slow) * 0.1;
+  const comm = (u, order) => { const ld = order[0], lbl = t => `Duck ${t}${nm(t) ? ' (' + short(nm(t)) + ')' : ''}`;
+    if (u > 0.03 && lastLeader !== ld.t) { say(lastLeader === null ? `${lbl(ld.t)} is quickest off the mark!` : u > 0.8 ? `${lbl(ld.t)} hits the front – what a finish this is!` : `${lbl(ld.t)} takes the lead!`); lastLeader = ld.t; }
+    else if (u > 0.5 && !said.half) { said.half = 1; say(`Halfway – ${lbl(ld.t)} leads from ${lbl(order[1].t)}`); }
+    else if (u > 0.78 && !said.late) { said.late = 1; const gap = duckPos(order[0], u) - duckPos(order[1], u); say(gap < 0.02 ? `Neck and neck down the final stretch!` : ending === 'comeback' ? `Here comes a late charge from the back…` : `Into the final stretch – ${lbl(ld.t)} in front!`); } };
+  return new Promise(res => {
+    let lastCount = null, finished = false, stop = false, photoAt = 0;
+    function finish() {
+      if (finished) return; finished = true; root.classList.add('done'); const order = board(1, true), who = race.names && race.names[winner] || {};
+      say(`🏆 Duck ${winner} wins${who.name ? ' – congratulations ' + who.name : ''}!`); stEl.textContent = 'FINISHED';
+      big.innerHTML = `<div class="dr-win"><small>🏆 WINNER</small><b>Duck ${winner}</b><span>${esc(who.name || '')}${who.town ? ' · ' + esc(who.town) : ''}</span>${ending === 'photo' || ending === 'deadheat' ? '<em>by a beak! 📸</em>' : ending === 'runaway' ? '<em>by a mile!</em>' : ending === 'comeback' ? '<em>from the back of the pack!</em>' : ''}</div>`;
+      pod.innerHTML = `<div class="dr-pd">${[1, 0, 2].map(i => order[i] ? `<div class="pd p${i + 1}"><span style="background:${order[i].color}">${order[i].t}</span><b>${esc(short(nm(order[i].t)) || 'Ticket ' + order[i].t)}</b><i>${i + 1}</i></div>` : '').join('')}</div>`;
+      if (!opts.instant) { Sound.fanfare(); confetti(root); } setTimeout(() => root.classList.add('podium'), opts.instant ? 0 : 3200); res();
+    }
+    function step() {
+      if (stop || !root.isConnected) { ro.disconnect(); return res(); }
+      const now = sync(), e = now - t0, t = now / 1000;
+      if (e < 0) { draw(0, t, 'pre'); if (now - lastBoard > 400) { lastBoard = now; board(0); }
+        const sec = Math.ceil(-e / 1000); if (sec <= 3) { if (lastCount !== sec) { lastCount = sec; big.innerHTML = `<div class="dr-count">${sec}</div>`; Sound.beep(); } } else { big.innerHTML = `<div class="dr-wait">Starting in ${sec}s</div>`; }
+        stEl.textContent = `${n} ducks · get ready`;
+      } else if (e < dur) {
+        if (lastCount !== 0) { lastCount = 0; big.innerHTML = '<div class="dr-count go">GO!</div>'; Sound.go(); setTimeout(() => { if (big.querySelector('.go')) big.innerHTML = ''; }, 900); }
+        const u = wq(e / dur); const lead = Math.max(...ps.map(p => duckPos(p, u)));
+        let focus = null;
+        if ((ending === 'photo' || ending === 'deadheat') && u > 0.965) { const g = L(), lane = (g.bot - g.top) / n, top2 = ps.filter(p => p.rank <= 1).map(p => ps.indexOf(p)); focus = { z: 1 + Math.min(1, (u - 0.965) / 0.03) * Math.min(2.2, 280 / Math.max(60, lane * (Math.abs(top2[0] - top2[1]) + 2))), y: g.top + ((top2[0] + top2[1]) / 2 + 0.5) * lane };
+          if (!photoAt) { photoAt = now; big.innerHTML = `<div class="dr-flash">📸 ${ending === 'deadheat' ? 'TOO CLOSE TO CALL!' : 'PHOTO FINISH!'}</div>`; Sound.drum && Sound.drum(); } }
+        draw(u, t, 'run', focus); stEl.textContent = `${Math.min(100, Math.round(lead * 100))}% · ${ending === 'photo' || ending === 'deadheat' ? '' : ''}`.replace(/ · $/, '');
+        if (now - lastBoard > 180) { lastBoard = now; comm(u, board(u)); }
+      } else {
+        const u = 1 + Math.min(0.12, (e - dur) / dur * 0.25), g = L(); const wk = ps.findIndex(p => p.t === winner), lane = (g.bot - g.top) / n;
+        draw(u, t, 'end', (ending === 'photo' || ending === 'deadheat') && e - dur < 2600 ? { z: 1.8, y: g.top + (wk + 0.5) * lane } : null);
+        if ((ending === 'photo' || ending === 'deadheat') && e - dur < 2400 && !opts.instant) { if (!said.photo) { said.photo = 1; root.classList.add('flash'); setTimeout(() => root.classList.remove('flash'), 350); say('📸 Checking the photo…'); stEl.textContent = 'PHOTO FINISH'; } }
+        else finish();
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    el._stopRace = () => { stop = true; };
+  });
+}
 function runRace(el, race, winner, opts = {}) {
+  if (race.mode !== 'race') return runDuckLanes(el, race, winner, opts);
   const mode = race.mode === 'race' ? 'race' : 'duck', g = geo();
   const lbl = LABEL[mode], n = race.field.length, laps = race.laps || 1, dur = race.dur || (mode === 'race' ? 6000 + laps * 13000 : 2000 + laps * 15000);
   const loop = mode === 'race' ? g.road : g.duck, intro = mode === 'race' ? g.intro.len : 0, L = loop.len, D = intro + laps * L;

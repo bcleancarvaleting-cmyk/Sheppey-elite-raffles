@@ -2248,3 +2248,39 @@ body.fs-lock{overflow:hidden}
 .cp-share2{margin:22px 0 8px;text-align:center}.cp-share2 small{display:block;color:var(--muted);margin-bottom:8px;font-weight:600}
 .cp-share2>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;margin:0 auto}.cp-share2 .btn{width:100%;justify-content:center}
 .fb-btn{background:#1877f2!important;color:#fff!important;border-color:#1877f2!important;font-weight:800}
+
+/* ===== Duck race v2 ===== */
+.dr{position:relative;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:#061433;border:2px solid rgba(255,216,77,.35);box-shadow:0 20px 60px rgba(0,0,0,.55);aspect-ratio:16/9;isolation:isolate;color:#fff}
+.dr.fill{aspect-ratio:auto;height:100%}
+.dr-top{display:flex;align-items:center;gap:12px;padding:10px 16px;background:linear-gradient(90deg,#0d2a6b,#071a44 50%,#3a0b18)}
+.dr-title{font:400 clamp(16px,2.2vw,26px) 'Russo One',Inter}.dr-state{margin-left:auto;padding:5px 12px;border-radius:99px;background:rgba(255,216,77,.15);border:1px solid rgba(255,216,77,.5);color:#ffd84d;font:900 13px Inter;letter-spacing:.06em}
+.dr-main{flex:1;display:grid;grid-template-columns:minmax(210px,27%) 1fr;min-height:0}
+.dr-board{display:flex;flex-direction:column;min-height:0;background:linear-gradient(180deg,#0a1a42,#060f2b);border-right:2px solid rgba(255,255,255,.08)}
+.dr-bh{display:flex;gap:16px;padding:8px 12px;font:900 11px Inter;letter-spacing:.15em;color:#8fa1d6;border-bottom:1px solid rgba(255,255,255,.08)}
+.dr-rows{position:relative;flex:1;margin:4px 6px;--rh:28px}
+.dr-row{position:absolute;left:0;top:0;width:100%;height:calc(var(--rh) - 3px);display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);transition:transform .55s cubic-bezier(.3,.9,.3,1),background .3s;font-size:clamp(10px,calc(var(--rh) * .48),17px)}
+.dr-rows.many .dr-row{width:50%}
+.dr-row i{font:400 1em 'Russo One',Inter;font-style:normal;width:1.8em;text-align:center;color:#8fa1d6}
+.dr-row b{flex:none;min-width:1.9em;height:1.6em;padding:0 .3em;border-radius:99px;background:var(--c);color:#fff;display:grid;place-items:center;font:900 .85em Inter;text-shadow:0 1px 2px rgba(0,0,0,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.dr-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800}.dr-row small{margin-left:6px;color:#8fa1d6;font-weight:600;font-size:.8em}
+.dr-row.lead{background:linear-gradient(90deg,rgba(255,216,77,.28),rgba(255,216,77,.06));border-color:rgba(255,216,77,.7)}.dr-row.lead i{color:#ffd84d}
+.dr-row.mine{box-shadow:0 0 0 2px #22d36b inset}
+.dr-row.win{background:linear-gradient(90deg,#ffd84d,#c8961e);color:#1a1000}.dr-row.win i,.dr-row.win small{color:#2a1c00}.dr-row.podium{background:rgba(255,255,255,.12)}
+.dr-track{position:relative;min-width:0;min-height:0}.dr-track canvas{position:absolute;inset:0;display:block}
+.dr-big{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:3}
+.dr-count{font:400 clamp(70px,12vw,170px) 'Russo One',Inter;color:#fff;text-shadow:0 0 40px rgba(31,91,255,.9);animation:drPop .5s cubic-bezier(.2,1.6,.4,1)}.dr-count.go{color:#22d36b;text-shadow:0 0 40px rgba(34,211,107,.9)}
+.dr-wait{padding:12px 22px;border-radius:14px;background:rgba(5,10,28,.75);font:900 clamp(16px,2vw,24px) Inter}
+.dr-flash{padding:14px 26px;border-radius:16px;background:rgba(5,10,28,.85);border:3px solid #fff;font:400 clamp(22px,3.4vw,44px) 'Russo One',Inter;letter-spacing:.04em;animation:drPop .4s cubic-bezier(.2,1.6,.4,1);align-self:start;margin-top:4%}
+.dr-win{text-align:center;padding:18px 34px;border-radius:22px;background:linear-gradient(180deg,rgba(42,29,2,.92),rgba(18,12,1,.92));border:3px solid #ffd84d;box-shadow:0 0 60px rgba(255,196,0,.6);animation:drPop .6s cubic-bezier(.2,1.5,.4,1)}
+.dr-win small{display:block;font:900 14px Inter;letter-spacing:.3em;color:#ffd84d}.dr-win b{display:block;font:400 clamp(34px,5vw,70px)/1.05 'Russo One',Inter;background:linear-gradient(180deg,#fff8d6,#ffd84d 50%,#c8961e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dr-win span{display:block;font:900 clamp(16px,2.2vw,28px) Inter}.dr-win em{display:inline-block;margin-top:8px;padding:4px 14px;border-radius:99px;background:#e0102a;font:900 14px Inter;font-style:normal}
+.dr.podium .dr-big{opacity:0;transition:opacity .5s}
+.dr-pod{position:absolute;inset:auto 0 46px 27%;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .6s;z-index:4}.dr.podium .dr-pod{opacity:1}
+.dr-pd{display:flex;align-items:flex-end;gap:10px}.dr-pd .pd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 14px 0;border-radius:14px 14px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));min-width:110px}
+.dr-pd .p1{height:150px;background:linear-gradient(180deg,rgba(255,216,77,.45),rgba(255,216,77,.1))}.dr-pd .p2{height:115px}.dr-pd .p3{height:90px}
+.dr-pd span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:900 14px Inter;color:#fff;text-shadow:0 1px 2px #000;border:2px solid #fff}.dr-pd b{font:900 14px Inter}.dr-pd i{font:400 28px 'Russo One',Inter;font-style:normal;color:#ffd84d}
+.dr-tick{padding:9px 16px;background:linear-gradient(90deg,#e0102a,#1f5bff);font:900 clamp(13px,1.6vw,19px) Inter;white-space:nowrap;overflow:hidden}.dr-tick span{display:inline-block}.dr-tick span.in{animation:drTick .45s ease}
+.dr.flash::after{content:"";position:absolute;inset:0;background:#fff;z-index:9;animation:drFl .35s ease forwards;pointer-events:none}
+@keyframes drPop{from{transform:scale(.4);opacity:0}}@keyframes drTick{from{transform:translateY(100%);opacity:0}}@keyframes drFl{from{opacity:.95}to{opacity:0}}
+@media(max-width:640px){.dr{aspect-ratio:auto}.dr-main{grid-template-columns:1fr;grid-template-rows:56vw auto}.dr-track{order:-1}.dr-board{border-right:0;border-top:2px solid rgba(255,255,255,.08)}.dr-rows{height:calc(var(--n,12) * 26px);flex:none}.dr-pod{inset:auto 0 40px 0}}
+.dr-row{text-align:left}
