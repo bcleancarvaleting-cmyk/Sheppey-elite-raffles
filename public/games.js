@@ -293,134 +293,40 @@ function duckPlan(race, winner) {
   return { ending, ps };
 }
 const duckPos = (p, u) => { if (u <= 0) return 0; if (u >= p.f) return 1 + (u - p.f) * 0.9; const x = u / p.f * 240, k = Math.floor(x), fr = x - k; return p.tab[k] + (p.tab[Math.min(240, k + 1)] - p.tab[k]) * fr; };
-function runDuckLanes(el, race, winner, opts = {}) {
-  const n = race.field.length, dur = race.dur || 17000, mine = new Set((opts.mine || []).map(Number)), { ending, ps } = duckPlan(race, winner);
-  const nm = t => (race.names && race.names[t] ? race.names[t].name : '') || '', town = t => (race.names && race.names[t] ? race.names[t].town : '') || '';
-  const short = s => { const a = String(s).trim().split(/\s+/); return a.length > 1 ? a[0] + ' ' + a[a.length - 1][0] + '.' : s; };
-  const title = `🦆 Duck Race${race.of > 1 ? ` · Race ${race.index + 1} of ${race.of}` : ''}`;
-  el.innerHTML = `<div class="dr ${opts.fill ? 'fill' : ''}"><div class="dr-top"><span class="dr-title">${title}</span><span class="dr-state">${n} ducks</span>${sndBtn()}</div>
-    <div class="dr-main"><div class="dr-board"><div class="dr-bh"><span>POS</span><span>DUCK · NAME</span></div><div class="dr-rows"></div></div>
-    <div class="dr-track"><canvas></canvas><div class="dr-big"></div></div></div><div class="dr-tick"><span>Ducks lining up on the Swale…</span></div><div class="dr-pod"></div></div>`;
-  const root = el.querySelector('.dr'), cv = root.querySelector('canvas'), c = cv.getContext('2d'), rowsEl = root.querySelector('.dr-rows'), big = root.querySelector('.dr-big'), tick = root.querySelector('.dr-tick span'), stEl = root.querySelector('.dr-state'), pod = root.querySelector('.dr-pod');
-  const many = n > 26; rowsEl.classList.toggle('many', many);
-  const rows = new Map(ps.map(p => { const d = document.createElement('div'); d.className = 'dr-row' + (mine.has(p.t) ? ' mine' : ''); d.innerHTML = `<i>–</i><b style="--c:${p.color}">${p.t}</b><span>${esc(short(nm(p.t)) || 'Ticket ' + p.t)}<small>${esc(town(p.t))}</small></span>`; rowsEl.appendChild(d); return [p.t, d]; }));
-  let W = 0, H = 0, dpr = 1, rowH = 0;
-  const size = () => { const tr = root.querySelector('.dr-track'); dpr = Math.min(2, devicePixelRatio || 1) * 1.25; W = tr.clientWidth; H = tr.clientHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = '100%'; cv.style.height = '100%';
-    const rbH = rowsEl.clientHeight; rowH = (many ? rbH * 2 : rbH) / Math.max(n, 1); rowsEl.style.setProperty('--rh', Math.max(14, Math.min(46, rowH)) + 'px'); };
-  size(); const ro = new ResizeObserver(size); ro.observe(root); ro.observe(root.querySelector('.dr-track'));
-  const say = s => { if (tick.textContent === s) return; tick.textContent = s; tick.classList.remove('in'); void tick.offsetWidth; tick.classList.add('in'); };
-  const L = () => ({ x0: Math.max(48, W * 0.06), x1: W - Math.max(40, W * 0.07), top: 26, bot: H - 18 });
-  function draw(u, t, phase, focus) {
-    const g = L(), lane = (g.bot - g.top) / n;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (focus) { const z = focus.z, fx = g.x1, fy = focus.y; c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W * 0.55 - fx * z), dpr * (H / 2 - fy * z)); }
-    // water + banks
-    const wg = c.createLinearGradient(0, 0, 0, H); wg.addColorStop(0, '#0b4f9c'); wg.addColorStop(1, '#073a78'); c.fillStyle = wg; c.fillRect(-W, -H, W * 3, H * 3);
-    c.fillStyle = '#2f7d3a'; c.fillRect(-W, -H, W * 3, H + g.top - 6); c.fillRect(-W, g.bot + 6, W * 3, H * 2);
-    c.fillStyle = '#c9b27a'; c.fillRect(-W, g.top - 8, W * 3, 4); c.fillRect(-W, g.bot + 4, W * 3, 4);
-    // lanes + rope buoys
-    for (let k = 0; k <= n; k++) { const y = g.top + k * lane; c.strokeStyle = 'rgba(255,255,255,.10)'; c.lineWidth = 1; c.beginPath(); c.moveTo(g.x0, y); c.lineTo(g.x1 + 30, y); c.stroke();
-      if (lane > 16 && k > 0 && k < n) for (let x = g.x0; x < g.x1; x += 26) { c.fillStyle = (Math.floor(x / 26) % 2) ? '#ff3d5a' : '#fff'; c.beginPath(); c.arc(x + Math.sin(t * 2 + x) * 0.8, y, 1.8, 0, 7); c.fill(); } }
-    // shimmer
-    c.strokeStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 40; i++) { const R = prng(i * 31 + 7); const x = g.x0 + R() * (g.x1 - g.x0), y = g.top + R() * (g.bot - g.top), a = Math.sin(t * 1.8 + R() * 6); if (a < 0.3) continue; c.globalAlpha = a - 0.3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 6, y - 2, x + 12, y); c.stroke(); } c.globalAlpha = 1;
-    // distance markers
-    c.font = '900 11px Inter, sans-serif'; c.textAlign = 'center'; for (const q of [0.25, 0.5, 0.75]) { const x = g.x0 + (g.x1 - g.x0) * q; c.strokeStyle = 'rgba(255,216,77,.25)'; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(x, g.top); c.lineTo(x, g.bot); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(255,216,77,.8)'; c.fillText(Math.round(q * 100) + '%', x, g.top - 12); }
-    // start + finish lines
-    c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(g.x0 - 2, g.top, 3, g.bot - g.top);
-    for (let y = g.top, k = 0; y < g.bot; y += 6, k++) for (let j = 0; j < 2; j++) { c.fillStyle = ((k + j) & 1) ? '#111' : '#fff'; c.fillRect(g.x1 + j * 6, y, 6, 6); }
-    c.save(); c.translate(g.x1 + 24, (g.top + g.bot) / 2); c.rotate(-Math.PI / 2); c.fillStyle = '#ffd84d'; c.font = '900 13px Inter'; c.fillText('FINISH', 0, 0); c.restore();
-    // ducks (lane order fixed)
-    const sz = Math.max(7, Math.min(22, lane * 0.42));
-    ps.forEach((p, k) => { const y = g.top + (k + 0.5) * lane, d = duckPos(p, u), x = g.x0 + Math.min(1.035, d) * (g.x1 - g.x0) + Math.sin(t * 5 + p.wob) * 0.8;
-      if (lane > 13) { c.fillStyle = p.color; c.beginPath(); c.arc(g.x0 - 18, y, Math.min(11, lane * 0.4), 0, 7); c.fill(); c.fillStyle = ['#ffffff', '#ffc400', '#ffeaa7', '#fdcb6e', '#9be15d'].includes(p.color) ? '#111' : '#fff'; c.font = `900 ${Math.min(11, lane * 0.42)}px Inter`; c.textBaseline = 'middle'; c.fillText(p.t, g.x0 - 18, y + 0.5); }
-      // wake
-      if (phase === 'run') { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - sz * 1.1, y); c.lineTo(x - sz * 2.6, y - sz * 0.5); c.moveTo(x - sz * 1.1, y); c.lineTo(x - sz * 2.6, y + sz * 0.5); c.stroke(); }
-      const hi = phase === 'end' && p.t === winner; if (hi || mine.has(p.t)) { c.fillStyle = hi ? 'rgba(255,216,77,.45)' : 'rgba(34,211,107,.4)'; c.beginPath(); c.ellipse(x, y, sz * 1.6, sz * 0.95, 0, 0, 7); c.fill(); }
-      c.save(); c.translate(x, y + Math.sin(t * 7 + p.wob) * 0.6);
-      const gr = c.createRadialGradient(-sz * 0.2, -sz * 0.25, 1, 0, 0, sz); gr.addColorStop(0, '#fff7b0'); gr.addColorStop(1, '#ffc400'); c.fillStyle = gr;
-      c.beginPath(); c.ellipse(0, 0, sz, sz * 0.6, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(-sz * 0.8, -sz * 0.15); c.lineTo(-sz * 1.25, -sz * 0.5); c.lineTo(-sz * 0.9, sz * 0.15); c.fill();
-      c.beginPath(); c.arc(sz * 0.6, -sz * 0.42, sz * 0.46, 0, 7); c.fill(); c.fillStyle = '#ff7a00'; c.beginPath(); c.moveTo(sz * 0.98, -sz * 0.5); c.lineTo(sz * 1.45, -sz * 0.36); c.lineTo(sz * 0.98, -sz * 0.24); c.fill();
-      c.fillStyle = '#111'; c.beginPath(); c.arc(sz * 0.72, -sz * 0.52, Math.max(1, sz * 0.09), 0, 7); c.fill();
-      c.fillStyle = p.color; c.fillRect(-sz * 0.35, -sz * 0.6, sz * 0.5, sz * 0.2); c.restore(); });
-  }
-  const rankAt = u => ps.slice().sort((a, b) => u >= 1 ? a.f - b.f : (duckPos(b, u) - duckPos(a, u)) || (a.f - b.f));
-  let lastBoard = 0, lastLeader = null, said = {};
-  function board(u, final) {
-    const order = final ? ps.slice().sort((a, b) => a.f - b.f) : rankAt(u), rh = parseFloat(getComputedStyle(rowsEl).getPropertyValue('--rh')) || 24, half = Math.ceil(n / 2);
-    order.forEach((p, k) => { const r = rows.get(p.t); r.style.transform = many ? `translate(${k >= half ? '100%' : '0'}, ${(k % half) * rh}px)` : `translateY(${k * rh}px)`; r.querySelector('i').textContent = k + 1; r.classList.toggle('lead', k === 0); r.classList.toggle('win', !!final && k === 0); r.classList.toggle('podium', !!final && k > 0 && k < 3); });
-    return order;
-  }
-  const sync = () => Date.now() + (opts.offset || 0);
-  let t0 = opts.live && race.startAt ? Date.parse(race.startAt) : (opts.instant ? sync() - dur - 12000 : sync() + 3600);
-  if (opts.live && sync() - t0 > dur + 9000) opts.instant = true;
-  // time warp: slow motion for the last stretch (more for photo finishes)
-  const slow = ending === 'photo' || ending === 'deadheat' ? 0.78 : 0.86, wq = e => e < slow ? e / slow * 0.9 : 0.9 + (e - slow) / (1 - slow) * 0.1;
-  const comm = (u, order) => { const ld = order[0], lbl = t => `Duck ${t}${nm(t) ? ' (' + short(nm(t)) + ')' : ''}`;
-    if (u > 0.03 && lastLeader !== ld.t) { say(lastLeader === null ? `${lbl(ld.t)} is quickest off the mark!` : u > 0.8 ? `${lbl(ld.t)} hits the front – what a finish this is!` : `${lbl(ld.t)} takes the lead!`); lastLeader = ld.t; }
-    else if (u > 0.5 && !said.half) { said.half = 1; say(`Halfway – ${lbl(ld.t)} leads from ${lbl(order[1].t)}`); }
-    else if (u > 0.78 && !said.late) { said.late = 1; const gap = duckPos(order[0], u) - duckPos(order[1], u); say(gap < 0.02 ? `Neck and neck down the final stretch!` : ending === 'comeback' ? `Here comes a late charge from the back…` : `Into the final stretch – ${lbl(ld.t)} in front!`); } };
-  return new Promise(res => {
-    let lastCount = null, finished = false, stop = false, photoAt = 0;
-    function finish() {
-      if (finished) return; finished = true; root.classList.add('done'); const order = board(1, true), who = race.names && race.names[winner] || {};
-      say(`🏆 Duck ${winner} wins${who.name ? ' – congratulations ' + who.name : ''}!`); stEl.textContent = 'FINISHED';
-      big.innerHTML = `<div class="dr-win"><small>🏆 WINNER</small><b>Duck ${winner}</b><span>${esc(who.name || '')}${who.town ? ' · ' + esc(who.town) : ''}</span>${ending === 'photo' || ending === 'deadheat' ? '<em>by a beak! 📸</em>' : ending === 'runaway' ? '<em>by a mile!</em>' : ending === 'comeback' ? '<em>from the back of the pack!</em>' : ''}</div>`;
-      pod.innerHTML = `<div class="dr-pd">${[1, 0, 2].map(i => order[i] ? `<div class="pd p${i + 1}"><span style="background:${order[i].color}">${order[i].t}</span><b>${esc(short(nm(order[i].t)) || 'Ticket ' + order[i].t)}</b><i>${i + 1}</i></div>` : '').join('')}</div>`;
-      if (!opts.instant) { Sound.fanfare(); confetti(root); } setTimeout(() => root.classList.add('podium'), opts.instant ? 0 : 3200); res();
-    }
-    function step() {
-      if (stop || !root.isConnected) { ro.disconnect(); return res(); }
-      const now = sync(), e = now - t0, t = now / 1000;
-      if (e < 0) { draw(0, t, 'pre'); if (now - lastBoard > 400) { lastBoard = now; board(0); }
-        const sec = Math.ceil(-e / 1000); if (sec <= 3) { if (lastCount !== sec) { lastCount = sec; big.innerHTML = `<div class="dr-count">${sec}</div>`; Sound.beep(); } } else { big.innerHTML = `<div class="dr-wait">Starting in ${sec}s</div>`; }
-        stEl.textContent = `${n} ducks · get ready`;
-      } else if (e < dur) {
-        if (lastCount !== 0) { lastCount = 0; big.innerHTML = '<div class="dr-count go">GO!</div>'; Sound.go(); setTimeout(() => { if (big.querySelector('.go')) big.innerHTML = ''; }, 900); }
-        const u = wq(e / dur); const lead = Math.max(...ps.map(p => duckPos(p, u)));
-        let focus = null;
-        if ((ending === 'photo' || ending === 'deadheat') && u > 0.965) { const g = L(), lane = (g.bot - g.top) / n, top2 = ps.filter(p => p.rank <= 1).map(p => ps.indexOf(p)); focus = { z: 1 + Math.min(1, (u - 0.965) / 0.03) * Math.min(2.2, 280 / Math.max(60, lane * (Math.abs(top2[0] - top2[1]) + 2))), y: g.top + ((top2[0] + top2[1]) / 2 + 0.5) * lane };
-          if (!photoAt) { photoAt = now; big.innerHTML = `<div class="dr-flash">📸 ${ending === 'deadheat' ? 'TOO CLOSE TO CALL!' : 'PHOTO FINISH!'}</div>`; Sound.drum && Sound.drum(); } }
-        draw(u, t, 'run', focus); stEl.textContent = `${Math.min(100, Math.round(lead * 100))}% · ${ending === 'photo' || ending === 'deadheat' ? '' : ''}`.replace(/ · $/, '');
-        if (now - lastBoard > 180) { lastBoard = now; comm(u, board(u)); }
-      } else {
-        const u = 1 + Math.min(0.12, (e - dur) / dur * 0.25), g = L(); const wk = ps.findIndex(p => p.t === winner), lane = (g.bot - g.top) / n;
-        draw(u, t, 'end', (ending === 'photo' || ending === 'deadheat') && e - dur < 2600 ? { z: 1.8, y: g.top + (wk + 0.5) * lane } : null);
-        if ((ending === 'photo' || ending === 'deadheat') && e - dur < 2400 && !opts.instant) { if (!said.photo) { said.photo = 1; root.classList.add('flash'); setTimeout(() => root.classList.remove('flash'), 350); say('📸 Checking the photo…'); stEl.textContent = 'PHOTO FINISH'; } }
-        else finish();
-      }
-      requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-    el._stopRace = () => { stop = true; };
-  });
-}
 function runRace(el, race, winner, opts = {}) {
-  if (race.mode !== 'race') return runDuckLanes(el, race, winner, opts);
   const mode = race.mode === 'race' ? 'race' : 'duck', g = geo();
   const lbl = LABEL[mode], n = race.field.length, laps = race.laps || 1, dur = race.dur || (mode === 'race' ? 6000 + laps * 13000 : 2000 + laps * 15000);
   const loop = mode === 'race' ? g.road : g.duck, intro = mode === 'race' ? g.intro.len : 0, L = loop.len, D = intro + laps * L;
   const mine = new Set((opts.mine || []).map(Number));
   const ps = plan(race, winner);
+  // duck race: scripted finishes (photo, dead heat, sprint, comeback, runaway) – the drawn winner still always wins
+  const dp = mode === 'duck' ? duckPlan(race, winner) : null, ending = dp ? dp.ending : '', photoEnd = ending === 'photo' || ending === 'deadheat';
+  if (dp) ps.forEach((p, k) => { p.finish = p.f = dp.ps[k].f; p.tab = dp.ps[k].tab; });
+  const LB = mode === 'duck' && !(el.getBoundingClientRect().width / (el.currentCSSZoom || 1) < 640 && !opts.fill);
   // starting grid: rows behind the line
   const cols = mode === 'race' ? 3 : 5, gap = mode === 'race' ? 26 : 20;
   ps.forEach((p, k) => { const row = Math.floor(k / cols), col = k % cols; p.s = mode === 'race' ? (Math.ceil(n / cols) - row) * gap : -row * gap; p.col = col; });
-  const posAt = (p, x) => { const v = prog(p, x); return p.s + v * (D - p.s); };
+  const posAt = (p, x) => { const v = dp ? Math.min(1, duckPos(p, x)) : prog(p, x); return p.s + v * (D - p.s); };
   const where = (p, d, t) => {
     let pt; if (mode === 'race' && d < intro) pt = g.intro.at(d); else pt = loop.at(d - intro);
     const spread = mode === 'race' ? 9 : 30, off = ((p.col - (cols - 1) / 2) / ((cols - 1) / 2 || 1)) * spread * 0.8 + Math.sin(t * 0.8 + p.weave) * spread * 0.25;
     return { x: pt.x - Math.sin(pt.ang) * off, y: pt.y + Math.cos(pt.ang) * off, ang: pt.ang };
   };
   const title = `${mode === 'race' ? '🏁 Race Around Sheppey' : '🦆 Duck Race'}${race.of > 1 ? ` · Race ${race.index + 1} of ${race.of}` : ''}`;
-  el.innerHTML = `<div class="gx gx-${mode}"><canvas class="gx-cv"></canvas>
+  el.innerHTML = `<div class="gx gx-${mode} ${LB ? 'gx-lb' : ''}"><canvas class="gx-cv"></canvas>
     <div class="gx-top"><span class="gx-title">${title}</span><span class="gx-lap"></span>${sndBtn()}</div>
-    <div class="gx-board"></div><canvas class="gx-mini" width="240" height="150"></canvas>
+    ${LB ? '<div class="gx-lbd"><div class="gx-lbh"><span>POS</span><span>DUCK · NAME</span></div><div class="gx-lbr"></div></div>' : '<div class="gx-board"></div>'}<canvas class="gx-mini" width="240" height="150"></canvas>
     <div class="gx-ticker"><span>Welcome to the Isle of Sheppey…</span></div><div class="gx-big"></div><div class="gx-podium"></div></div>`;
   const root = el.querySelector('.gx'), cv = root.querySelector('.gx-cv'), c = cv.getContext('2d'), mini = root.querySelector('.gx-mini'), mc = mini.getContext('2d');
   const big = root.querySelector('.gx-big'), tick = root.querySelector('.gx-ticker span'), board = root.querySelector('.gx-board'), lapEl = root.querySelector('.gx-lap'), pod = root.querySelector('.gx-podium');
   const bg = buildStatic(mode);
+  const lbr = root.querySelector('.gx-lbr'), many = n > 30, lbRows = new Map();
+  if (LB) { lbr.classList.toggle('many', many); for (const p of ps) { const d = document.createElement('div'); d.className = 'gx-lrow' + (mine.has(p.t) ? ' mine' : ''); const nmx = race.names && race.names[p.t] || {};
+    d.innerHTML = `<i>–</i><b style="--c:${p.color}">${p.t}</b><span>${esc((s => { const a = String(s).trim().split(/\s+/); return a.length > 1 ? a[0] + ' ' + a[a.length - 1][0] + '.' : s; })(nmx.name || '') || 'Ticket ' + p.t)}${nmx.town ? `<small>${esc(nmx.town)}</small>` : ''}</span>`; lbr.appendChild(d); lbRows.set(p.t, d); } }
+  const lbSize = () => { if (!LB) return; const rh = Math.max(13, Math.min(42, (many ? lbr.clientHeight * 2 : lbr.clientHeight) / n)); lbr.style.setProperty('--rh', rh + 'px'); };
   let cw = 0, ch = 0, dpr = 1, phone = false;
-  const size = () => { const r = root.getBoundingClientRect(); cw = r.width; phone = cw < 640 && !opts.fill; ch = opts.fill ? Math.round(el.getBoundingClientRect().height) : Math.round(cw * (phone ? 1.12 : 0.6)); root.style.height = ch + 'px'; dpr = Math.min(2.5, window.devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr; cv.style.height = ch + 'px'; };
-  size(); const ro = new ResizeObserver(() => size()); ro.observe(root);
+  const size = () => { cw = root.getBoundingClientRect().width / (root.currentCSSZoom || 1); phone = cw < 640 && !opts.fill; ch = opts.fill ? Math.round(el.getBoundingClientRect().height / (el.currentCSSZoom || 1)) : Math.round(cw * (phone ? 1.12 : 0.6)); root.style.height = ch + 'px'; dpr = Math.min(2.5, window.devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr; cv.style.height = ch + 'px'; };
+  size(); lbSize(); const ro = new ResizeObserver(() => { size(); lbSize(); }); ro.observe(root);
   // mini map
   const drawMiniBase = () => { mc.clearRect(0, 0, 240, 150); mc.save(); mc.scale(240 / W, 150 / H); mc.fillStyle = '#0a3f86'; mc.fillRect(0, 0, W, H); mc.fillStyle = '#3f8a46'; polyPath(mc, g.island); mc.fill(); mc.beginPath(); mc.moveTo(-60, 802); for (const p of g.main) mc.lineTo(p[0], p[1]); mc.lineTo(1700, 1100); mc.lineTo(-60, 1100); mc.fill(); mc.restore(); };
   let cam = { x: mode === 'race' ? 420 : 520, y: mode === 'race' ? 700 : 720, z: 1 }, last = '', lastLeader = null, lastLap = 0, doneShown = false, stop = false, frame = 0;
@@ -435,10 +341,12 @@ function runRace(el, race, winner, opts = {}) {
     const zk = opts.fill ? 1.15 : 1; let tz = (phase === 'pre' ? (phone ? 1.6 : 1.25) : phase === 'end' ? (phone ? 2.4 : 1.8) : (phone ? 3.0 : 2.0)) * zk, tx = lead.w.x, ty = lead.w.y;
     if (phase === 'pre') { const s = mode === 'race' ? g.intro.at(120) : g.duck.at(-40); tx = s.x; ty = s.y - 40; }
     if (phase === 'end') { const f = loop.at(0); tx = f.x + 30; ty = f.y; }
-    cam.x += (tx - cam.x) * 0.07; cam.y += (ty - cam.y) * 0.07; cam.z += (tz - cam.z) * 0.04;
-    const scale = (cw / W) * cam.z; const hw = cw / 2 / scale, hh = ch / 2 / scale;
+    const zoomIn = photoEnd && (phase === 'run' ? x > 0.955 : phase === 'end' && !doneShown);
+    if (zoomIn) { const f = loop.at(0); tx = f.x; ty = f.y; tz = (phone ? 3.6 : 2.7) * zk; }
+    const ck = zoomIn ? 0.12 : 0.07; cam.x += (tx - cam.x) * ck; cam.y += (ty - cam.y) * ck; cam.z += (tz - cam.z) * (zoomIn ? 0.08 : 0.04);
+    const scale = (cw / W) * cam.z, mid = LB ? cw * 0.635 : cw / 2; const hw = cw / 2 / scale, hh = ch / 2 / scale;
     const cx = Math.max(hw, Math.min(W - hw, cam.x)), cy = Math.max(Math.min(hh, H / 2), Math.min(H - hh, cam.y));
-    c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (cw / 2 - cx * scale), dpr * (ch / 2 - cy * scale));
+    c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (mid - cx * scale), dpr * (ch / 2 - cy * scale));
     c.drawImage(bg, 0, 0, W, H);
     // shimmering water
     c.save(); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.3;
@@ -465,13 +373,16 @@ function runRace(el, race, winner, opts = {}) {
       mc.restore();
       const lap = Math.max(1, Math.min(laps, Math.floor((lead.d - intro) / L) + 1));
       lapEl.textContent = phase === 'pre' ? `${laps} lap${laps > 1 ? 's' : ''} · ${n} ${lbl.toLowerCase()}s` : phase === 'end' ? 'FINISHED' : (mode === 'race' && lead.d < intro ? 'Over the bridge…' : `Lap ${lap}/${laps}`);
-      const top = pos.slice(0, phone ? 4 : opts.fill ? 8 : 6), my = pos.filter((q, i) => mine.has(q.p.t) && i >= top.length).slice(0, 2);
-      board.innerHTML = top.concat(my).map(q => `<div class="${q.p.t === winner && phase === 'end' ? 'win' : ''} ${mine.has(q.p.t) ? 'mine' : ''}"><i>${pos.indexOf(q) + 1}</i><b style="--c:${q.p.color}">${q.p.t}</b><span>${esc(short(nm(q.p.t)))}</span></div>`).join('');
+      const top = LB ? [] : pos.slice(0, phone ? 4 : opts.fill ? 8 : 6), my = pos.filter((q, i) => mine.has(q.p.t) && i >= top.length).slice(0, 2);
+      if (LB) { const rh = parseFloat(lbr.style.getPropertyValue('--rh')) || 24, half = Math.ceil(n / 2);
+        pos.forEach((q, k) => { const r = lbRows.get(q.p.t); r.style.transform = many ? `translate(${k >= half ? '100%' : '0'}, ${(k % half) * rh}px)` : `translateY(${k * rh}px)`; r.firstChild.textContent = k + 1;
+          r.classList.toggle('lead', k === 0 && phase !== 'pre'); r.classList.toggle('win', phase === 'end' && doneShown && k === 0); r.classList.toggle('podium', phase === 'end' && doneShown && k > 0 && k < 3); });
+      } else board.innerHTML = top.concat(my).map(q => `<div class="${q.p.t === winner && phase === 'end' ? 'win' : ''} ${mine.has(q.p.t) ? 'mine' : ''}"><i>${pos.indexOf(q) + 1}</i><b style="--c:${q.p.color}">${q.p.t}</b><span>${esc(short(nm(q.p.t)))}</span></div>`).join('');
       if (phase === 'run') {
         const ld = lead.p.t;
         if (lastLeader !== ld && x > 0.04) { const pl = near(lead.w.x, lead.w.y); say(`${lbl} ${ld} ${lastLeader === null ? 'flies off the line' : 'takes the lead'}${pl ? (mode === 'race' && lead.d < intro ? ' on ' : ' at ') + pl : ''}!`); }
         else if (lap !== lastLap && lap > 1) say(`Lap ${lap} of ${laps} – ${lbl} ${ld} leads${near(lead.w.x, lead.w.y) ? ' past ' + near(lead.w.x, lead.w.y) : ''}`);
-        else if (x > 0.9 && !big.dataset.photo) { const gapD = (pos[0].d - pos[1].d); big.dataset.photo = 1; if (gapD < 30) { big.innerHTML = '<div class="gx-flash">📸 PHOTO FINISH!</div>'; setTimeout(() => { if (big.querySelector('.gx-flash')) big.innerHTML = ''; }, 1800); say('It’s neck and neck – photo finish!'); } else say(`${lbl} ${ld} is heading for home!`); }
+        else if (x > 0.9 && !big.dataset.photo) { const gapD = (pos[0].d - pos[1].d); big.dataset.photo = 1; if (dp ? photoEnd : gapD < 30) { big.innerHTML = `<div class="gx-flash">📸 ${ending === 'deadheat' ? 'TOO CLOSE TO CALL!' : 'PHOTO FINISH!'}</div>`; setTimeout(() => { if (big.querySelector('.gx-flash')) big.innerHTML = ''; }, 1800); say('It’s neck and neck – photo finish!'); } else say(ending === 'comeback' ? `Here comes a late charge from the back – ${lbl} ${ld} flying!` : ending === 'runaway' ? `${lbl} ${ld} is clear – nothing can catch them!` : ending === 'sprint' ? `Three-way sprint for the line!` : `${lbl} ${ld} is heading for home!`); }
         if (x > 0.04) lastLeader = ld; lastLap = lap;
       }
     }
@@ -488,7 +399,7 @@ function runRace(el, race, winner, opts = {}) {
       const top3 = pos.slice(0, 3);
       const who = race.names && race.names[winner] || {};
       say(`${lbl} ${winner} wins${who.name ? ' – congratulations ' + who.name : ''}!`);
-      big.innerHTML = `<div class="gx-win"><small>🏆 WINNER</small><b>${lbl} ${winner}</b><span>${esc(who.name || '')}${who.town ? ' · ' + esc(who.town) : ''}</span></div>`;
+      big.innerHTML = `<div class="gx-win"><small>🏆 WINNER</small><b>${lbl} ${winner}</b><span>${esc(who.name || '')}${who.town ? ' · ' + esc(who.town) : ''}</span>${{ photo: '<em>by a beak! 📸</em>', deadheat: '<em>by a feather! 📸</em>', comeback: '<em>from the back of the pack!</em>', runaway: '<em>by a mile!</em>' }[ending] || ''}</div>`;
       pod.innerHTML = `<div class="gx-pod">${[1, 0, 2].map(i => top3[i] ? `<div class="pd p${i + 1}"><span class="pd-dot" style="background:${top3[i].p.color}">${top3[i].p.t}</span><b>${esc(short(nm(top3[i].p.t)))}</b><i>${i + 1}</i></div>` : '').join('')}</div>`;
       if (!opts.instant) { Sound.fanfare(); confetti(root); }
       setTimeout(() => root.classList.add('podium'), opts.instant ? 0 : 2600);
@@ -504,11 +415,12 @@ function runRace(el, race, winner, opts = {}) {
         else { big.innerHTML = `<div class="gx-wait">Starting in ${sec}s</div>`; say(mode === 'race' ? `${n} cars on the grid at Iwade – they cross Kingsferry Bridge to start!` : `${n} ducks lined up under Kingsferry Bridge…`); }
       } else if (el2 < dur) {
         if (lastCount !== 0) { lastCount = 0; big.innerHTML = '<div class="gx-count go">GO!</div>'; Sound.go(); setTimeout(() => { if (big.querySelector('.go')) big.innerHTML = ''; }, 900); }
-        render(warp(el2 / dur), t, 'run');
+        render(photoEnd ? (q => q < 0.76 ? q / 0.76 * 0.9 : 0.9 + (q - 0.76) / 0.24 * 0.1)(el2 / dur) : warp(el2 / dur), t, 'run');
       } else {
         const x = Math.min(1.3, 1 + (el2 - dur) / dur * 0.6);
         const pos = render(x, t, 'end');
-        if (!doneShown) finish(ps.map(p => ({ p })).sort((a, b) => a.p.finish - b.p.finish));
+        if (!doneShown) { if (photoEnd && !opts.instant && el2 - dur < 2400) { if (!root.dataset.chk) { root.dataset.chk = 1; root.classList.add('flash'); setTimeout(() => root.classList.remove('flash'), 400); Sound.drum && Sound.drum(); say('📸 Checking the photo…'); lapEl.textContent = 'PHOTO FINISH'; } }
+          else finish(ps.map(p => ({ p })).sort((a, b) => a.p.finish - b.p.finish)); }
         if (opts.instant && el2 > dur + 8000) { render(1.3, t, 'end'); }
       }
       requestAnimationFrame(step);

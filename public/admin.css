@@ -303,5 +303,3 @@ body.live-mode .mainx{padding:0!important;max-width:none!important}
 .lv-send{width:42px;border:0;border-radius:10px;background:#ffd84d;color:#1a1000;font-weight:900;cursor:pointer}
 @keyframes lvIn{from{opacity:0;transform:translateY(8px)}}
 .lv-chat .lv-camslot{position:relative;right:auto;bottom:auto;width:100%;display:none;flex:none}.lv.cam .lv-chat .lv-camslot{display:flex}
-.lv .dr-row{text-align:left}
-.lv .dr{aspect-ratio:3/2}
