@@ -2308,3 +2308,33 @@ body.fs-lock{overflow:hidden}
 .gx-elim .el-out .gx-lrow{position:relative;transform:none!important;height:26px;left:0!important;width:100%!important;background:rgba(224,16,42,.12);border-color:rgba(255,77,109,.35);opacity:.85}
 .gx-elim .el-out .gx-lrow span{text-decoration:line-through;text-decoration-color:rgba(255,77,109,.7)}
 .gx-tower .mr-win{margin-top:30vh}.gx-tower.podium .mr-win{margin-top:0}
+
+/* ===== game-style badge on cards:  ——[ 🧱 TOWER DROP ]——  centred at the top ===== */
+.ccard .game-tag{display:flex;align-items:center;gap:0;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none;animation:none;
+  top:10px;left:50%;right:auto;transform:translateX(-50%);max-width:calc(100% - 12px);--gc:#ff1f3d;--gc2:#1f5bff;--gt:#fff}
+.ccard .game-tag::before,.ccard .game-tag::after{content:"";flex:none;width:28px;height:3px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.15),#fff 70%,var(--gc2));box-shadow:0 0 8px var(--gc2),0 0 2px #fff}
+.ccard .game-tag::after{background:linear-gradient(270deg,rgba(255,255,255,.15),#fff 70%,var(--gc));box-shadow:0 0 8px var(--gc),0 0 2px #fff}
+.ccard .game-tag>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 13px;border-radius:99px;color:var(--gt);
+  font:900 11.5px Inter;letter-spacing:.07em;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.55);
+  background:radial-gradient(circle at 50% 0,rgba(255,255,255,.18),transparent 60%),linear-gradient(90deg,var(--gc2),var(--gc));
+  border:1.5px solid rgba(255,255,255,.6);animation:gtagglow 2.2s ease-in-out infinite}
+@keyframes gtagglow{0%,100%{box-shadow:0 0 6px var(--gc),0 2px 8px rgba(0,0,0,.5)}50%{box-shadow:-6px 0 18px var(--gc2),6px 0 18px var(--gc),0 2px 8px rgba(0,0,0,.5)}}
+.ccard .game-tag.g-banker{--gc:#ffc400;--gc2:#b07d00;--gt:#2a1c00}
+.ccard .game-tag.g-banker>span{background:linear-gradient(90deg,#b07d00,#ffc400,#b07d00);text-shadow:none}
+.ccard .game-tag.g-tower{--gc:#ff2d55;--gc2:#ff9500}
+.ccard .game-tag.g-tower>span{background:linear-gradient(90deg,#ff9500,#ff2d55 50%,#bf5af2)}
+.ccard .game-tag.g-rocket{--gc:#bf5af2;--gc2:#1ea0ff}
+.ccard .game-tag.g-rocket>span{background:linear-gradient(90deg,#1ea0ff,#5e5ce6 50%,#bf5af2)}
+.ccard .game-tag.g-marble{--gc:#30d158;--gc2:#0ac8ff}
+.ccard .game-tag.g-marble>span{background:linear-gradient(90deg,#0ac8ff,#30d158 35%,#ffd60a 65%,#ff2d55)}
+.ccard .game-tag.g-lms{--gc:#ff1f3d;--gc2:#7a0a1a}
+.ccard .game-tag.g-lms>span{background:linear-gradient(90deg,#3a0610,#ff1f3d 50%,#3a0610)}
+@media (prefers-reduced-motion:reduce){.ccard .game-tag>span{animation:none}}
+@media (max-width:560px){
+  .ccard .game-tag{top:7px;padding:0;font-size:inherit}
+  .ccard .game-tag::before,.ccard .game-tag::after{width:16px;height:2.5px}
+  .ccard .game-tag>span{font-size:9px;padding:4px 8px;letter-spacing:.04em}
+}
+@media (max-width:360px){.ccard .game-tag::before,.ccard .game-tag::after{display:none}}
+.ccard .game-tag i{font-style:normal}.ccard .game-tag .gt-s{display:none}
+@media (max-width:560px){.ccard .game-tag .gt-l{display:none}.ccard .game-tag .gt-s{display:inline}}

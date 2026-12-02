@@ -211,12 +211,16 @@ function iwSection(I) {
       </div></section>`;
 }
 const compType = c => c.type === 'free' ? 'free' : c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.instant || []).length ? 'instant' : 'draw';
+// game style shown in the ——[ NAME ]—— badge at the top of each card
+const GAME_STYLE = { duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', lms: '☠️ Last Man Standing' };
+const GAME_SHORT = { rocket: '🚀 To the Moon', hilo: '🃏 Hi-Lo', lms: '☠️ Last Man' }; // phone-width labels
+const gameStyle = c => c.gameMode && c.gameMode !== 'standard' ? c.gameMode : ['marble', 'rocket', 'tower', 'lms'].includes(c.drawMethod) ? c.drawMethod : null;
 const TYPE_TAG = { draw: '🎟️ Prize draw', game: '🎮 Live game', instant: '⚡ Instant wins', free: '🎁 Free draw' };
 function card(c) {
-  const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard';
-  return `<a class="ccard ${game ? 'is-game' : ''}" href="#comp-${c.id}">
+  const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
+  return `<a class="ccard ${gs ? 'is-game' : ''}" href="#comp-${c.id}">
     <div class="img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
-      ${game ? `<span class="game-tag g-${c.gameMode}">${{ duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' }[c.gameMode]}</span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : `<span class="cat ${free ? 'free' : ''}">${esc(free ? 'Free draw' : c.category)}</span>`}
+      ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : `<span class="cat ${free ? 'free' : ''}">${esc(free ? 'Free draw' : c.category)}</span>`}
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="cat offer">Buy ${c.bundles[0].buy} <em>+${c.bundles[0].free} free</em></span>` : ''}
     </div>
     <div class="body">
@@ -235,7 +239,7 @@ function card(c) {
 // half-size card for the Almost sold out / Ending soon strips
 function miniCard(c, kind) {
   const free = c.type === 'free', ends = c.endsAt && Date.parse(c.endsAt) > Date.now();
-  return `<a class="mcard" href="#comp-${c.id}"><div class="m-img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt({}) : ''}${kind === 'almost' ? `<span class="m-badge hot">🔥 ${Math.floor(c.pct)}% sold</span>` : kind === 'game' ? `<span class="m-badge game">${{ duck: '🦆 Duck race', race: '🏁 Race', banker: '💼 Banker', hilo: '🃏 Hi-Lo' }[c.gameMode] || ({ marble: '🔮 Marble Run', rocket: '🚀 Rockets', tower: '🧱 Tower Drop' }[c.drawMethod] || '☠️ Last Man')}</span>` : ''}${(c.bundles || []).length ? `<span class="m-bund">🎁 ${c.bundles[0].buy}+${c.bundles[0].free}</span>` : ''}</div>
+  return `<a class="mcard" href="#comp-${c.id}"><div class="m-img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt({}) : ''}${kind === 'almost' ? `<span class="m-badge hot">🔥 ${Math.floor(c.pct)}% sold</span>` : kind === 'game' ? `<span class="m-badge game">${{ duck: '🦆 Duck race', race: '🏁 Race', banker: '💼 Banker', hilo: '🃏 Hi-Lo', marble: '🔮 Marble Run', rocket: '🚀 To the Moon', tower: '🧱 Tower Drop', lms: '☠️ Last Man' }[gameStyle(c)] || '🎮 Live game'}</span>` : ''}${(c.bundles || []).length ? `<span class="m-bund">🎁 ${c.bundles[0].buy}+${c.bundles[0].free}</span>` : ''}</div>
     <div class="m-body"><b>${esc(c.title)}</b>
       ${kind === 'ending' && ends ? cdHTML(c.endsAt) : kind === 'soon' && c.goLiveAt ? cdHTML(c.goLiveAt) : ''}
       <div class="m-row"><span class="m-price">${free ? 'FREE' : gbp(c.price)}</span><small>${c.unlimited ? c.sold.toLocaleString() + ' in' : Math.floor(c.pct) + '% sold'}</small></div>
@@ -594,7 +598,7 @@ function renderGrid() {
   const fg = $('#freeGrid'); if (fg) fg.innerHTML = fl.length ? fl.map(card).join('') : '<div class="empty" style="grid-column:1/-1">New free competitions coming soon.</div>';
   const TYPES = { 'Prize draws': 'draw', 'Live games': 'game', 'Instant wins': 'instant', Free: 'free' };
   const list = open
-    .filter(c => catFilter === 'All' || (TYPES[catFilter] ? compType(c) === TYPES[catFilter] : c.category === catFilter))
+    .filter(c => catFilter === 'All' || (catFilter === 'Live games' ? !!gameStyle(c) : TYPES[catFilter] ? compType(c) === TYPES[catFilter] : c.category === catFilter))
     .sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || (b.featured - a.featured) || b.pct - a.pct);
   const g = $('#grid'); if (!g) return;
   g.innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">No competitions here right now – check back soon.</div>';
@@ -758,7 +762,7 @@ function gameController(box, c, first, o = {}) {
   return ctl;
 }
 // ---------- stream: every end-draw reveal, synced with the draw studio ----------
-const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Rocket Launch', tower: '🧱 Tower Drop', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
+const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
 function drawShow(box) {
   let dv = null, busy = false, wheel = null, reel = null, played = new Set(), first = true, lms = null, host, num, rev;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -934,7 +938,7 @@ async function viewResults() {
   setCrumbs([['Home', '#home'], ['Results', '#results']]); setNav('winners'); document.title = 'Draw results | Sheppey Elite Raffles';
   $('#view').innerHTML = '<div class="wrap"><div class="empty">Loading…</div></div>';
   const d = await api('/api/results');
-  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Rocket Launch', tower: '🧱 Tower Drop', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
+  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
   $('#view').innerHTML = `<div class="wrap">${bigHead('DRAW', 'RESULTS', 'clamp(32px,8vw,56px)')}<p class="sec-sub">Every finished draw, its winners and its provably fair certificate</p>
     <input class="faq-search" id="rsQ" placeholder="🔍 Search by prize, name or town…" style="max-width:520px;margin:0 auto 14px;display:block">
     <div class="rs-list">${d.list.map(r => `<div class="rs" data-txt="${esc((r.title + ' ' + r.winners.map(w => w.name + ' ' + w.town).join(' ')).toLowerCase())}">
@@ -1931,7 +1935,7 @@ async function route() {
 async function viewGames() {
   clearInterval(tickTimer); clearInterval(gameTimer); setCrumbs([['Home', '#home'], ['Live games', '#games']]); setNav('games');
   const gs = comps.filter(c => c.gameMode && c.gameMode !== 'standard' && c.status !== 'hidden');
-  const how = [['🦆', 'Duck Race', 'Every entry is a numbered duck. Up to 25 ducks race around the island in the sea, under Kingsferry Bridge – first home wins.'], ['🏁', 'Race Around Sheppey', 'Every entry is a numbered car. They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.'], ['💼', 'Elite Banker', 'Players are picked live at random. 22 boxes, the Banker rings with offers – deal or no deal?'], ['🃏', 'Higher or Lower', 'A player picked at random calls higher or lower to climb the prize ladder – cash out any time.']];
+  const how = [['🦆', 'Duck Race', 'Every entry is a numbered duck. Up to 25 ducks race around the island in the sea, under Kingsferry Bridge – first home wins.'], ['🏁', 'Race Around Sheppey', 'Every entry is a numbered car. They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.'], ['💼', 'Elite Banker', 'Players are picked live at random. 22 boxes, the Banker rings with offers – deal or no deal?'], ['🃏', 'Higher or Lower', 'A player picked at random calls higher or lower to climb the prize ladder – cash out any time.'], ['🔮', 'Marble Run', 'Every ticket is a numbered marble. They all race down the track together – first marble home wins.'], ['🚀', 'Race to the Moon', 'Every ticket gets its own rocket. They blast off together – first rocket to reach the moon wins.'], ['🧱', 'Tower Drop', 'Every ticket is a numbered block in the tower. Blocks crumble away wave by wave – the last block standing rises to the WIN LINE and wins.'], ['☠️', 'Last Man Standing', 'Every ticket goes on the board. Each round knocks names out at random – the last one left standing wins.']];
   let d = { live: [], results: [] }; try { d = await api('/api/games'); } catch {}
   const upcoming = gs.filter(c => ['soldout', 'ended'].includes(c.status) && !d.live.some(l => l.id === c.id));
   const resLine = r => `<a href="#comp-${r.compId}"><span class="gi" style="${img(r.image)}"></span><span><b>${esc(r.name)}</b><small>${r.mode === 'banker' ? '💼 Ticket' : r.mode === 'hilo' ? '🃏 Ticket' : r.mode === 'duck' ? '🦆 Duck' : '🏁 Car'} #${r.ticket} · ${esc(r.town || '')}</small><small>${esc(r.title)} · ${fd(r.at)}</small></span><em>${r.amount ? gbp2(r.amount) : '🏆'}<small>${r.mode === 'hilo' ? (r.how === 'cash' ? 'cashed out' : r.how === 'top' ? 'top of the ladder' : 'safe level') : r.mode === 'banker' ? (r.dealt ? 'took the deal' : 'opened own box') : /^Race \d+/.test(r.prize) ? esc(r.prize.split(' – ')[0]) : 'winner'}</small></em></a>`;
@@ -1940,7 +1944,7 @@ async function viewGames() {
     ${upcoming.length ? `<section class="games-live"><h2 class="d chrome">⏳ Coming up next</h2><div class="grid2">${upcoming.map(card).join('')}</div></section>` : ''}
     <section class="games-res"><h2 class="d chrome">🏆 Game results</h2>${d.results.length ? `<div class="gres">${d.results.map(resLine).join('')}</div>` : '<div class="empty">Results appear here as soon as each game is played.</div>'}</section>
     <section><h2 class="d chrome">How the games work</h2><div class="trust2">${how.map(([i, a, b], k) => segBox(`<div class="gh"><span style="font-size:30px">${i}</span><b class="d">${a}</b><small>${b}</small></div>`, 'gtile', 60 + k)).join('')}</div></section>
-    <section><h2 class="d chrome">Enter a game</h2><div class="grid2">${gs.filter(c => c.status === 'live').map(card).join('') || '<div class="empty">New live games are coming soon – turn on notifications to hear first.</div>'}</div></section></div>`;
+    <section><h2 class="d chrome">Enter a game</h2><div class="grid2">${comps.filter(c => c.status === 'live' && gameStyle(c) && !c.auto).map(card).join('') || '<div class="empty">New live games are coming soon – turn on notifications to hear first.</div>'}</div></section></div>`;
   toTop();
   $$('.live-game').forEach(el => fsButton(el));
   const ctls = {};
