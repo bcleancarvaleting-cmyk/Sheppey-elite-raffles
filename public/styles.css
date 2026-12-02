@@ -2296,3 +2296,4 @@ body.fs-lock{overflow:hidden}
 
 .gx-marble .gx-lbr .gx-lrow{left:2.6em;width:calc(100% - 2.6em);transition:transform .38s cubic-bezier(.3,.9,.3,1),opacity .3s,background .3s}.gx-marble .gx-lbr .gx-lrow>i{display:none}
 .gx-marble .mr-rk{position:absolute;left:0;top:0;width:2.3em;height:calc(var(--rh) - 3px);display:grid;place-items:center;font:400 clamp(11px,calc(var(--rh) * .5),18px) 'Russo One',Inter;color:#8fa1d6}.gx-marble .mr-rk.lead{color:#ffd84d}
+.ct.ty{color:#fff;border-color:transparent}.ct.ty-draw{background:linear-gradient(90deg,#1f5bff,#3d7bff)}.ct.ty-game{background:linear-gradient(90deg,#e0102a,#ff4d6d)}.ct.ty-instant{background:linear-gradient(90deg,#ffb800,#ff7a00);color:#1a1000}.ct.ty-free{background:linear-gradient(90deg,#19c37d,#22d36b);color:#03210f}

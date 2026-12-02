@@ -79,7 +79,7 @@ function renderMenu() {
       ${me ? `<div style="display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line2);border-radius:14px;margin-bottom:12px"><span class="av" style="width:44px;height:44px">${esc(initials(me.user))}</span><div><b>${esc(me.user.first)} ${esc(me.user.last)}</b><br><small class="muted">${esc(me.user.address.town)}</small></div></div>`
         : `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost block" data-auth="login">Log in</button><button class="btn block" data-auth="register">Register</button></div>`}
       <div class="menu-links">
-        <a href="#home">🏠 Home</a><a href="#competitions">🎟️ Live competitions</a><a href="#free">🎁 Free draws</a>
+        <a href="#home">🏠 Home</a><a href="#competitions">🎟️ All competitions</a><a href="#free">🎁 Free draws</a>
         ${me ? `<a href="#account-tickets">🎫 My tickets</a><a href="#account-wins">🏆 My wins</a><a href="#account-details">👤 My details</a>` : ''}
         <a href="#winners">🥇 Winners</a><a href="#charity">❤️ Charity donations</a><a href="#" data-openchat>💬 Community chat</a><a href="#how">❓ How it works</a>
         ${site.facebookUrl ? `<a href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">👥 Join our ${esc(site.facebookGroupName)}</a>` : ''}
@@ -210,6 +210,8 @@ function iwSection(I) {
         <div class="iwp-t">${tk.length ? tk.map(x => `<span class="iwt ${x.won ? 'won' : ''}"><b>#${x.t}</b>${x.won ? `<small>${esc(x.won.name)}${x.won.town ? ' · ' + esc(x.won.town) : ''}</small>` : '<small>Still to be won</small>'}</span>`).join('') : '<span class="muted">Winning numbers are shown when the competition starts.</span>'}</div></div>`; }).join('')}
       </div></section>`;
 }
+const compType = c => c.type === 'free' ? 'free' : c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.instant || []).length ? 'instant' : 'draw';
+const TYPE_TAG = { draw: '🎟️ Prize draw', game: '🎮 Live game', instant: '⚡ Instant wins', free: '🎁 Free draw' };
 function card(c) {
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard';
   return `<a class="ccard ${game ? 'is-game' : ''}" href="#comp-${c.id}">
@@ -218,7 +220,7 @@ function card(c) {
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="cat offer">Buy ${c.bundles[0].buy} <em>+${c.bundles[0].free} free</em></span>` : ''}
     </div>
     <div class="body">
-      ${(() => { const t = [c.eligibility === 'kent' ? '<span class="ct kent">📍 Kent only</span>' : '', c.appOnly ? '<span class="ct app">📱 App exclusive</span>' : '', c.membersOnly ? `<span class="ct club">👑 ${esc(site.club?.name || 'Elite Club')} only</span>` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `<span class="ct lucky">🍀 ${c.refundCount} win money back</span>` : '', (c.prizes || []).length > 1 && c.status !== 'drawn' ? `<span class="ct wn">🏆 ${c.prizes.length} winners</span>` : ''].join(''); return t ? `<div class="ctags">${t}</div>` : ''; })()}
+      ${(() => { const t = [`<span class="ct ty ty-${compType(c)}">${TYPE_TAG[compType(c)]}</span>`, c.eligibility === 'kent' ? '<span class="ct kent">📍 Kent only</span>' : '', c.appOnly ? '<span class="ct app">📱 App exclusive</span>' : '', c.membersOnly ? `<span class="ct club">👑 ${esc(site.club?.name || 'Elite Club')} only</span>` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `<span class="ct lucky">🍀 ${c.refundCount} win money back</span>` : '', (c.prizes || []).length > 1 && c.status !== 'drawn' ? `<span class="ct wn">🏆 ${c.prizes.length} winners</span>` : ''].join(''); return t ? `<div class="ctags">${t}</div>` : ''; })()}
       ${c.status === 'live' ? iwLine(c.instant, { card: true }) : ''}
       <h3>${esc(c.title)}</h3>
       ${c.endsAt && c.status === 'live' ? cdHTML(c.endsAt) : ''}
@@ -322,17 +324,11 @@ function viewHome(scrollTo) {
       ${G.length ? `<div class="iw-games-row">${G.map(g => `<span>${{ plinko: '🔴 Plinko', wheel: '🎡 Spin the Wheel', scratch: '🃏 Scratchcards', slots: '🎰 Slots', pinata: '🪅 Piñata', penalty: '⚽ Penalties' }[g] || g}</span>`).join('')}</div>` : ''}
       <div class="grid2">${L.map(card).join('')}</div></div></section>`; })()}
   <section id="competitions"><div class="wrap">
-    <h2 class="d win-big sec-big shine"><span class="chrome">LIVE</span><span class="rb">COMPETITIONS</span></h2>
-    <p class="sec-sub">Every prize is won – drawn live when it sells out</p>
-    <div class="cats" id="cats">${cats.filter(x => x !== 'Free').map(c => `<button data-cat="${esc(c)}" class="${c === catFilter ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
+    <h2 class="d win-big sec-big shine"><span class="chrome">ALL</span><span class="rb">COMPETITIONS</span></h2>
+    <p class="sec-sub">Prize draws, live games, instant wins and free draws – every prize is won</p>
+    <div class="cats" id="cats">${['All', 'Prize draws', 'Live games', 'Instant wins', 'Free', ...cats.filter(x => x !== 'Free' && x !== 'All')].map(c => `<button data-cat="${esc(c)}" class="${c === catFilter ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
     <div class="grid2" id="grid" style="margin-top:14px"></div>
   </div></section>
-
-  ${games.length ? `<section id="games-home"><div class="wrap">
-    <h2 class="d win-big sec-big shine"><span class="chrome">LIVE GAME</span><span class="rb">PRIZES</span></h2>
-    <p class="sec-sub">Duck races, Race Around Sheppey and Elite Banker – played live when they sell out</p>
-    <div class="grid2" style="margin-top:14px">${games.slice(0, 8).map(card).join('')}</div>
-    <div style="text-align:center;margin-top:14px"><a class="pill-btn" href="#games">🎮 Live games page & results</a></div></div></section>` : ''}
 
   ${IS_APP ? '' : `<div class="wrap"><div class="app-banner">${segBox(`<div class="ab-in"><img src="icon-192.png" alt=""><div><b>Get the Sheppey Elite app</b><span>Free draws are app-exclusive – plus live draw alerts and faster entry</span></div><button class="btn sm ring-glow" data-install>Download app</button></div>`, 'ab-box', 30)}</div></div>`}
 
@@ -595,9 +591,9 @@ function renderGrid() {
   const isG = c => c.gameMode && c.gameMode !== 'standard';
   const fl = open.filter(c => c.type === 'free' && !isG(c)).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
   const fg = $('#freeGrid'); if (fg) fg.innerHTML = fl.length ? fl.map(card).join('') : '<div class="empty" style="grid-column:1/-1">New free competitions coming soon.</div>';
-  if (catFilter === 'Free') catFilter = 'All';
-  const list = open.filter(c => c.type !== 'free' && !isG(c))
-    .filter(c => catFilter === 'All' || c.category === catFilter)
+  const TYPES = { 'Prize draws': 'draw', 'Live games': 'game', 'Instant wins': 'instant', Free: 'free' };
+  const list = open
+    .filter(c => catFilter === 'All' || (TYPES[catFilter] ? compType(c) === TYPES[catFilter] : c.category === catFilter))
     .sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || (b.featured - a.featured) || b.pct - a.pct);
   const g = $('#grid'); if (!g) return;
   g.innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">No competitions here right now – check back soon.</div>';
