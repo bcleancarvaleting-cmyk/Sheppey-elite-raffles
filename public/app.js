@@ -235,7 +235,7 @@ function card(c) {
 // half-size card for the Almost sold out / Ending soon strips
 function miniCard(c, kind) {
   const free = c.type === 'free', ends = c.endsAt && Date.parse(c.endsAt) > Date.now();
-  return `<a class="mcard" href="#comp-${c.id}"><div class="m-img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt({}) : ''}${kind === 'almost' ? `<span class="m-badge hot">🔥 ${Math.floor(c.pct)}% sold</span>` : ''}${(c.bundles || []).length ? `<span class="m-bund">🎁 ${c.bundles[0].buy}+${c.bundles[0].free}</span>` : ''}</div>
+  return `<a class="mcard" href="#comp-${c.id}"><div class="m-img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt({}) : ''}${kind === 'almost' ? `<span class="m-badge hot">🔥 ${Math.floor(c.pct)}% sold</span>` : kind === 'game' ? `<span class="m-badge game">${{ duck: '🦆 Duck race', race: '🏁 Race', banker: '💼 Banker', hilo: '🃏 Hi-Lo' }[c.gameMode] || ({ marble: '🔮 Marble Run', rocket: '🚀 Rockets', tower: '🧱 Tower Drop' }[c.drawMethod] || '☠️ Last Man')}</span>` : ''}${(c.bundles || []).length ? `<span class="m-bund">🎁 ${c.bundles[0].buy}+${c.bundles[0].free}</span>` : ''}</div>
     <div class="m-body"><b>${esc(c.title)}</b>
       ${kind === 'ending' && ends ? cdHTML(c.endsAt) : kind === 'soon' && c.goLiveAt ? cdHTML(c.goLiveAt) : ''}
       <div class="m-row"><span class="m-price">${free ? 'FREE' : gbp(c.price)}</span><small>${c.unlimited ? c.sold.toLocaleString() + ' in' : Math.floor(c.pct) + '% sold'}</small></div>
@@ -315,14 +315,9 @@ function viewHome(scrollTo) {
     const ending = L.filter(c => c.endsAt && Date.parse(c.endsAt) > Date.now()).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
     const strip = (id, kind, a, bTxt, sub, list) => list.length ? `<section id="${id}" class="strip-sec mini"><div class="wrap"><div class="strip-head"><h2 class="d strip-title"><span class="chrome">${a}</span> <span class="rb">${bTxt}</span></h2><span class="strip-sub">${sub}</span><span class="strip-nav"><button data-strip="${id}" data-dir="-1" aria-label="Back">‹</button><button data-strip="${id}" data-dir="1" aria-label="More">›</button></span></div><div class="hstrip mini">${list.map(c => miniCard(c, kind)).join('')}</div></div></section>` : '';
     const soon = comps.filter(c => c.status === 'scheduled').sort((a, b) => Date.parse(a.goLiveAt) - Date.parse(b.goLiveAt));
-    return strip('almost-gone', 'almost', 'ALMOST', 'SOLD OUT 🔥', '75%+ sold', almost) + strip('ending-soon', 'ending', 'ENDING', 'SOON ⏰', 'Closing soonest first', ending) + strip('coming-soon', 'soon', 'COMING', 'SOON 🚀', 'Save them for an alert when they launch', soon); })()}
+    const gms = comps.filter(c => ['live', 'soldout', 'ended', 'drawing'].includes(c.status) && ((c.gameMode && c.gameMode !== 'standard') || ['marble', 'lms', 'rocket', 'tower'].includes(c.drawMethod)) && !c.auto).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
+    return strip('almost-gone', 'almost', 'ALMOST', 'SOLD OUT 🔥', '75%+ sold', almost) + strip('ending-soon', 'ending', 'ENDING', 'SOON ⏰', 'Closing soonest first', ending) + strip('coming-soon', 'soon', 'COMING', 'SOON 🚀', 'Save them for an alert when they launch', soon) + strip('live-games', 'game', 'LIVE STREAMED', 'GAMES 🎮', 'Played live on stream', gms); })()}
 
-  ${(() => { const L = comps.filter(c => c.status === 'live' && (c.instant || []).length && !c.auto); if (!L.length) return '';
-    const G = [...new Set(L.map(c => c.iwGame).filter(g => g && g !== 'none'))];
-    return `<section id="instant-wins"><div class="wrap"><h2 class="d win-big sec-big shine"><span class="chrome">INSTANT</span><span class="rb">WINS ⚡</span></h2>
-      <p class="sec-sub">${L.some(c => c.iwFrozen) ? 'Opening soon – instant wins go live with card payments' : 'Pay by card, then play to reveal your instant wins'}</p><div id="playsCta"></div>
-      ${G.length ? `<div class="iw-games-row">${G.map(g => `<span>${{ plinko: '🔴 Plinko', wheel: '🎡 Spin the Wheel', scratch: '🃏 Scratchcards', slots: '🎰 Slots', pinata: '🪅 Piñata', penalty: '⚽ Penalties' }[g] || g}</span>`).join('')}</div>` : ''}
-      <div class="grid2">${L.map(card).join('')}</div></div></section>`; })()}
   <section id="competitions"><div class="wrap">
     <h2 class="d win-big sec-big shine"><span class="chrome">ALL</span><span class="rb">COMPETITIONS</span></h2>
     <p class="sec-sub">Prize draws, live games, instant wins and free draws – every prize is won</p>
@@ -330,6 +325,12 @@ function viewHome(scrollTo) {
     <div class="grid2" id="grid" style="margin-top:14px"></div>
   </div></section>
 
+  ${(() => { const L = comps.filter(c => c.status === 'live' && (c.instant || []).length && !c.auto); if (!L.length) return '';
+    const G = [...new Set(L.map(c => c.iwGame).filter(g => g && g !== 'none'))];
+    return `<section id="instant-wins"><div class="wrap"><h2 class="d win-big sec-big shine"><span class="chrome">INSTANT</span><span class="rb">WINS ⚡</span></h2>
+      <p class="sec-sub">${L.some(c => c.iwFrozen) ? 'Opening soon – instant wins go live with card payments' : 'Pay by card, then play to reveal your instant wins'}</p><div id="playsCta"></div>
+      ${G.length ? `<div class="iw-games-row">${G.map(g => `<span>${{ plinko: '🔴 Plinko', wheel: '🎡 Spin the Wheel', scratch: '🃏 Scratchcards', slots: '🎰 Slots', pinata: '🪅 Piñata', penalty: '⚽ Penalties' }[g] || g}</span>`).join('')}</div>` : ''}
+      <div class="grid2">${L.map(card).join('')}</div></div></section>`; })()}
   ${IS_APP ? '' : `<div class="wrap"><div class="app-banner">${segBox(`<div class="ab-in"><img src="icon-192.png" alt=""><div><b>Get the Sheppey Elite app</b><span>Free draws are app-exclusive – plus live draw alerts and faster entry</span></div><button class="btn sm ring-glow" data-install>Download app</button></div>`, 'ab-box', 30)}</div></div>`}
 
   ${site.facebookUrl ? `<section><div class="wrap"><div class="fb"><div class="fbi">${ICON.fb}</div><div><h3 class="d">Join our ${esc(site.facebookGroupName)}</h3><p>Live draws, new prizes first and winner announcements. Invite your friends – the more of us, the bigger the prizes.</p></div><a class="btn white" href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">Join the group</a></div></div></section>` : ''}
@@ -757,7 +758,7 @@ function gameController(box, c, first, o = {}) {
   return ctl;
 }
 // ---------- stream: every end-draw reveal, synced with the draw studio ----------
-const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
+const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Rocket Launch', tower: '🧱 Tower Drop', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
 function drawShow(box) {
   let dv = null, busy = false, wheel = null, reel = null, played = new Set(), first = true, lms = null, host, num, rev;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -933,7 +934,7 @@ async function viewResults() {
   setCrumbs([['Home', '#home'], ['Results', '#results']]); setNav('winners'); document.title = 'Draw results | Sheppey Elite Raffles';
   $('#view').innerHTML = '<div class="wrap"><div class="empty">Loading…</div></div>';
   const d = await api('/api/results');
-  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
+  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Rocket Launch', tower: '🧱 Tower Drop', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
   $('#view').innerHTML = `<div class="wrap">${bigHead('DRAW', 'RESULTS', 'clamp(32px,8vw,56px)')}<p class="sec-sub">Every finished draw, its winners and its provably fair certificate</p>
     <input class="faq-search" id="rsQ" placeholder="🔍 Search by prize, name or town…" style="max-width:520px;margin:0 auto 14px;display:block">
     <div class="rs-list">${d.list.map(r => `<div class="rs" data-txt="${esc((r.title + ' ' + r.winners.map(w => w.name + ' ' + w.town).join(' ')).toLowerCase())}">

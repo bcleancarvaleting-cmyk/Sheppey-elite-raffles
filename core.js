@@ -37,7 +37,7 @@
     terms: 'Entrants must be 18+ and UK residents. Every competition is drawn once all tickets are sold (or at its end date if one is shown). A free postal entry route is available for every competition. Entry lists show entrants’ names and towns.'
   };
 
-  const DRAW_METHODS = ['number', 'wheel', 'reel', 'plinko', 'scratch', 'lms', 'marble'];
+  const DRAW_METHODS = ['number', 'wheel', 'reel', 'plinko', 'scratch', 'lms', 'marble', 'rocket', 'tower'];
   function emptyDb() {
     return { settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), comps: [], users: [], orders: [], sessions: [],
       admins: [], adminSessions: [], audit: [], emails: [], seq: 0, chat: [], mutes: [], live: { on: false }, withdrawals: [], pushSubs: [], installs: [], private: {}, boards: [], points: [], refRewards: [], levelPayouts: [], levelMonths: {}, promos: [], charitySugs: [], charities: [], messages: [] };
@@ -1803,7 +1803,7 @@ ${name} ${phone || ''} ${town || ''}
         if (gmode === 'banker') return err(400, 'Elite Banker is played from the game board.');
         if (gmode === 'hilo') return err(400, 'Higher or Lower is played from the game board.');
         if (gmode !== 'standard' && b.method !== 'game') return err(400, 'Use the race start button for this game.');
-        if (gmode === 'standard' && !['number', 'wheel', 'reel', 'plinko', 'scratch', 'race', 'duck', 'marble'].includes(b.method)) return err(400, 'Choose how to reveal the winner.');
+        if (gmode === 'standard' && !['number', 'wheel', 'reel', 'plinko', 'scratch', 'race', 'duck', 'marble', 'rocket', 'tower'].includes(b.method)) return err(400, 'Choose how to reveal the winner.');
         if (c.winners.some(w => (w.race && Date.parse(w.race.endAt) > now()) || (w.show && Date.parse(w.revealAt) > now()))) return err(400, 'Wait for the current reveal to finish.');
         if (c.game && c.game.kind === 'lms' && c.game.phase === 'running') return err(400, 'Finish the Last Man Standing game first.');
         { const ub = unpaidBlock(db, c); if (ub) return err(409, ub, { unpaid: true }); }
@@ -1818,6 +1818,10 @@ ${name} ${phone || ''} ${town || ''}
         } else if (b.method === 'race' || b.method === 'duck') {
           if (pool.tickets.length > 25) return err(400, `A race can have up to 25 entrants – this draw has ${pool.tickets.length} tickets. Choose another reveal.`);
           gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – ${b.method === 'duck' ? 'duck race' : 'race'}`)).pick;
+        } else if (b.method === 'rocket' || b.method === 'tower') {
+          const cap = b.method === 'rocket' ? 150 : 120;
+          if (pool.tickets.length > cap) return err(400, `${b.method === 'rocket' ? 'Rocket Launch' : 'Tower Drop'} takes up to ${cap} tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
+          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – ${b.method === 'rocket' ? 'Rocket Launch' : 'Tower Drop'}`)).pick;
         } else if (b.method === 'marble') {
           if (pool.tickets.length > 1000) return err(400, `Marble Run takes up to 1,000 tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
           gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – Marble Run`)).pick;
@@ -2444,7 +2448,7 @@ ${name} ${phone || ''} ${town || ''}
       if (wu) emailWinner(db, wu.email, wu.first, c, w); else if (w.email) emailWinner(db, w.email, w.name.split(' ')[0], c, w);
       if (wu) pushTo(db, sub => sub.userId === wu.id, { title: 'You\'ve won! 🏆', body: w.ticketsGiven ? `${w.ticketsGiven.qty} free tickets in ${w.ticketsGiven.title} – from ticket #${w.ticket} in ${c.title}` : `${w.prize} in ${c.title} – ticket #${w.ticket}`, url: '/#account-wins' });
     }
-    const raceDur = (mode, laps) => mode === 'marble' ? 34000 : mode === 'race' ? 6000 + laps * 13000 : 2000 + laps * 15000;
+    const raceDur = (mode, laps) => mode === 'rocket' ? 36000 : mode === 'tower' ? 38000 : mode === 'marble' ? 34000 : mode === 'race' ? 6000 + laps * 13000 : 2000 + laps * 15000;
     const BK_FRACS = [0.002, 0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1];
     const BK_ROUNDS = [5, 3, 3, 3, 3, 3], BK_FACTOR = [0.3, 0.45, 0.6, 0.72, 0.84, 0.95];
     const niceP = v => v < 100 ? Math.max(1, Math.round(v / 5) * 5) : v < 1000 ? Math.round(v / 25) * 25 : Math.round(v / 50) * 50;

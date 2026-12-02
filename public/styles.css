@@ -2297,3 +2297,14 @@ body.fs-lock{overflow:hidden}
 .gx-marble .gx-lbr .gx-lrow{left:2.6em;width:calc(100% - 2.6em);transition:transform .38s cubic-bezier(.3,.9,.3,1),opacity .3s,background .3s}.gx-marble .gx-lbr .gx-lrow>i{display:none}
 .gx-marble .mr-rk{position:absolute;left:0;top:0;width:2.3em;height:calc(var(--rh) - 3px);display:grid;place-items:center;font:400 clamp(11px,calc(var(--rh) * .5),18px) 'Russo One',Inter;color:#8fa1d6}.gx-marble .mr-rk.lead{color:#ffd84d}
 .ct.ty{color:#fff;border-color:transparent}.ct.ty-draw{background:linear-gradient(90deg,#1f5bff,#3d7bff)}.ct.ty-game{background:linear-gradient(90deg,#e0102a,#ff4d6d)}.ct.ty-instant{background:linear-gradient(90deg,#ffb800,#ff7a00);color:#1a1000}.ct.ty-free{background:linear-gradient(90deg,#19c37d,#22d36b);color:#03210f}
+
+/* compact strips – three rows fit on a phone screen */
+.m-badge.game{background:linear-gradient(90deg,#e0102a,#ff4d6d);border-color:transparent;color:#fff}
+@media(max-width:600px){.strip-sec.mini .strip-head{margin:0 0 6px}.strip-title{font-size:17px}.strip-sub{font-size:11px}
+  .hstrip.mini{grid-auto-columns:31%;gap:8px;padding-bottom:4px}.m-img{aspect-ratio:4/3}.m-body{padding:5px 6px 6px;gap:3px}.m-body>b{font-size:10.5px;-webkit-line-clamp:1;min-height:0}
+  .mcard .cd{gap:2px}.mcard .cd span{padding:2px 0 1px;border-radius:4px}.mcard .cd b{font-size:9px}.mcard .cd small{display:none}.m-price{font-size:11px}.m-row small{font-size:8.5px}.m-bar{height:3px}}
+
+.gx-elim .el-out{margin-top:8px;display:flex;flex-direction:column;gap:3px}.gx-elim .el-out small{font:900 10px Inter;letter-spacing:.2em;color:#ff6b7f;padding-left:4px}
+.gx-elim .el-out .gx-lrow{position:relative;transform:none!important;height:26px;left:0!important;width:100%!important;background:rgba(224,16,42,.12);border-color:rgba(255,77,109,.35);opacity:.85}
+.gx-elim .el-out .gx-lrow span{text-decoration:line-through;text-decoration-color:rgba(255,77,109,.7)}
+.gx-tower .mr-win{margin-top:30vh}.gx-tower.podium .mr-win{margin-top:0}
