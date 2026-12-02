@@ -761,7 +761,7 @@ function gameController(box, c, first, o = {}) {
   return ctl;
 }
 // ---------- stream: every end-draw reveal, synced with the draw studio ----------
-const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
+const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
 function drawShow(box) {
   let dv = null, busy = false, wheel = null, reel = null, played = new Set(), first = true, lms = null, host, num, rev;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -937,7 +937,7 @@ async function viewResults() {
   setCrumbs([['Home', '#home'], ['Results', '#results']]); setNav('winners'); document.title = 'Draw results | Sheppey Elite Raffles';
   $('#view').innerHTML = '<div class="wrap"><div class="empty">Loading…</div></div>';
   const d = await api('/api/results');
-  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
+  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
   $('#view').innerHTML = `<div class="wrap">${bigHead('DRAW', 'RESULTS', 'clamp(32px,8vw,56px)')}<p class="sec-sub">Every finished draw, its winners and its provably fair certificate</p>
     <input class="faq-search" id="rsQ" placeholder="🔍 Search by prize, name or town…" style="max-width:520px;margin:0 auto 14px;display:block">
     <div class="rs-list">${d.list.map(r => `<div class="rs" data-txt="${esc((r.title + ' ' + r.winners.map(w => w.name + ' ' + w.town).join(' ')).toLowerCase())}">

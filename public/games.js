@@ -293,7 +293,199 @@ function duckPlan(race, winner) {
   return { ending, ps };
 }
 const duckPos = (p, u) => { if (u <= 0) return 0; if (u >= p.f) return 1 + (u - p.f) * 0.9; const x = u / p.f * 240, k = Math.floor(x), fr = x - k; return p.tab[k] + (p.tab[Math.min(240, k + 1)] - p.tab[k]) * fr; };
+// ============ MARBLE RUN: up to 1,000 marbles down a switchback course – the drawn winner always wins ============
+function marbleCourse() {
+  if (marbleCourse.c) return marbleCourse.c;
+  const raw = [], add = (x, y, hw, z) => raw.push([x, y, hw, z]);
+  const line = (x0, y0, x1, y1, hw, z) => { const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5)); for (let i = 1; i <= n; i++) add(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, hw, z); };
+  const arc = (cx, cy, r, a0, a1, hw, z) => { const n = Math.ceil(Math.abs(a1 - a0) * r / 5); for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; add(cx + Math.cos(a) * r, cy + Math.sin(a) * r, hw, z); } };
+  const PI = Math.PI, H = 46;
+  add(700, -380, 132, 'hopper'); line(700, -380, 700, 30, 132, 'hopper'); line(700, 30, 700, 140, 34, 'chute');
+  arc(800, 140, 100, PI, PI / 2, 38, 'turn'); line(800, 240, 1250, 290, H, 'ramp');
+  arc(1250, 410, 120, -PI / 2, PI / 2, H, 'turn'); line(1250, 530, 150, 590, H, 'pegs');
+  arc(150, 710, 120, -PI / 2, -3 * PI / 2, H, 'turn'); line(150, 830, 700, 880, H, 'ramp');
+  { const C = [700, 1160], n = 900; for (let i = 1; i <= n; i++) { const k = i / n, a = -PI / 2 + k * 5 * PI, r = 280 - k * 244; add(C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r, 26, 'spiral'); } }
+  line(700, 1196, 700, 1500, 30, 'drop'); arc(800, 1500, 100, PI, PI / 2, 38, 'turn'); line(800, 1600, 1250, 1650, H, 'ramp');
+  arc(1250, 1770, 120, -PI / 2, PI / 2, H, 'turn'); line(1250, 1890, 150, 1950, 58, 'split');
+  arc(150, 2070, 120, -PI / 2, -3 * PI / 2, H, 'turn'); line(150, 2190, 700, 2230, H, 'ramp');
+  { const n = 80; for (let i = 1; i <= n; i++) { const k = i / n; add(700 + 360 * k, 2230 + 40 * k - 4 * 120 * k * (1 - k), H, 'jump'); } }
+  line(1060, 2270, 1250, 2290, H, 'ramp'); arc(1250, 2410, 120, -PI / 2, PI / 2, H, 'turn');
+  line(1250, 2530, 260, 2580, H, 'final'); const finIdx = raw.length - 1; line(260, 2580, 60, 2590, 60, 'tray');
+  // resample every 4 world px
+  const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+  const ds = 4, N = Math.floor(cum[cum.length - 1] / ds), X = new Float32Array(N + 1), Y = new Float32Array(N + 1), W = new Float32Array(N + 1), A = new Float32Array(N + 1), Z = [];
+  for (let k = 0, j = 0; k <= N; k++) { const s = k * ds; while (j < cum.length - 2 && cum[j + 1] < s) j++; const f = (s - cum[j]) / ((cum[j + 1] - cum[j]) || 1); X[k] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * f; Y[k] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * f; W[k] = raw[j + 1][2]; Z.push(raw[j + 1][3]); }
+  for (let k = 0; k <= N; k++) { const a = Math.max(0, k - 2), b = Math.min(N, k + 2); A[k] = Math.atan2(Y[b] - Y[a], X[b] - X[a]); }
+  const zoneStart = z => Z.indexOf(z) * ds, hopEnd = Z.lastIndexOf('hopper') * ds, FIN = cum[finIdx];
+  const at = s => { const k = Math.max(0, Math.min(N, Math.round(s / ds))); return { x: X[k], y: Y[k], hw: W[k], a: A[k], z: Z[k] }; };
+  return (marbleCourse.c = { X, Y, W, A, Z, N, ds, at, FIN, END: N * ds, hopEnd, zoneStart, len: cum[cum.length - 1] });
+}
+function marblePlan(race, winner) {
+  const r = prng((race.seed || 1) ^ 0x27d4eb2d), n = race.field.length, roll = r();
+  const ending = n < 3 ? 'sprint' : roll < 0.26 ? 'photo' : roll < 0.48 ? 'sprint' : roll < 0.7 ? 'comeback' : roll < 0.84 ? 'deadheat' : 'runaway';
+  const others = race.field.filter(t => t !== winner); for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+  const gaps = { photo: [1.003, 1.012, 1.028], deadheat: [1.0012, 1.018, 1.03], sprint: [1.008, 1.016, 1.026], comeback: [1.01, 1.024, 1.04], runaway: [1.06, 1.08, 1.1] }[ending];
+  const fin = new Map([[winner, 1]]); others.forEach((t, k) => fin.set(t, k < 3 ? gaps[k] + r() * 0.003 : gaps[2] + 0.008 + Math.pow(r(), 0.8) * (0.25 + Math.min(0.35, n / 2500))));
+  const M = 120, order = race.field.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const slot = new Map(order.map((t, i) => [t, i]));
+  const ps = race.field.map((t, i) => {
+    const win = t === winner, rank = win ? 0 : others.indexOf(t) + 1, f = fin.get(t);
+    let bias = (r() - 0.5) * 0.6;
+    if (ending === 'comeback') bias = win ? -0.8 : rank <= 3 ? 0.5 + r() * 0.2 : bias;
+    if (ending === 'runaway' && win) bias = 0.3;
+    if (rank <= 3 && ending !== 'comeback' && ending !== 'runaway') bias = (r() - 0.5) * 0.9;
+    const wv = [0, 1, 2].map(k => ({ a: 0.25 / (k + 1) * (0.6 + r() * 0.7), f: 1.5 + k * 1.7 + r() * 2, ph: r() * 6.283 }));
+    const sp = u => Math.max(0.12, 1 + bias * (1 - 2 * u) + wv.reduce((a, w) => a + w.a * Math.sin(u * w.f * 6.283 + w.ph), 0));
+    const tab = new Float32Array(M + 1); let acc = 0; for (let k = 1; k <= M; k++) { acc += sp((k - 0.5) / M * f) * f / M; tab[k] = acc; } for (let k = 0; k <= M; k++) tab[k] /= acc;
+    return { t, i, f, rank, tab, slot: slot.get(t), color: COLORS[i % COLORS.length], lb: (r() - 0.5) * 1.4, lw: 0.4 + r() * 0.9, lp: r() * 6.283 };
+  });
+  return { ending, ps };
+}
+const marbleFrac = (p, u) => { if (u <= 0) return 0; if (u >= p.f) return 1 + (u - p.f) * 1.5; const x = u / p.f * 120, k = Math.floor(x); return p.tab[k] + (p.tab[Math.min(120, k + 1)] - p.tab[k]) * (x - k); };
+function runMarble(el, race, winner, opts = {}) {
+  const C = marbleCourse(), n = race.field.length, dur = race.dur || 34000, mine = new Set((opts.mine || []).map(Number));
+  const { ending, ps } = marblePlan(race, winner), photoEnd = ending === 'photo' || ending === 'deadheat';
+  const nm = t => (race.names && race.names[t] ? race.names[t].name : '') || '', short = s => { const a = String(s).trim().split(/\s+/); return a.length > 1 ? a[0] + ' ' + a[a.length - 1][0] + '.' : s; };
+  const who = t => esc(short(nm(t)) || 'Ticket ' + t);
+  const LB = !((el.getBoundingClientRect().width / (el.currentCSSZoom || 1)) < 640 && !opts.fill), ALL = n <= 18, TOPN = ALL ? n : 10;
+  el.innerHTML = `<div class="gx gx-marble ${LB ? 'gx-lb' : ''}"><canvas class="gx-cv"></canvas>
+    <div class="gx-top"><span class="gx-title">🔮 Marble Run${race.of > 1 ? ` · Draw ${race.index + 1} of ${race.of}` : ''}</span><span class="gx-lap"></span>${sndBtn()}</div>
+    ${LB ? `<div class="gx-lbd"><div class="gx-lbh"><span>POS</span><span>MARBLE · NAME</span></div><div class="gx-lbr"></div>${ALL ? '' : '<div class="mr-mine"></div><div class="mr-count"></div>'}</div>` : '<div class="gx-board"></div>'}<canvas class="gx-mini mr-mini" width="150" height="270"></canvas>
+    <div class="gx-ticker"><span>The marbles are loaded into the hopper…</span></div><div class="gx-big"></div><div class="gx-podium"></div></div>`;
+  const root = el.firstElementChild, cv = root.querySelector('.gx-cv'), c = cv.getContext('2d'), big = root.querySelector('.gx-big'), tick = root.querySelector('.gx-ticker span'), lapEl = root.querySelector('.gx-lap'), pod = root.querySelector('.gx-podium');
+  const board = root.querySelector('.gx-board'), lbr = root.querySelector('.gx-lbr'), mineEl = root.querySelector('.mr-mine'), cntEl = root.querySelector('.mr-count'), mini = root.querySelector('.mr-mini'), mc = mini.getContext('2d');
+  let cw = 0, ch = 0, dpr = 1, phone = false;
+  const size = () => { cw = root.getBoundingClientRect().width / (root.currentCSSZoom || 1); phone = cw < 640 && !opts.fill; ch = opts.fill ? Math.round(el.getBoundingClientRect().height / (el.currentCSSZoom || 1)) : Math.round(cw * (phone ? 1.15 : 0.6)); root.style.height = ch + 'px'; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    if (lbr) lbr.style.setProperty('--rh', Math.max(16, Math.min(42, lbr.clientHeight / Math.max(TOPN, 6))) + 'px'); };
+  size(); const ro = new ResizeObserver(size); ro.observe(root);
+  const say = s => { if (tick.textContent === s) return; tick.textContent = s; tick.classList.remove('in'); void tick.offsetWidth; tick.classList.add('in'); };
+  // marble size + hopper packing
+  const R = n > 600 ? 5.5 : n > 300 ? 7 : n > 120 ? 8.5 : n > 40 ? 10 : 12, d = R * 2.15, hopHW = 120, perRow = Math.floor(hopHW * 2 / d), hopTop = C.hopEnd - 20;
+  for (const p of ps) { const row = Math.floor(p.slot / perRow), col = p.slot % perRow; p.s0 = Math.max(4, hopTop - row * d * 0.95); p.lh = ((col + 0.5) / perRow) * 2 - 1; }
+  // sprites
+  const spr = new Map(); const sprite = col => { if (spr.has(col)) return spr.get(col); const o = document.createElement('canvas'); o.width = o.height = 64; const x = o.getContext('2d');
+    const g = x.createRadialGradient(24, 22, 3, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(0.18, col); g.addColorStop(0.75, col); g.addColorStop(1, 'rgba(0,0,0,.85)'); x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.ellipse(23, 19, 8, 5, -0.6, 0, 7); x.fill(); spr.set(col, o); return o; };
+  const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const sOf = (p, u) => { const f = marbleFrac(p, u); return f <= 1 ? p.s0 + f * (C.FIN - p.s0) : Math.min(C.END - 30 - (p.slot % 9) * d, C.FIN + (f - 1) * 4000); };
+  const posOf = (p, s, t) => { const q = C.at(s), k = smooth((s - C.hopEnd + 40) / 160); let lr = Math.max(-0.85, Math.min(0.85, p.lb * 0.5 + 0.55 * Math.sin(t * p.lw + p.lp)));
+    if (q.z === 'split') lr = (lr < 0 ? -1 : 1) * (0.42 + 0.45 * Math.abs(lr)); if (q.z === 'spiral' || q.z === 'drop' || q.z === 'chute') lr *= 0.55;
+    const lat = (p.lh * (1 - k) + lr * k) * (q.hw - R), nx = -Math.sin(q.a), ny = Math.cos(q.a); return { x: q.x + nx * lat, y: q.y + ny * lat, z: q.z }; };
+  const cam = { x: 700, y: -160, z: 1 };
+  function drawTrack(t) {
+    const { X, Y, W, A, Z, N } = C;
+    // spiral bowl
+    c.save(); const bg = c.createRadialGradient(700, 1160, 30, 700, 1160, 315); bg.addColorStop(0, '#02040c'); bg.addColorStop(0.14, '#0b1840'); bg.addColorStop(0.9, '#1a3172'); bg.addColorStop(1, '#ffd84d');
+    c.fillStyle = bg; c.beginPath(); c.arc(700, 1160, 314, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,216,77,.8)'; c.lineWidth = 6; c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 2; for (let r = 60; r < 300; r += 34) { c.beginPath(); c.arc(700, 1160, r, 0, 7); c.stroke(); } c.restore();
+    // hopper box
+    c.fillStyle = 'rgba(255,255,255,.06)'; c.strokeStyle = 'rgba(160,200,255,.55)'; c.lineWidth = 4; c.beginPath(); c.moveTo(560, -400); c.lineTo(560, 10); c.lineTo(666, 70); c.lineTo(666, 140); c.moveTo(840, -400); c.lineTo(840, 10); c.lineTo(734, 70); c.lineTo(734, 140); c.stroke();
+    c.fillStyle = 'rgba(120,170,255,.08)'; c.fillRect(560, -400, 280, 410);
+    // track bed + rails, built from edge polylines (skipping the hopper, the spiral and the jump)
+    if (!C.paths) { C.paths = { bed: new Path2D(), l: new Path2D(), r: new Path2D() }; const runs = []; let cur = null; for (let k = 0; k <= N; k += 2) { const z = Z[k], draw = z !== 'hopper' && z !== 'spiral' && z !== 'jump'; if (draw) { if (!cur) runs.push(cur = []); cur.push(k); } else cur = null; }
+      for (const run of runs) { const L = [], Rr = []; for (const k of run) { const nx = -Math.sin(A[k]), ny = Math.cos(A[k]), w = W[k] + 6; L.push(X[k] + nx * w, Y[k] + ny * w); Rr.push(X[k] - nx * w, Y[k] - ny * w); }
+        const b = C.paths.bed; b.moveTo(L[0], L[1]); for (let i = 2; i < L.length; i += 2) b.lineTo(L[i], L[i + 1]); for (let i = Rr.length - 2; i >= 0; i -= 2) b.lineTo(Rr[i], Rr[i + 1]); b.closePath();
+        for (const [E, P2] of [[L, C.paths.l], [Rr, C.paths.r]]) { P2.moveTo(E[0], E[1]); for (let i = 2; i < E.length; i += 2) P2.lineTo(E[i], E[i + 1]); } } }
+    c.fillStyle = 'rgba(20,40,100,.9)'; c.fill(C.paths.bed);
+    for (const [P2, col] of [[C.paths.l, '#7fb2ff'], [C.paths.r, '#ff7a8f']]) { c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 9; c.stroke(P2); c.strokeStyle = col; c.lineWidth = 4; c.stroke(P2); }
+    // splitter divider + pegs
+    c.setLineDash([16, 10]); c.strokeStyle = '#ffd84d'; c.lineWidth = 5; c.beginPath(); let st = false; for (let k = 0; k <= N; k += 3) { if (Z[k] === 'split') { st ? c.lineTo(X[k], Y[k]) : c.moveTo(X[k], Y[k]); st = true; } } c.stroke(); c.setLineDash([]);
+    c.fillStyle = 'rgba(255,255,255,.75)'; for (let k = 0; k <= N; k += 22) if (Z[k] === 'pegs') { const nx = -Math.sin(A[k]), ny = Math.cos(A[k]); for (const o of [-22, 0, 22]) { c.beginPath(); c.arc(X[k] + nx * o + (k % 44 ? 11 : 0), Y[k] + ny * o, 3.2, 0, 7); c.fill(); } }
+    // jump ramps
+    c.strokeStyle = '#ffd84d'; c.lineWidth = 10; c.beginPath(); c.moveTo(640, 2222); c.lineTo(706, 2218); c.stroke(); c.beginPath(); c.moveTo(1054, 2275); c.lineTo(1110, 2280); c.stroke();
+    // finish gate
+    const fq = C.at(C.FIN), fx = fq.x, fy = fq.y; for (let i = -9; i < 9; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) & 1 ? '#111' : '#fff'; c.fillRect(fx - 7 + j * 7, fy + i * 7, 7, 7); }
+    c.fillStyle = '#e0102a'; c.fillRect(fx - 4, fy - 110, 8, 46); c.fillRect(fx - 4, fy + 64, 8, 46); c.fillStyle = '#ffd84d'; c.font = "900 24px Inter"; c.textAlign = 'center'; c.fillText('FINISH', fx, fy - 118);
+    // signs
+    const sign = (x, y, txt, col) => { c.font = "900 26px Inter"; const w = c.measureText(txt).width + 34; c.fillStyle = 'rgba(5,10,28,.85)'; c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - 22, w, 44, 12); c.fill(); c.stroke(); c.fillStyle = col; c.textBaseline = 'middle'; c.fillText(txt, x, y + 1); c.textBaseline = 'alphabetic'; };
+    sign(700, -440, 'SHEPPEY MARBLE RUN', '#ffd84d'); sign(1080, 900, '🌀 THE SWALE SPIRAL', '#7fb2ff'); sign(700, 1880, '⚡ THE SPLITTER', '#ffd84d'); sign(880, 2110, '🚀 LEYSDOWN LEAP', '#ff7a8f'); sign(760, 2470, '🏁 FINAL STRAIGHT', '#22d36b');
+  }
+  // mini map (static course + dots)
+  const mm = (() => { const o = document.createElement('canvas'); o.width = 150; o.height = 270; const x = o.getContext('2d'), sc = Math.min(140 / 1500, 260 / 3100); x.fillStyle = 'rgba(5,10,28,.85)'; x.fillRect(0, 0, 150, 270);
+    x.strokeStyle = 'rgba(160,200,255,.6)'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k <= C.N; k += 4) { const px = 5 + C.X[k] * sc, py = 5 + (C.Y[k] + 420) * sc; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); return { o, sc }; })();
+  function drawMini(P, lead) { mc.clearRect(0, 0, 150, 270); mc.drawImage(mm.o, 0, 0); const dot = (p, col, r) => { mc.fillStyle = col; mc.beginPath(); mc.arc(5 + p.x * mm.sc, 5 + (p.y + 420) * mm.sc, r, 0, 7); mc.fill(); };
+    for (let i = 0; i < P.length; i += Math.max(1, Math.floor(P.length / 150))) dot(P[i], 'rgba(255,255,255,.55)', 1.4); for (const q of P) if (mine.has(q.p.t)) dot(q, '#22d36b', 3.5); if (lead) dot(lead, '#ffd84d', 4.5); }
+  let P = [], doneShown = false, said = {}, lastLeader = null, frame = 0;
+  const rows = new Map();
+  function boardUpd(order, phase) {
+    if (!LB) { if (board) board.innerHTML = order.slice(0, phone ? 3 : 5).map((q, k) => `<div class="${phase === 'end' && k === 0 ? 'win' : ''} ${mine.has(q.p.t) ? 'mine' : ''}"><i>${k + 1}</i><b style="--c:${q.p.color}">${q.p.t}</b><span>${who(q.p.t)}</span></div>`).join(''); return; }
+    const rh = parseFloat(lbr.style.getPropertyValue('--rh')) || 24, show = order.slice(0, TOPN), keep = new Set(show.map(q => q.p.t));
+    for (const [t, r] of rows) if (!keep.has(t)) { rows.delete(t); r.style.opacity = 0; setTimeout(() => r.remove(), 400); }
+    show.forEach((q, k) => { let r = rows.get(q.p.t); if (!r) { r = document.createElement('div'); r.className = 'gx-lrow' + (mine.has(q.p.t) ? ' mine' : ''); r.innerHTML = `<i></i><b style="--c:${q.p.color}">${q.p.t}</b><span>${who(q.p.t)}</span>`; r.style.transform = `translateY(${(TOPN + 0.5) * rh}px)`; r.style.opacity = 0; lbr.appendChild(r); rows.set(q.p.t, r); void r.offsetWidth; }
+      r.style.opacity = 1; r.style.transform = `translateY(${k * rh}px)`; r.firstChild.textContent = k + 1; r.classList.toggle('lead', k === 0 && phase !== 'pre'); r.classList.toggle('win', phase === 'end' && doneShown && k === 0); r.classList.toggle('podium', phase === 'end' && doneShown && k > 0 && k < 3); });
+    if (mineEl) { const my = order.map((q, k) => ({ q, k })).filter(o => mine.has(o.q.p.t) && o.k >= TOPN).slice(0, 2); mineEl.innerHTML = my.map(o => `<div class="gx-lrow mine"><i>${o.k + 1}</i><b style="--c:${o.q.p.color}">${o.q.p.t}</b><span>Your marble</span></div>`).join(''); }
+    if (cntEl) cntEl.textContent = `${n.toLocaleString()} marbles in the run`;
+  }
+  function render(u, t, phase) {
+    frame++;
+    P = ps.map(p => { const s = phase === 'pre' ? p.s0 : sOf(p, u); const q = posOf(p, s, phase === 'pre' ? 0 : t); return { p, s, x: q.x, y: q.y, z: q.z }; });
+    const order = P.slice().sort((a, b) => (phase === 'end' || a.s >= C.FIN && b.s >= C.FIN) ? a.p.f - b.p.f : b.s - a.s), lead = order[0];
+    // camera
+    let tx, ty, tz = 1;
+    if (phase === 'pre') { tx = 700; ty = -170; tz = 0.95; }
+    else { const ls = Math.min(lead.s, C.FIN), q = C.at(Math.max(0, ls - 70)); tx = q.x; ty = q.y; if (q.z === 'spiral' || (ls > C.zoneStart('spiral') - 150 && ls < C.zoneStart('drop') + 100)) { tx = 700; ty = 1170; tz = 0.82; } if (q.z === 'hopper' || q.z === 'chute') { tx = 700; ty = Math.max(-100, q.y); } }
+    const zoomIn = photoEnd && ((phase === 'run' && u > 0.955) || (phase === 'end' && !doneShown));
+    if (zoomIn || phase === 'end') { const f = C.at(C.FIN); tx = f.x + (zoomIn ? 30 : 140); ty = f.y; tz = zoomIn ? 2.1 : 1.15; }
+    const ck = phase === 'pre' ? 1 : zoomIn ? 0.12 : 0.08; cam.x += (tx - cam.x) * ck; cam.y += (ty - cam.y) * ck; cam.z += (tz - cam.z) * (zoomIn ? 0.09 : 0.05);
+    const base = Math.min(ch / 760, cw / (phone ? 640 : 1100)), sc = base * cam.z, mid = LB && !phone ? cw * 0.635 : cw / 2;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = c.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, '#050d2a'); g.addColorStop(1, '#0a1f5c'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+    c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (mid - cam.x * sc), dpr * (ch / 2 - cam.y * sc));
+    // grid backdrop
+    c.strokeStyle = 'rgba(255,255,255,.035)'; c.lineWidth = 1; const vx0 = cam.x - mid / sc, vx1 = cam.x + (cw - mid) / sc, vy0 = cam.y - ch / 2 / sc, vy1 = cam.y + ch / 2 / sc;
+    c.beginPath(); for (let x = Math.floor(vx0 / 80) * 80; x < vx1; x += 80) { c.moveTo(x, vy0); c.lineTo(x, vy1); } for (let y = Math.floor(vy0 / 80) * 80; y < vy1; y += 80) { c.moveTo(vx0, y); c.lineTo(vx1, y); } c.stroke();
+    drawTrack(t);
+    if (phase === 'pre') { c.fillStyle = '#e0102a'; c.fillRect(640, 22, 120, 14); c.fillStyle = '#fff'; c.font = '900 13px Inter'; c.textAlign = 'center'; c.fillText('GATE', 700, 34); }
+    // marbles (visible only)
+    const pad = 30, vis = P.filter(q => q.x > vx0 - pad && q.x < vx1 + pad && q.y > vy0 - pad && q.y < vy1 + pad), rs = R * sc, labels = rs >= 7.5 && vis.length < 160;
+    vis.sort((a, b) => a.s - b.s);
+    for (const q of vis) { const jump = q.z === 'jump', rr = jump ? R * 1.25 : R; if (jump) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(q.x, q.y + 26, rr, rr * 0.4, 0, 0, 7); c.fill(); }
+      const hi = (phase === 'end' && doneShown && q.p.t === winner) || mine.has(q.p.t); if (hi) { c.fillStyle = q.p.t === winner && phase === 'end' ? 'rgba(255,216,77,.55)' : 'rgba(34,211,107,.55)'; c.beginPath(); c.arc(q.x, q.y, rr * 1.9, 0, 7); c.fill(); }
+      c.drawImage(sprite(q.p.color), q.x - rr, q.y - rr, rr * 2, rr * 2);
+      if (labels) { c.fillStyle = '#fff'; c.font = `900 ${rr * (String(q.p.t).length > 2 ? 0.78 : 0.95)}px Inter`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = rr * 0.28; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(q.p.t, q.x, q.y + 0.5); c.fillText(q.p.t, q.x, q.y + 0.5); c.textBaseline = 'alphabetic'; } }
+    if (lead && phase === 'run') { c.strokeStyle = '#ffd84d'; c.lineWidth = 3 / Math.max(0.6, sc); c.beginPath(); c.arc(lead.x, lead.y, R * 2.1, 0, 7); c.stroke(); }
+    if (frame % 3 === 0) drawMini(P, phase === 'pre' ? null : lead);
+    return order;
+  }
+  const sync = () => Date.now() + (opts.offset || 0);
+  let t0 = opts.live && race.startAt ? Date.parse(race.startAt) : (opts.instant ? sync() - dur - 12000 : sync() + 3600);
+  if (opts.live && sync() - t0 > dur + 8000) opts.instant = true;
+  const warp = photoEnd ? q => q < 0.78 ? q / 0.78 * 0.9 : 0.9 + (q - 0.78) / 0.22 * 0.1 : q => q < 0.86 ? q / 0.86 * 0.93 : 0.93 + (q - 0.86) / 0.14 * 0.07;
+  const lbl = t => `#${t}${nm(t) ? ' ' + short(nm(t)) : ''}`;
+  function comm(order, u) { const ld = order[0].p.t, z = C.at(order[0].s).z;
+    if (lastLeader !== ld && u > 0.02) { say(lastLeader === null ? `${lbl(ld)} is first out of the gate!` : u > 0.85 ? `${lbl(ld)} hits the front – what a finish!` : `${lbl(ld)} takes the lead!`); lastLeader = ld; return; }
+    if (z === 'spiral' && !said.sp) { said.sp = 1; return say(`Into the Swale Spiral – round and round they go!`); }
+    if (z === 'split' && !said.split) { said.split = 1; return say(`The Splitter! Left lane or right lane?`); }
+    if (z === 'jump' && !said.jump) { said.jump = 1; return say(`🚀 The Leysdown Leap – ${lbl(ld)} flies over!`); }
+    if (z === 'final' && !said.fin) { said.fin = 1; const gap = order[0].s - order[1].s; return say(gap < 25 ? `Neck and neck down the final straight!` : ending === 'comeback' ? `Here comes a late charge through the pack…` : ending === 'runaway' ? `${lbl(ld)} is clear – nothing can catch them!` : `Into the final straight – ${lbl(ld)} leads!`); } }
+  return new Promise(res => {
+    let lastCount = null, stop = false, lastB = 0;
+    function finish(order) { if (doneShown) return; doneShown = true; const w = race.names && race.names[winner] || {};
+      lapEl.textContent = 'FINISHED'; say(`🏆 Marble ${winner} wins${w.name ? ' – congratulations ' + w.name : ''}!`);
+      big.innerHTML = `<div class="gx-win"><small>🏆 WINNER</small><b>Marble ${winner}</b><span>${esc(w.name || '')}${w.town ? ' · ' + esc(w.town) : ''}</span>${{ photo: '<em>by a whisker! 📸</em>', deadheat: '<em>by a hair! 📸</em>', comeback: '<em>from the back of the pack!</em>', runaway: '<em>by a mile!</em>' }[ending] || ''}</div>`;
+      const top3 = ps.slice().sort((a, b) => a.f - b.f).slice(0, 3); pod.innerHTML = `<div class="gx-pod">${[1, 0, 2].map(i => top3[i] ? `<div class="pd p${i + 1}"><span class="pd-dot" style="background:${top3[i].color}">${top3[i].t}</span><b>${who(top3[i].t)}</b><i>${i + 1}</i></div>` : '').join('')}</div>`;
+      boardUpd(order, 'end'); if (!opts.instant) { Sound.fanfare(); confetti(root); } setTimeout(() => root.classList.add('podium'), opts.instant ? 0 : 2600); res(); }
+    function step() {
+      if (stop || !root.isConnected) { ro.disconnect(); return res(); }
+      const now = sync(), e = now - t0, t = now / 1000;
+      if (e < 0) { const order = render(0, t, 'pre'); if (frame % 20 === 1) boardUpd(order, 'pre'); const sec = Math.ceil(-e / 1000);
+        if (sec <= 3) { if (lastCount !== sec) { lastCount = sec; big.innerHTML = `<div class="gx-count">${sec}</div>`; Sound.beep(); } } else { big.innerHTML = `<div class="gx-wait">Gate opens in ${sec}s</div>`; }
+        lapEl.textContent = `${n.toLocaleString()} marbles`; say(`${n.toLocaleString()} marbles loaded in the hopper – one winner!`); }
+      else if (e < dur) { if (lastCount !== 0) { lastCount = 0; big.innerHTML = '<div class="gx-count go">GO!</div>'; Sound.go(); setTimeout(() => { if (big.querySelector('.go')) big.innerHTML = ''; }, 900); }
+        const u = warp(e / dur), order = render(u, t, 'run'); lapEl.textContent = `${Math.min(100, Math.round(order[0].s / C.FIN * 100))}%`;
+        if (now - lastB > 700) { lastB = now; boardUpd(order, 'run'); comm(order, u); }
+        if (photoEnd && u > 0.95 && !big.dataset.photo) { big.dataset.photo = 1; big.innerHTML = `<div class="gx-flash">📸 ${ending === 'deadheat' ? 'TOO CLOSE TO CALL!' : 'PHOTO FINISH!'}</div>`; setTimeout(() => { if (big.querySelector('.gx-flash')) big.innerHTML = ''; }, 2000); } }
+      else { const u = 1 + Math.min(0.25, (e - dur) / dur * 0.5), order = render(u, t, 'end');
+        if (!doneShown) { if (photoEnd && !opts.instant && e - dur < 2400) { if (!root.dataset.chk) { root.dataset.chk = 1; root.classList.add('flash'); setTimeout(() => root.classList.remove('flash'), 400); Sound.drum(); say('📸 Checking the photo…'); lapEl.textContent = 'PHOTO FINISH'; } } else finish(order); }
+        else if (frame % 30 === 0) boardUpd(order, 'end'); }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    el._stopRace = () => { stop = true; };
+  });
+}
 function runRace(el, race, winner, opts = {}) {
+  if (race.mode === 'marble') return runMarble(el, race, winner, opts);
   const mode = race.mode === 'race' ? 'race' : 'duck', g = geo();
   const lbl = LABEL[mode], n = race.field.length, laps = race.laps || 1, dur = race.dur || (mode === 'race' ? 6000 + laps * 13000 : 2000 + laps * 15000);
   const loop = mode === 'race' ? g.road : g.duck, intro = mode === 'race' ? g.intro.len : 0, L = loop.len, D = intro + laps * L;

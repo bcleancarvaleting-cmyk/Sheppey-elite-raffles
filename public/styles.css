@@ -2265,3 +2265,9 @@ body.fs-lock{overflow:hidden}
 .gx.podium .gx-lbd{opacity:1!important}
 .gx-win em{display:inline-block;margin-top:8px;padding:4px 14px;border-radius:99px;background:#e0102a;color:#fff;font:900 14px Inter;font-style:normal}
 .gx.flash::after{content:"";position:absolute;inset:0;background:#fff;z-index:9;pointer-events:none;animation:gxFl .4s ease forwards}@keyframes gxFl{from{opacity:.95}to{opacity:0}}
+
+/* Marble Run */
+.gx-marble .gx-lbd .mr-mine{margin-top:6px;display:flex;flex-direction:column;gap:3px}.gx-marble .mr-mine .gx-lrow{position:relative;transform:none!important;height:30px}
+.gx-marble .mr-count{margin-top:6px;text-align:center;font:800 12px Inter;color:#8fa1d6;letter-spacing:.05em}
+.gx-marble .gx-lrow{transition:transform .5s cubic-bezier(.3,.9,.3,1),opacity .35s,background .3s}
+.gx.gx-marble .mr-mini{width:120px;height:216px;border-radius:12px;border:1px solid rgba(255,255,255,.15)}
