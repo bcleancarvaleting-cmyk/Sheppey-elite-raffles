@@ -2271,3 +2271,28 @@ body.fs-lock{overflow:hidden}
 .gx-marble .mr-count{margin-top:6px;text-align:center;font:800 12px Inter;color:#8fa1d6;letter-spacing:.05em}
 .gx-marble .gx-lrow{transition:transform .5s cubic-bezier(.3,.9,.3,1),opacity .35s,background .3s}
 .gx.gx-marble .mr-mini{width:120px;height:216px;border-radius:12px;border:1px solid rgba(255,255,255,.15)}
+
+/* Marble Run – premium */
+.gx-marble .gx-lrow b{background:radial-gradient(circle at 34% 30%,#fff 0 9%,var(--c) 32%,color-mix(in srgb,var(--c) 55%,#000) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.5)}
+.gx-marble .gx-lrow u{margin-left:auto;font-size:.72em;text-decoration:none;font-weight:900;min-width:1em}.gx-marble .gx-lrow u.up{color:#22d36b}.gx-marble .gx-lrow u.dn{color:#ff4d6d}
+.gx-marble .gx-lrow.lead{box-shadow:0 0 18px rgba(255,216,77,.35)}
+.mr-prog{position:relative;flex:1;max-width:420px;height:10px;margin:0 14px;border-radius:99px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.mr-prog i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:linear-gradient(90deg,#1f5bff,#ffd84d)}
+.mr-prog em{position:absolute;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:13px;filter:drop-shadow(0 1px 2px #000)}
+.mr-prog b{position:absolute;top:50%;left:0;width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;box-shadow:0 0 10px #ffd84d}
+.mr-ban{position:absolute;left:27%;right:0;top:18%;display:grid;place-items:center;pointer-events:none;z-index:5}.gx-marble:not(.gx-lb) .mr-ban{left:0}
+.mr-ban div{display:flex;align-items:center;gap:14px;padding:10px 34px;transform:skew(-8deg);background:linear-gradient(90deg,rgba(4,8,24,0),rgba(4,8,24,.92) 15%,rgba(4,8,24,.92) 85%,rgba(4,8,24,0));border-top:3px solid var(--bc);border-bottom:3px solid var(--bc);opacity:0}
+.mr-ban span{font-size:clamp(26px,3.4vw,46px)}.mr-ban b{font:400 clamp(28px,4vw,58px) 'Russo One',Inter;color:var(--bc);letter-spacing:.03em;text-shadow:0 0 22px var(--bc)}
+.mr-ban.go div{animation:mrBan 2.2s cubic-bezier(.2,.9,.2,1) forwards}
+@keyframes mrBan{0%{opacity:0;transform:translateX(-60%) skew(-8deg)}14%{opacity:1;transform:translateX(0) skew(-8deg)}80%{opacity:1;transform:translateX(3%) skew(-8deg)}100%{opacity:0;transform:translateX(60%) skew(-8deg)}}
+.mr-intro{text-align:center;padding:22px 46px;border-radius:24px;background:linear-gradient(180deg,rgba(6,14,44,.9),rgba(3,7,22,.9));border:2px solid rgba(255,216,77,.6);box-shadow:0 0 60px rgba(31,91,255,.45);animation:drPop .7s cubic-bezier(.2,1.4,.4,1)}
+.mr-intro small{display:block;font:900 12px Inter;letter-spacing:.3em;color:#8fa1d6}.mr-intro b{display:block;font:400 clamp(44px,6vw,88px)/1 'Russo One',Inter;background:linear-gradient(180deg,#fff8d6,#ffd84d 50%,#c8961e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5));margin:6px 0}
+.mr-intro span{display:block;font:900 clamp(16px,2vw,24px) Inter;color:#fff}.mr-intro em{display:inline-block;margin-top:10px;padding:5px 16px;border-radius:99px;background:#e0102a;font:900 15px Inter;font-style:normal}
+.mr-cnt{font-family:'Russo One',Inter}
+.mr-win{display:flex;flex-direction:column;align-items:center}.mr-ball{width:96px;height:96px;margin:-70px 0 8px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 30%,#fff 0 10%,var(--c) 34%,color-mix(in srgb,var(--c) 45%,#000) 100%);box-shadow:0 0 0 4px #ffd84d,0 0 40px rgba(255,216,77,.8);animation:mrSpin 2.4s linear infinite}
+.mr-ball span{font:400 34px 'Russo One',Inter;color:#fff;text-shadow:0 2px 4px #000;animation:mrSpin 2.4s linear infinite reverse}
+.mr-dot{background:radial-gradient(circle at 34% 30%,#fff 0 10%,var(--c) 34%,color-mix(in srgb,var(--c) 45%,#000) 100%)!important}
+@keyframes mrSpin{to{transform:rotate(360deg)}}
+
+.gx-marble .gx-lbr .gx-lrow{left:2.6em;width:calc(100% - 2.6em);transition:transform .38s cubic-bezier(.3,.9,.3,1),opacity .3s,background .3s}.gx-marble .gx-lbr .gx-lrow>i{display:none}
+.gx-marble .mr-rk{position:absolute;left:0;top:0;width:2.3em;height:calc(var(--rh) - 3px);display:grid;place-items:center;font:400 clamp(11px,calc(var(--rh) * .5),18px) 'Russo One',Inter;color:#8fa1d6}.gx-marble .mr-rk.lead{color:#ffd84d}

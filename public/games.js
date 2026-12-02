@@ -346,105 +346,154 @@ function runMarble(el, race, winner, opts = {}) {
   const C = marbleCourse(), n = race.field.length, dur = race.dur || 34000, mine = new Set((opts.mine || []).map(Number));
   const { ending, ps } = marblePlan(race, winner), photoEnd = ending === 'photo' || ending === 'deadheat';
   const nm = t => (race.names && race.names[t] ? race.names[t].name : '') || '', short = s => { const a = String(s).trim().split(/\s+/); return a.length > 1 ? a[0] + ' ' + a[a.length - 1][0] + '.' : s; };
-  const who = t => esc(short(nm(t)) || 'Ticket ' + t);
+  const who = t => esc(short(nm(t)) || 'Ticket ' + t), FONT = "'Russo One', Inter, sans-serif";
   const LB = !((el.getBoundingClientRect().width / (el.currentCSSZoom || 1)) < 640 && !opts.fill), ALL = n <= 18, TOPN = ALL ? n : 10;
+  const zones = [['spiral', '🌀', 'THE SWALE SPIRAL', '#7fb2ff'], ['split', '⚡', 'THE SPLITTER', '#ffd84d'], ['jump', '🚀', 'LEYSDOWN LEAP', '#ff5a78'], ['final', '🏁', 'FINAL STRAIGHT', '#22d36b']];
   el.innerHTML = `<div class="gx gx-marble ${LB ? 'gx-lb' : ''}"><canvas class="gx-cv"></canvas>
-    <div class="gx-top"><span class="gx-title">🔮 Marble Run${race.of > 1 ? ` · Draw ${race.index + 1} of ${race.of}` : ''}</span><span class="gx-lap"></span>${sndBtn()}</div>
-    ${LB ? `<div class="gx-lbd"><div class="gx-lbh"><span>POS</span><span>MARBLE · NAME</span></div><div class="gx-lbr"></div>${ALL ? '' : '<div class="mr-mine"></div><div class="mr-count"></div>'}</div>` : '<div class="gx-board"></div>'}<canvas class="gx-mini mr-mini" width="150" height="270"></canvas>
-    <div class="gx-ticker"><span>The marbles are loaded into the hopper…</span></div><div class="gx-big"></div><div class="gx-podium"></div></div>`;
+    <div class="gx-top"><span class="gx-title">🔮 Marble Run${race.of > 1 ? ` · Draw ${race.index + 1} of ${race.of}` : ''}</span><div class="mr-prog"><i></i>${zones.map(z => `<em style="left:${(C.zoneStart(z[0]) / C.FIN * 100).toFixed(1)}%" title="${z[2]}">${z[1]}</em>`).join('')}<b></b></div><span class="gx-lap"></span>${sndBtn()}</div>
+    ${LB ? `<div class="gx-lbd"><div class="gx-lbh"><span>POS</span><span>MARBLE · NAME</span></div><div class="gx-lbr"></div>${ALL ? '' : '<div class="mr-mine"></div>'}<div class="mr-count"></div></div>` : '<div class="gx-board"></div>'}<canvas class="gx-mini mr-mini" width="150" height="270"></canvas>
+    <div class="mr-ban"></div><div class="gx-ticker"><span>The marbles are loaded into the hopper…</span></div><div class="gx-big"></div><div class="gx-podium"></div></div>`;
   const root = el.firstElementChild, cv = root.querySelector('.gx-cv'), c = cv.getContext('2d'), big = root.querySelector('.gx-big'), tick = root.querySelector('.gx-ticker span'), lapEl = root.querySelector('.gx-lap'), pod = root.querySelector('.gx-podium');
-  const board = root.querySelector('.gx-board'), lbr = root.querySelector('.gx-lbr'), mineEl = root.querySelector('.mr-mine'), cntEl = root.querySelector('.mr-count'), mini = root.querySelector('.mr-mini'), mc = mini.getContext('2d');
+  const board = root.querySelector('.gx-board'), lbr = root.querySelector('.gx-lbr'), mineEl = root.querySelector('.mr-mine'), cntEl = root.querySelector('.mr-count'), mini = root.querySelector('.mr-mini'), mc = mini.getContext('2d'), ban = root.querySelector('.mr-ban'), progI = root.querySelector('.mr-prog i'), progB = root.querySelector('.mr-prog b');
   let cw = 0, ch = 0, dpr = 1, phone = false;
   const size = () => { cw = root.getBoundingClientRect().width / (root.currentCSSZoom || 1); phone = cw < 640 && !opts.fill; ch = opts.fill ? Math.round(el.getBoundingClientRect().height / (el.currentCSSZoom || 1)) : Math.round(cw * (phone ? 1.15 : 0.6)); root.style.height = ch + 'px'; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
     if (lbr) lbr.style.setProperty('--rh', Math.max(16, Math.min(42, lbr.clientHeight / Math.max(TOPN, 6))) + 'px'); };
   size(); const ro = new ResizeObserver(size); ro.observe(root);
   const say = s => { if (tick.textContent === s) return; tick.textContent = s; tick.classList.remove('in'); void tick.offsetWidth; tick.classList.add('in'); };
+  const banner = (ico, txt, col) => { ban.innerHTML = `<div style="--bc:${col}"><span>${ico}</span><b>${txt}</b></div>`; ban.classList.remove('go'); void ban.offsetWidth; ban.classList.add('go'); try { Sound.whoosh(); } catch { } };
   // marble size + hopper packing
   const R = n > 600 ? 5.5 : n > 300 ? 7 : n > 120 ? 8.5 : n > 40 ? 10 : 12, d = R * 2.15, hopHW = 120, perRow = Math.floor(hopHW * 2 / d), hopTop = C.hopEnd - 20;
-  for (const p of ps) { const row = Math.floor(p.slot / perRow), col = p.slot % perRow; p.s0 = Math.max(4, hopTop - row * d * 0.95); p.lh = ((col + 0.5) / perRow) * 2 - 1; }
-  // sprites
-  const spr = new Map(); const sprite = col => { if (spr.has(col)) return spr.get(col); const o = document.createElement('canvas'); o.width = o.height = 64; const x = o.getContext('2d');
-    const g = x.createRadialGradient(24, 22, 3, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(0.18, col); g.addColorStop(0.75, col); g.addColorStop(1, 'rgba(0,0,0,.85)'); x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.ellipse(23, 19, 8, 5, -0.6, 0, 7); x.fill(); spr.set(col, o); return o; };
+  for (const p of ps) { const row = Math.floor(p.slot / perRow), col = p.slot % perRow; p.s0 = Math.max(4, hopTop - row * d * 0.95); p.lh = ((col + 0.5) / perRow) * 2 - 1; p.trail = []; p.z = ''; }
+  // glass marble sprites with a coloured swirl core
+  const spr = new Map(); const sprite = col => { if (spr.has(col)) return spr.get(col); const o = document.createElement('canvas'); o.width = o.height = 72; const x = o.getContext('2d');
+    const g = x.createRadialGradient(28, 26, 2, 36, 36, 34); g.addColorStop(0, '#ffffff'); g.addColorStop(0.16, col); g.addColorStop(0.7, col); g.addColorStop(1, '#05070f'); x.fillStyle = g; x.beginPath(); x.arc(36, 36, 33, 0, 7); x.fill();
+    x.save(); x.beginPath(); x.arc(36, 36, 31, 0, 7); x.clip(); x.globalAlpha = 0.55; x.strokeStyle = '#ffffff'; x.lineWidth = 5; x.beginPath(); x.moveTo(8, 50); x.bezierCurveTo(26, 20, 46, 62, 66, 26); x.stroke(); x.globalAlpha = 0.35; x.strokeStyle = '#000'; x.lineWidth = 4; x.beginPath(); x.moveTo(10, 60); x.bezierCurveTo(30, 34, 44, 70, 64, 42); x.stroke(); x.restore();
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.ellipse(25, 21, 9, 5.5, -0.65, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(47, 50, 4, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(36, 36, 33, 0, 7); x.stroke(); spr.set(col, o); return o; };
   const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const sOf = (p, u) => { const f = marbleFrac(p, u); return f <= 1 ? p.s0 + f * (C.FIN - p.s0) : Math.min(C.END - 30 - (p.slot % 9) * d, C.FIN + (f - 1) * 4000); };
   const posOf = (p, s, t) => { const q = C.at(s), k = smooth((s - C.hopEnd + 40) / 160); let lr = Math.max(-0.85, Math.min(0.85, p.lb * 0.5 + 0.55 * Math.sin(t * p.lw + p.lp)));
     if (q.z === 'split') lr = (lr < 0 ? -1 : 1) * (0.42 + 0.45 * Math.abs(lr)); if (q.z === 'spiral' || q.z === 'drop' || q.z === 'chute') lr *= 0.55;
-    const lat = (p.lh * (1 - k) + lr * k) * (q.hw - R), nx = -Math.sin(q.a), ny = Math.cos(q.a); return { x: q.x + nx * lat, y: q.y + ny * lat, z: q.z }; };
-  const cam = { x: 700, y: -160, z: 1 };
-  function drawTrack(t) {
-    const { X, Y, W, A, Z, N } = C;
-    // spiral bowl
-    c.save(); const bg = c.createRadialGradient(700, 1160, 30, 700, 1160, 315); bg.addColorStop(0, '#02040c'); bg.addColorStop(0.14, '#0b1840'); bg.addColorStop(0.9, '#1a3172'); bg.addColorStop(1, '#ffd84d');
-    c.fillStyle = bg; c.beginPath(); c.arc(700, 1160, 314, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,216,77,.8)'; c.lineWidth = 6; c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 2; for (let r = 60; r < 300; r += 34) { c.beginPath(); c.arc(700, 1160, r, 0, 7); c.stroke(); } c.restore();
-    // hopper box
-    c.fillStyle = 'rgba(255,255,255,.06)'; c.strokeStyle = 'rgba(160,200,255,.55)'; c.lineWidth = 4; c.beginPath(); c.moveTo(560, -400); c.lineTo(560, 10); c.lineTo(666, 70); c.lineTo(666, 140); c.moveTo(840, -400); c.lineTo(840, 10); c.lineTo(734, 70); c.lineTo(734, 140); c.stroke();
-    c.fillStyle = 'rgba(120,170,255,.08)'; c.fillRect(560, -400, 280, 410);
-    // track bed + rails, built from edge polylines (skipping the hopper, the spiral and the jump)
-    if (!C.paths) { C.paths = { bed: new Path2D(), l: new Path2D(), r: new Path2D() }; const runs = []; let cur = null; for (let k = 0; k <= N; k += 2) { const z = Z[k], draw = z !== 'hopper' && z !== 'spiral' && z !== 'jump'; if (draw) { if (!cur) runs.push(cur = []); cur.push(k); } else cur = null; }
-      for (const run of runs) { const L = [], Rr = []; for (const k of run) { const nx = -Math.sin(A[k]), ny = Math.cos(A[k]), w = W[k] + 6; L.push(X[k] + nx * w, Y[k] + ny * w); Rr.push(X[k] - nx * w, Y[k] - ny * w); }
-        const b = C.paths.bed; b.moveTo(L[0], L[1]); for (let i = 2; i < L.length; i += 2) b.lineTo(L[i], L[i + 1]); for (let i = Rr.length - 2; i >= 0; i -= 2) b.lineTo(Rr[i], Rr[i + 1]); b.closePath();
-        for (const [E, P2] of [[L, C.paths.l], [Rr, C.paths.r]]) { P2.moveTo(E[0], E[1]); for (let i = 2; i < E.length; i += 2) P2.lineTo(E[i], E[i + 1]); } } }
-    c.fillStyle = 'rgba(20,40,100,.9)'; c.fill(C.paths.bed);
-    for (const [P2, col] of [[C.paths.l, '#7fb2ff'], [C.paths.r, '#ff7a8f']]) { c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 9; c.stroke(P2); c.strokeStyle = col; c.lineWidth = 4; c.stroke(P2); }
-    // splitter divider + pegs
-    c.setLineDash([16, 10]); c.strokeStyle = '#ffd84d'; c.lineWidth = 5; c.beginPath(); let st = false; for (let k = 0; k <= N; k += 3) { if (Z[k] === 'split') { st ? c.lineTo(X[k], Y[k]) : c.moveTo(X[k], Y[k]); st = true; } } c.stroke(); c.setLineDash([]);
-    c.fillStyle = 'rgba(255,255,255,.75)'; for (let k = 0; k <= N; k += 22) if (Z[k] === 'pegs') { const nx = -Math.sin(A[k]), ny = Math.cos(A[k]); for (const o of [-22, 0, 22]) { c.beginPath(); c.arc(X[k] + nx * o + (k % 44 ? 11 : 0), Y[k] + ny * o, 3.2, 0, 7); c.fill(); } }
-    // jump ramps
-    c.strokeStyle = '#ffd84d'; c.lineWidth = 10; c.beginPath(); c.moveTo(640, 2222); c.lineTo(706, 2218); c.stroke(); c.beginPath(); c.moveTo(1054, 2275); c.lineTo(1110, 2280); c.stroke();
-    // finish gate
+    const lat = (p.lh * (1 - k) + lr * k) * (q.hw - R), nx = -Math.sin(q.a), ny = Math.cos(q.a); let y = q.y + ny * lat; if (q.z === 'jump') y -= 0; return { x: q.x + nx * lat, y, z: q.z }; };
+  const cam = { x: 700, y: -160, z: 1, shake: 0 };
+  // particles (sparks, landing bursts, fireworks)
+  const parts = []; const burst = (x, y, k, cols, sp = 160, life = 0.9, sz = 3) => { for (let i = 0; i < k; i++) { const a = Math.random() * 6.283, v = sp * (0.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, l: life * (0.6 + Math.random() * 0.6), L: life, c: cols[i % cols.length], s: sz * (0.6 + Math.random() * 0.8) }); } };
+  // backdrop: stars + Kingsferry Bridge silhouette (screen space, slow parallax)
+  const stars = Array.from({ length: 140 }, (_, i) => { const r = prng(i * 97 + 13); return [r(), r(), r() * 1.6 + 0.4, r() * 6.28]; });
+  // track geometry paths (cached)
+  if (!C.paths) { const { X, Y, W, A, Z, N } = C; C.paths = { bed: new Path2D(), l: new Path2D(), r: new Path2D(), mid: new Path2D() }; const runs = []; let cur = null; for (let k = 0; k <= N; k += 2) { const z = Z[k], draw = z !== 'hopper' && z !== 'spiral' && z !== 'jump'; if (draw) { if (!cur) runs.push(cur = []); cur.push(k); } else cur = null; }
+    for (const run of runs) { const L = [], Rr = []; for (const k of run) { const nx = -Math.sin(A[k]), ny = Math.cos(A[k]), w = W[k] + 6; L.push(X[k] + nx * w, Y[k] + ny * w); Rr.push(X[k] - nx * w, Y[k] - ny * w); }
+      const bd = C.paths.bed; bd.moveTo(L[0], L[1]); for (let i = 2; i < L.length; i += 2) bd.lineTo(L[i], L[i + 1]); for (let i = Rr.length - 2; i >= 0; i -= 2) bd.lineTo(Rr[i], Rr[i + 1]); bd.closePath();
+      for (const [E, P2] of [[L, C.paths.l], [Rr, C.paths.r]]) { P2.moveTo(E[0], E[1]); for (let i = 2; i < E.length; i += 2) P2.lineTo(E[i], E[i + 1]); }
+      C.paths.mid.moveTo(X[run[0]], Y[run[0]]); for (const k of run) C.paths.mid.lineTo(X[k], Y[k]); } }
+  const neon = (P2, col, t, w = 4) => { c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = col; c.globalAlpha = 0.16; c.lineWidth = w * 5; c.stroke(P2); c.globalAlpha = 0.35; c.lineWidth = w * 2.2; c.stroke(P2); c.globalAlpha = 1; c.lineWidth = w; c.stroke(P2); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = w * 0.3; c.stroke(P2);
+    if (t != null) { c.setLineDash([1, 30]); c.lineDashOffset = -t * 160; c.strokeStyle = '#fff'; c.lineWidth = w * 1.4; c.stroke(P2); c.setLineDash([]); } };
+  const sign = (x, y, ico, txt, col, t) => { c.font = `400 28px ${FONT}`; const w = c.measureText(txt).width + 70; c.save(); c.translate(x, y); c.rotate(-0.04);
+    c.fillStyle = 'rgba(4,8,24,.9)'; c.beginPath(); c.roundRect(-w / 2, -26, w, 52, 14); c.fill(); c.strokeStyle = col; c.globalAlpha = 0.25 + 0.15 * Math.sin(t * 4); c.lineWidth = 12; c.stroke(); c.globalAlpha = 1; c.lineWidth = 3; c.stroke();
+    c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 16, 2); c.font = '26px serif'; c.fillText(ico, -w / 2 + 28, 2); c.restore(); c.textBaseline = 'alphabetic'; };
+  function drawTrack(t, phase) {
+    const { X, Y, A, Z, N } = C;
+    // spiral bowl – glowing rim with chase lights and rotating swirl
+    c.save(); const bg = c.createRadialGradient(700, 1160, 20, 700, 1160, 320); bg.addColorStop(0, '#000'); bg.addColorStop(0.13, '#081236'); bg.addColorStop(0.85, '#1c3a8c'); bg.addColorStop(1, '#3b63c9');
+    c.fillStyle = bg; c.beginPath(); c.arc(700, 1160, 318, 0, 7); c.fill();
+    c.translate(700, 1160); c.rotate(t * 0.9); for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); c.strokeStyle = 'rgba(127,178,255,.12)'; c.lineWidth = 18; c.beginPath(); for (let r = 40; r < 300; r += 6) { const a = (r - 40) / 90; r === 40 ? c.moveTo(Math.cos(a) * r, Math.sin(a) * r) : c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); } c.restore();
+    const rim = new Path2D(); rim.arc(700, 1160, 318, 0, 6.2832); neon(rim, '#ffd84d', t, 6);
+    const hole = c.createRadialGradient(700, 1160, 0, 700, 1160, 46); hole.addColorStop(0, '#000'); hole.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = hole; c.beginPath(); c.arc(700, 1160, 46, 0, 7); c.fill();
+    // hopper – glass box
+    const hg = c.createLinearGradient(560, 0, 840, 0); hg.addColorStop(0, 'rgba(127,178,255,.22)'); hg.addColorStop(0.5, 'rgba(127,178,255,.05)'); hg.addColorStop(1, 'rgba(255,90,120,.2)'); c.fillStyle = hg; c.fillRect(560, -400, 280, 410);
+    const hp = new Path2D('M560 -400 L560 10 L666 70 L666 140 M840 -400 L840 10 L734 70 L734 140'); neon(hp, '#9fc4ff', null, 4);
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(575, -390, 18, 390);
+    // track bed, tube highlight, neon rails with chase lights
+    c.fillStyle = '#0f2463'; c.fill(C.paths.bed);
+    c.strokeStyle = 'rgba(120,170,255,.07)'; c.lineWidth = 56; c.lineCap = 'round'; c.stroke(C.paths.mid); c.strokeStyle = 'rgba(160,200,255,.07)'; c.lineWidth = 20; c.stroke(C.paths.mid);
+    neon(C.paths.l, '#5d9bff', t, 4); neon(C.paths.r, '#ff4d6d', t + 0.3, 4);
+    // splitter divider
+    c.setLineDash([18, 12]); c.lineDashOffset = -t * 60; c.strokeStyle = '#ffd84d'; c.lineWidth = 5; c.beginPath(); let st = false; for (let k = 0; k <= N; k += 3) { if (Z[k] === 'split') { st ? c.lineTo(X[k], Y[k]) : c.moveTo(X[k], Y[k]); st = true; } } c.stroke(); c.setLineDash([]);
+    // bumper pegs that pulse
+    for (let k = 0; k <= N; k += 22) if (Z[k] === 'pegs') { const nx = -Math.sin(A[k]), ny = Math.cos(A[k]); for (const o of [-22, 0, 22]) { const px = X[k] + nx * o + (k % 44 ? 11 : 0), py = Y[k] + ny * o, pl = 0.5 + 0.5 * Math.sin(t * 6 + k); c.fillStyle = `rgba(255,216,77,${0.15 + pl * 0.25})`; c.beginPath(); c.arc(px, py, 8, 0, 7); c.fill(); c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(px, py, 3.4, 0, 7); c.fill(); } }
+    // jump ramps + launch arrows
+    const jr = new Path2D('M630 2223 L708 2216 M1050 2276 L1118 2281'); neon(jr, '#ffd84d', null, 6);
+    c.fillStyle = `rgba(255,90,120,${0.35 + 0.3 * Math.sin(t * 8)})`; for (let i = 0; i < 3; i++) { const x = 560 + i * 26; c.beginPath(); c.moveTo(x, 2196); c.lineTo(x + 14, 2206); c.lineTo(x, 2216); c.fill(); }
+    // finish arch
     const fq = C.at(C.FIN), fx = fq.x, fy = fq.y; for (let i = -9; i < 9; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) & 1 ? '#111' : '#fff'; c.fillRect(fx - 7 + j * 7, fy + i * 7, 7, 7); }
-    c.fillStyle = '#e0102a'; c.fillRect(fx - 4, fy - 110, 8, 46); c.fillRect(fx - 4, fy + 64, 8, 46); c.fillStyle = '#ffd84d'; c.font = "900 24px Inter"; c.textAlign = 'center'; c.fillText('FINISH', fx, fy - 118);
-    // signs
-    const sign = (x, y, txt, col) => { c.font = "900 26px Inter"; const w = c.measureText(txt).width + 34; c.fillStyle = 'rgba(5,10,28,.85)'; c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - 22, w, 44, 12); c.fill(); c.stroke(); c.fillStyle = col; c.textBaseline = 'middle'; c.fillText(txt, x, y + 1); c.textBaseline = 'alphabetic'; };
-    sign(700, -440, 'SHEPPEY MARBLE RUN', '#ffd84d'); sign(1080, 900, '🌀 THE SWALE SPIRAL', '#7fb2ff'); sign(700, 1880, '⚡ THE SPLITTER', '#ffd84d'); sign(880, 2110, '🚀 LEYSDOWN LEAP', '#ff7a8f'); sign(760, 2470, '🏁 FINAL STRAIGHT', '#22d36b');
+    const arch = new Path2D(`M${fx} ${fy + 120} L${fx} ${fy - 150} M${fx} ${fy - 150} L${fx} ${fy - 150}`); neon(arch, '#e0102a', null, 6);
+    c.fillStyle = 'rgba(4,8,24,.92)'; c.beginPath(); c.roundRect(fx - 95, fy - 205, 190, 56, 14); c.fill(); c.strokeStyle = '#ffd84d'; c.lineWidth = 3; c.stroke();
+    for (let i = 0; i < 12; i++) { c.fillStyle = (Math.floor(t * 6) + i) % 2 ? '#ffd84d' : '#ff4d6d'; c.beginPath(); c.arc(fx - 85 + i * 15.5, fy - 212, 3, 0, 7); c.fill(); }
+    c.fillStyle = '#ffd84d'; c.font = `400 30px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FINISH', fx, fy - 176); c.textBaseline = 'alphabetic';
+    sign(700, -450, '🔮', 'SHEPPEY MARBLE RUN', '#ffd84d', t); sign(1090, 900, '🌀', 'THE SWALE SPIRAL', '#7fb2ff', t); sign(700, 1880, '⚡', 'THE SPLITTER', '#ffd84d', t); sign(880, 2110, '🚀', 'LEYSDOWN LEAP', '#ff5a78', t); sign(780, 2470, '🏁', 'FINAL STRAIGHT', '#22d36b', t);
+    // gate
+    if (phase === 'pre') { const gl = 0.6 + 0.4 * Math.sin(t * 6); c.fillStyle = `rgba(224,16,42,${gl})`; c.fillRect(636, 20, 128, 18); c.fillStyle = '#fff'; c.font = `400 14px ${FONT}`; c.textAlign = 'center'; c.fillText('GATE', 700, 34); }
   }
-  // mini map (static course + dots)
-  const mm = (() => { const o = document.createElement('canvas'); o.width = 150; o.height = 270; const x = o.getContext('2d'), sc = Math.min(140 / 1500, 260 / 3100); x.fillStyle = 'rgba(5,10,28,.85)'; x.fillRect(0, 0, 150, 270);
-    x.strokeStyle = 'rgba(160,200,255,.6)'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k <= C.N; k += 4) { const px = 5 + C.X[k] * sc, py = 5 + (C.Y[k] + 420) * sc; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); return { o, sc }; })();
+  // mini map
+  const mm = (() => { const o = document.createElement('canvas'); o.width = 150; o.height = 270; const x = o.getContext('2d'), sc = Math.min(140 / 1500, 260 / 3100); x.fillStyle = 'rgba(5,10,28,.88)'; x.fillRect(0, 0, 150, 270);
+    x.strokeStyle = 'rgba(160,200,255,.55)'; x.lineWidth = 2.5; x.beginPath(); for (let k = 0; k <= C.N; k += 4) { const px = 5 + C.X[k] * sc, py = 5 + (C.Y[k] + 420) * sc; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); return { o, sc }; })();
   function drawMini(P, lead) { mc.clearRect(0, 0, 150, 270); mc.drawImage(mm.o, 0, 0); const dot = (p, col, r) => { mc.fillStyle = col; mc.beginPath(); mc.arc(5 + p.x * mm.sc, 5 + (p.y + 420) * mm.sc, r, 0, 7); mc.fill(); };
-    for (let i = 0; i < P.length; i += Math.max(1, Math.floor(P.length / 150))) dot(P[i], 'rgba(255,255,255,.55)', 1.4); for (const q of P) if (mine.has(q.p.t)) dot(q, '#22d36b', 3.5); if (lead) dot(lead, '#ffd84d', 4.5); }
-  let P = [], doneShown = false, said = {}, lastLeader = null, frame = 0;
-  const rows = new Map();
+    for (let i = 0; i < P.length; i += Math.max(1, Math.floor(P.length / 150))) dot(P[i], 'rgba(255,255,255,.55)', 1.4); for (const q of P) if (mine.has(q.p.t)) dot(q, '#22d36b', 3.5); if (lead) { dot(lead, 'rgba(255,216,77,.35)', 8); dot(lead, '#ffd84d', 4.5); } }
+  let P = [], doneShown = false, said = {}, lastLeader = null, frame = 0, lastT = 0, finishBursts = 0;
+  const rows = new Map(), lastRank = new Map();
   function boardUpd(order, phase) {
     if (!LB) { if (board) board.innerHTML = order.slice(0, phone ? 3 : 5).map((q, k) => `<div class="${phase === 'end' && k === 0 ? 'win' : ''} ${mine.has(q.p.t) ? 'mine' : ''}"><i>${k + 1}</i><b style="--c:${q.p.color}">${q.p.t}</b><span>${who(q.p.t)}</span></div>`).join(''); return; }
-    const rh = parseFloat(lbr.style.getPropertyValue('--rh')) || 24, show = order.slice(0, TOPN), keep = new Set(show.map(q => q.p.t));
+    const rh = parseFloat(lbr.style.getPropertyValue('--rh')) || 24;
+    if (phase === 'run') { const B = TOPN + 6; order = order.map(q => ({ q, k: q.s + (lastRank.has(q.p.t) ? 14 * (B - Math.min(B, lastRank.get(q.p.t))) / B : 0) })).sort((a, b) => b.k - a.k).map(o => o.q); }
+    if (!lbr.querySelector('.mr-rk')) for (let k = 0; k < TOPN; k++) { const e = document.createElement('div'); e.className = 'mr-rk'; e.style.transform = `translateY(${k * rh}px)`; e.textContent = k + 1; lbr.appendChild(e); }
+    lbr.querySelectorAll('.mr-rk').forEach((e, k) => { e.style.transform = `translateY(${k * rh}px)`; e.textContent = k === 0 && phase !== 'pre' ? '👑' : k + 1; e.classList.toggle('lead', k === 0 && phase !== 'pre'); });
+    const show = order.slice(0, TOPN), keep = new Set(show.map(q => q.p.t));
     for (const [t, r] of rows) if (!keep.has(t)) { rows.delete(t); r.style.opacity = 0; setTimeout(() => r.remove(), 400); }
-    show.forEach((q, k) => { let r = rows.get(q.p.t); if (!r) { r = document.createElement('div'); r.className = 'gx-lrow' + (mine.has(q.p.t) ? ' mine' : ''); r.innerHTML = `<i></i><b style="--c:${q.p.color}">${q.p.t}</b><span>${who(q.p.t)}</span>`; r.style.transform = `translateY(${(TOPN + 0.5) * rh}px)`; r.style.opacity = 0; lbr.appendChild(r); rows.set(q.p.t, r); void r.offsetWidth; }
-      r.style.opacity = 1; r.style.transform = `translateY(${k * rh}px)`; r.firstChild.textContent = k + 1; r.classList.toggle('lead', k === 0 && phase !== 'pre'); r.classList.toggle('win', phase === 'end' && doneShown && k === 0); r.classList.toggle('podium', phase === 'end' && doneShown && k > 0 && k < 3); });
+    show.forEach((q, k) => { let r = rows.get(q.p.t); if (!r) { r = document.createElement('div'); r.className = 'gx-lrow' + (mine.has(q.p.t) ? ' mine' : ''); r.innerHTML = `<i></i><b style="--c:${q.p.color}">${q.p.t}</b><span>${who(q.p.t)}</span><u></u>`; r.style.transform = `translateY(${(TOPN + 0.5) * rh}px)`; r.style.opacity = 0; lbr.appendChild(r); rows.set(q.p.t, r); void r.offsetWidth; }
+      const was = lastRank.get(q.p.t), mv = phase === 'run' && was != null ? was - k : 0; if (mv) { const u = r.querySelector('u'); u.textContent = mv > 0 ? '▲' : '▼'; u.className = mv > 0 ? 'up' : 'dn'; clearTimeout(r._mt); r._mt = setTimeout(() => { u.textContent = ''; u.className = ''; }, 1400); }
+      r.style.opacity = 1; r.style.transform = `translateY(${k * rh}px)`; r.firstChild.textContent = k === 0 && phase !== 'pre' ? '👑' : k + 1; r.classList.toggle('lead', k === 0 && phase !== 'pre'); r.classList.toggle('win', phase === 'end' && doneShown && k === 0); r.classList.toggle('podium', phase === 'end' && doneShown && k > 0 && k < 3); });
+    order.forEach((q, k) => { if (k < TOPN + 5 || mine.has(q.p.t)) lastRank.set(q.p.t, k); else lastRank.delete(q.p.t); });
     if (mineEl) { const my = order.map((q, k) => ({ q, k })).filter(o => mine.has(o.q.p.t) && o.k >= TOPN).slice(0, 2); mineEl.innerHTML = my.map(o => `<div class="gx-lrow mine"><i>${o.k + 1}</i><b style="--c:${o.q.p.color}">${o.q.p.t}</b><span>Your marble</span></div>`).join(''); }
-    if (cntEl) cntEl.textContent = `${n.toLocaleString()} marbles in the run`;
+    if (cntEl) cntEl.textContent = `${n.toLocaleString()} marbles · 1 winner`;
   }
   function render(u, t, phase) {
-    frame++;
+    frame++; const dt = Math.min(0.05, lastT ? t - lastT : 0.016); lastT = t;
     P = ps.map(p => { const s = phase === 'pre' ? p.s0 : sOf(p, u); const q = posOf(p, s, phase === 'pre' ? 0 : t); return { p, s, x: q.x, y: q.y, z: q.z }; });
     const order = P.slice().sort((a, b) => (phase === 'end' || a.s >= C.FIN && b.s >= C.FIN) ? a.p.f - b.p.f : b.s - a.s), lead = order[0];
+    // zone events: landings, spiral exits, finish
+    if (phase !== 'pre') for (let i = 0; i < Math.min(order.length, 60); i++) { const q = order[i], pz = q.p.z; if (pz && pz !== q.z) { if (pz === 'jump') { burst(q.x, q.y, 10, ['#fff', q.p.color, '#ffd84d'], 150, 0.6, 2.5); if (i === 0) cam.shake = 9; } if (pz === 'final' && q.z === 'tray' && i < 3 && finishBursts < 3) { finishBursts++; burst(q.x, q.y, 50, ['#ffd84d', '#fff', '#ff4d6d', '#5d9bff'], 330, 1.3, 4); } } q.p.z = q.z;
+      if (q.z === 'pegs' && Math.random() < 0.05) burst(q.x, q.y, 3, ['#fff6c8'], 90, 0.35, 2); }
+    // trails for the front three + mine
+    for (const q of order.slice(0, 3)) { q.p.trail.push(q.x, q.y); if (q.p.trail.length > 28) q.p.trail.splice(0, 2); }
     // camera
     let tx, ty, tz = 1;
-    if (phase === 'pre') { tx = 700; ty = -170; tz = 0.95; }
-    else { const ls = Math.min(lead.s, C.FIN), q = C.at(Math.max(0, ls - 70)); tx = q.x; ty = q.y; if (q.z === 'spiral' || (ls > C.zoneStart('spiral') - 150 && ls < C.zoneStart('drop') + 100)) { tx = 700; ty = 1170; tz = 0.82; } if (q.z === 'hopper' || q.z === 'chute') { tx = 700; ty = Math.max(-100, q.y); } }
+    if (phase === 'pre') { tx = 700; ty = -200; tz = 0.92 + Math.sin(t * 0.6) * 0.02; }
+    else { const ls = Math.min(lead.s, C.FIN), q = C.at(Math.max(0, ls - 60)); tx = q.x; ty = q.y; tz = q.z === 'split' ? 0.95 : q.z === 'final' ? 1.12 : 1.04;
+      if (q.z === 'spiral' || (ls > C.zoneStart('spiral') - 150 && ls < C.zoneStart('drop') + 100)) { tx = 700; ty = 1170; tz = 0.82; } if (q.z === 'hopper' || q.z === 'chute') { tx = 700; ty = Math.max(-100, q.y); } }
     const zoomIn = photoEnd && ((phase === 'run' && u > 0.955) || (phase === 'end' && !doneShown));
     if (zoomIn || phase === 'end') { const f = C.at(C.FIN); tx = f.x + (zoomIn ? 30 : 140); ty = f.y; tz = zoomIn ? 2.1 : 1.15; }
-    const ck = phase === 'pre' ? 1 : zoomIn ? 0.12 : 0.08; cam.x += (tx - cam.x) * ck; cam.y += (ty - cam.y) * ck; cam.z += (tz - cam.z) * (zoomIn ? 0.09 : 0.05);
-    const base = Math.min(ch / 760, cw / (phone ? 640 : 1100)), sc = base * cam.z, mid = LB && !phone ? cw * 0.635 : cw / 2;
+    const ck = phase === 'pre' ? 1 : zoomIn ? 0.12 : 0.08; cam.x += (tx - cam.x) * ck; cam.y += (ty - cam.y) * ck; cam.z += (tz - cam.z) * (zoomIn ? 0.09 : 0.05); cam.shake *= 0.88;
+    const base = Math.min(ch / 760, cw / (phone ? 640 : 1100)), sc = base * cam.z, mid = LB && !phone ? cw * 0.635 : cw / 2, shx = (Math.random() - 0.5) * cam.shake, shy = (Math.random() - 0.5) * cam.shake;
+    // backdrop
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const g = c.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, '#050d2a'); g.addColorStop(1, '#0a1f5c'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
-    c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (mid - cam.x * sc), dpr * (ch / 2 - cam.y * sc));
-    // grid backdrop
-    c.strokeStyle = 'rgba(255,255,255,.035)'; c.lineWidth = 1; const vx0 = cam.x - mid / sc, vx1 = cam.x + (cw - mid) / sc, vy0 = cam.y - ch / 2 / sc, vy1 = cam.y + ch / 2 / sc;
-    c.beginPath(); for (let x = Math.floor(vx0 / 80) * 80; x < vx1; x += 80) { c.moveTo(x, vy0); c.lineTo(x, vy1); } for (let y = Math.floor(vy0 / 80) * 80; y < vy1; y += 80) { c.moveTo(vx0, y); c.lineTo(vx1, y); } c.stroke();
-    drawTrack(t);
-    if (phase === 'pre') { c.fillStyle = '#e0102a'; c.fillRect(640, 22, 120, 14); c.fillStyle = '#fff'; c.font = '900 13px Inter'; c.textAlign = 'center'; c.fillText('GATE', 700, 34); }
+    const g = c.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, '#030820'); g.addColorStop(0.6, '#081a4e'); g.addColorStop(1, '#14103a'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+    for (const [sx, sy, sr, ph] of stars) { const x = ((sx * cw * 1.4 - cam.x * 0.05) % (cw * 1.4) + cw * 1.4) % (cw * 1.4) - cw * 0.2, y = ((sy * ch * 1.4 - cam.y * 0.05) % (ch * 1.4) + ch * 1.4) % (ch * 1.4) - ch * 0.2; c.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2 + ph); c.fillStyle = '#cfe0ff'; c.fillRect(x, y, sr, sr); } c.globalAlpha = 1;
+    { const by = ch * 0.86 - (cam.y % 600) * 0.02, bx = -(cam.x * 0.08) % cw; c.strokeStyle = 'rgba(93,155,255,.12)'; c.lineWidth = 2; for (const ox of [bx, bx + cw]) { c.beginPath(); c.moveTo(ox, by); c.quadraticCurveTo(ox + cw * 0.25, by - ch * 0.16, ox + cw * 0.5, by); c.quadraticCurveTo(ox + cw * 0.75, by - ch * 0.16, ox + cw, by); c.stroke(); c.fillStyle = 'rgba(93,155,255,.08)'; c.fillRect(ox, by, cw, 3); } }
+    const vg = c.createRadialGradient(cw * 0.6, ch / 2, ch * 0.3, cw * 0.6, ch / 2, ch * 1.1); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (mid - cam.x * sc + shx), dpr * (ch / 2 - cam.y * sc + shy));
+    const vx0 = cam.x - mid / sc, vx1 = cam.x + (cw - mid) / sc, vy0 = cam.y - ch / 2 / sc, vy1 = cam.y + ch / 2 / sc;
+    drawTrack(t, phase);
+    // trails
+    for (const q of order.slice(0, 3)) { const tr = q.p.trail; if (tr.length < 6 || phase === 'pre') continue; c.lineCap = 'round'; for (let i = 2; i < tr.length; i += 2) { c.strokeStyle = q === lead ? 'rgba(255,216,77,' + (i / tr.length * 0.5) + ')' : 'rgba(255,255,255,' + (i / tr.length * 0.3) + ')'; c.lineWidth = R * 1.4 * i / tr.length; c.beginPath(); c.moveTo(tr[i - 2], tr[i - 1]); c.lineTo(tr[i], tr[i + 1]); c.stroke(); } }
     // marbles (visible only)
-    const pad = 30, vis = P.filter(q => q.x > vx0 - pad && q.x < vx1 + pad && q.y > vy0 - pad && q.y < vy1 + pad), rs = R * sc, labels = rs >= 7.5 && vis.length < 160;
+    const pad = 30, vis = P.filter(q => q.x > vx0 - pad && q.x < vx1 + pad && q.y > vy0 - pad && q.y < vy1 + pad), rs = R * sc, labels = rs >= 7 && vis.length < 180;
     vis.sort((a, b) => a.s - b.s);
-    for (const q of vis) { const jump = q.z === 'jump', rr = jump ? R * 1.25 : R; if (jump) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(q.x, q.y + 26, rr, rr * 0.4, 0, 0, 7); c.fill(); }
-      const hi = (phase === 'end' && doneShown && q.p.t === winner) || mine.has(q.p.t); if (hi) { c.fillStyle = q.p.t === winner && phase === 'end' ? 'rgba(255,216,77,.55)' : 'rgba(34,211,107,.55)'; c.beginPath(); c.arc(q.x, q.y, rr * 1.9, 0, 7); c.fill(); }
-      c.drawImage(sprite(q.p.color), q.x - rr, q.y - rr, rr * 2, rr * 2);
-      if (labels) { c.fillStyle = '#fff'; c.font = `900 ${rr * (String(q.p.t).length > 2 ? 0.78 : 0.95)}px Inter`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = rr * 0.28; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(q.p.t, q.x, q.y + 0.5); c.fillText(q.p.t, q.x, q.y + 0.5); c.textBaseline = 'alphabetic'; } }
-    if (lead && phase === 'run') { c.strokeStyle = '#ffd84d'; c.lineWidth = 3 / Math.max(0.6, sc); c.beginPath(); c.arc(lead.x, lead.y, R * 2.1, 0, 7); c.stroke(); }
+    for (const q of vis) { const jump = q.z === 'jump', rr = jump ? R * 1.3 : R; c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(q.x + rr * 0.25, q.y + (jump ? 30 : rr * 0.55), rr * 0.95, rr * 0.4, 0, 0, 7); c.fill();
+      const isW = phase === 'end' && doneShown && q.p.t === winner, isM = mine.has(q.p.t); if (isW || isM) { const a = 0.45 + 0.2 * Math.sin(t * 6); c.fillStyle = isW ? `rgba(255,216,77,${a})` : `rgba(34,211,107,${a})`; c.beginPath(); c.arc(q.x, q.y, rr * 2.1, 0, 7); c.fill(); }
+      c.save(); c.translate(q.x, q.y); c.rotate(q.s / R * 0.5); c.drawImage(sprite(q.p.color), -rr, -rr, rr * 2, rr * 2); c.restore();
+      if (labels) { c.fillStyle = '#fff'; c.font = `900 ${rr * (String(q.p.t).length > 2 ? 0.78 : 0.95)}px Inter`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = rr * 0.3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(q.p.t, q.x, q.y + 0.5); c.fillText(q.p.t, q.x, q.y + 0.5); c.textBaseline = 'alphabetic'; } }
+    if (lead && phase === 'run') { const pr = R * (2.2 + 0.25 * Math.sin(t * 8)); c.strokeStyle = '#ffd84d'; c.lineWidth = 3 / Math.max(0.6, sc); c.beginPath(); c.arc(lead.x, lead.y, pr, 0, 7); c.stroke(); c.globalAlpha = 0.25; c.lineWidth = 9 / Math.max(0.6, sc); c.stroke(); c.globalAlpha = 1;
+      c.font = `${Math.max(14, R * 1.6)}px serif`; c.textAlign = 'center'; c.fillText('👑', lead.x, lead.y - pr - 4); }
+    // winner spotlight + fireworks
+    if (phase === 'end' && doneShown) { const w = P.find(q => q.p.t === winner); if (w) { const sg = c.createRadialGradient(w.x, w.y, 0, w.x, w.y, 160); sg.addColorStop(0, 'rgba(255,230,140,.35)'); sg.addColorStop(1, 'rgba(255,230,140,0)'); c.fillStyle = sg; c.beginPath(); c.arc(w.x, w.y, 160, 0, 7); c.fill(); }
+      if (frame % 18 === 0 && parts.length < 600) { const f = C.at(C.FIN); burst(f.x - 200 + Math.random() * 500, f.y - 120 - Math.random() * 200, 40, [['#ffd84d', '#fff'], ['#ff4d6d', '#fff'], ['#5d9bff', '#fff'], ['#22d36b', '#ffd84d']][frame % 4], 220, 1.2, 3.5); } }
+    // particles
+    for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.l -= dt; if (q.l <= 0) { parts.splice(i, 1); continue; } q.vy += 260 * dt; q.vx *= 0.985; q.x += q.vx * dt; q.y += q.vy * dt; c.globalAlpha = Math.min(1, q.l / q.L * 1.5); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y, q.s, 0, 7); c.fill(); } c.globalAlpha = 1;
+    // vignette + photo-finish film look
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
+    if (zoomIn) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, cw, ch * 0.07); c.fillRect(0, ch * 0.93, cw, ch * 0.07); }
     if (frame % 3 === 0) drawMini(P, phase === 'pre' ? null : lead);
+    if (phase !== 'pre') { const pct = Math.min(1, lead.s / C.FIN); progI.style.width = (pct * 100).toFixed(1) + '%'; progB.style.left = (pct * 100).toFixed(1) + '%'; progB.style.background = lead.p.color; }
     return order;
   }
   const sync = () => Date.now() + (opts.offset || 0);
@@ -453,25 +502,28 @@ function runMarble(el, race, winner, opts = {}) {
   const warp = photoEnd ? q => q < 0.78 ? q / 0.78 * 0.9 : 0.9 + (q - 0.78) / 0.22 * 0.1 : q => q < 0.86 ? q / 0.86 * 0.93 : 0.93 + (q - 0.86) / 0.14 * 0.07;
   const lbl = t => `#${t}${nm(t) ? ' ' + short(nm(t)) : ''}`;
   function comm(order, u) { const ld = order[0].p.t, z = C.at(order[0].s).z;
-    if (lastLeader !== ld && u > 0.02) { say(lastLeader === null ? `${lbl(ld)} is first out of the gate!` : u > 0.85 ? `${lbl(ld)} hits the front – what a finish!` : `${lbl(ld)} takes the lead!`); lastLeader = ld; return; }
+    const zi = zones.find(q => q[0] === z); if (zi && !said[z]) { said[z] = 1; banner(zi[1], zi[2], zi[3]); }
+    if (lastLeader !== ld && u > 0.02) { say(lastLeader === null ? `${lbl(ld)} is first out of the gate!` : u > 0.85 ? `${lbl(ld)} hits the front – what a finish!` : `${lbl(ld)} takes the lead!`); if (lastLeader !== null) try { Sound.tick(); } catch { } lastLeader = ld; return; }
     if (z === 'spiral' && !said.sp) { said.sp = 1; return say(`Into the Swale Spiral – round and round they go!`); }
-    if (z === 'split' && !said.split) { said.split = 1; return say(`The Splitter! Left lane or right lane?`); }
-    if (z === 'jump' && !said.jump) { said.jump = 1; return say(`🚀 The Leysdown Leap – ${lbl(ld)} flies over!`); }
+    if (z === 'split' && !said.split2) { said.split2 = 1; return say(`The Splitter! Left lane or right lane?`); }
+    if (z === 'jump' && !said.jump2) { said.jump2 = 1; return say(`🚀 The Leysdown Leap – ${lbl(ld)} flies over!`); }
     if (z === 'final' && !said.fin) { said.fin = 1; const gap = order[0].s - order[1].s; return say(gap < 25 ? `Neck and neck down the final straight!` : ending === 'comeback' ? `Here comes a late charge through the pack…` : ending === 'runaway' ? `${lbl(ld)} is clear – nothing can catch them!` : `Into the final straight – ${lbl(ld)} leads!`); } }
   return new Promise(res => {
     let lastCount = null, stop = false, lastB = 0;
-    function finish(order) { if (doneShown) return; doneShown = true; const w = race.names && race.names[winner] || {};
+    function finish(order) { if (doneShown) return; doneShown = true; const w = race.names && race.names[winner] || {}, wp = ps.find(p => p.t === winner);
       lapEl.textContent = 'FINISHED'; say(`🏆 Marble ${winner} wins${w.name ? ' – congratulations ' + w.name : ''}!`);
-      big.innerHTML = `<div class="gx-win"><small>🏆 WINNER</small><b>Marble ${winner}</b><span>${esc(w.name || '')}${w.town ? ' · ' + esc(w.town) : ''}</span>${{ photo: '<em>by a whisker! 📸</em>', deadheat: '<em>by a hair! 📸</em>', comeback: '<em>from the back of the pack!</em>', runaway: '<em>by a mile!</em>' }[ending] || ''}</div>`;
-      const top3 = ps.slice().sort((a, b) => a.f - b.f).slice(0, 3); pod.innerHTML = `<div class="gx-pod">${[1, 0, 2].map(i => top3[i] ? `<div class="pd p${i + 1}"><span class="pd-dot" style="background:${top3[i].color}">${top3[i].t}</span><b>${who(top3[i].t)}</b><i>${i + 1}</i></div>` : '').join('')}</div>`;
+      big.innerHTML = `<div class="gx-win mr-win"><div class="mr-ball" style="--c:${wp ? wp.color : '#ffd84d'}"><span>${winner}</span></div><small>🏆 WINNER</small><b>Marble ${winner}</b><span>${esc(w.name || '')}${w.town ? ' · ' + esc(w.town) : ''}</span>${{ photo: '<em>by a whisker! 📸</em>', deadheat: '<em>by a hair! 📸</em>', comeback: '<em>from the back of the pack!</em>', runaway: '<em>by a mile!</em>' }[ending] || ''}</div>`;
+      const top3 = ps.slice().sort((a, b) => a.f - b.f).slice(0, 3); pod.innerHTML = `<div class="gx-pod">${[1, 0, 2].map(i => top3[i] ? `<div class="pd p${i + 1}"><span class="pd-dot mr-dot" style="--c:${top3[i].color}">${top3[i].t}</span><b>${who(top3[i].t)}</b><i>${i + 1}</i></div>` : '').join('')}</div>`;
       boardUpd(order, 'end'); if (!opts.instant) { Sound.fanfare(); confetti(root); } setTimeout(() => root.classList.add('podium'), opts.instant ? 0 : 2600); res(); }
     function step() {
       if (stop || !root.isConnected) { ro.disconnect(); return res(); }
       const now = sync(), e = now - t0, t = now / 1000;
       if (e < 0) { const order = render(0, t, 'pre'); if (frame % 20 === 1) boardUpd(order, 'pre'); const sec = Math.ceil(-e / 1000);
-        if (sec <= 3) { if (lastCount !== sec) { lastCount = sec; big.innerHTML = `<div class="gx-count">${sec}</div>`; Sound.beep(); } } else { big.innerHTML = `<div class="gx-wait">Gate opens in ${sec}s</div>`; }
+        if (sec <= 3) { if (lastCount !== sec) { lastCount = sec; big.innerHTML = `<div class="gx-count mr-cnt">${sec}</div>`; Sound.beep(); } }
+        else if (!big.querySelector('.mr-intro')) big.innerHTML = `<div class="mr-intro"><small>SHEPPEY ELITE RAFFLES PRESENTS</small><b>MARBLE RUN</b><span>${n.toLocaleString()} marbles · 1 winner</span><em>Gate opens in <i>${sec}</i>s</em></div>`;
+        else big.querySelector('.mr-intro i').textContent = sec;
         lapEl.textContent = `${n.toLocaleString()} marbles`; say(`${n.toLocaleString()} marbles loaded in the hopper – one winner!`); }
-      else if (e < dur) { if (lastCount !== 0) { lastCount = 0; big.innerHTML = '<div class="gx-count go">GO!</div>'; Sound.go(); setTimeout(() => { if (big.querySelector('.go')) big.innerHTML = ''; }, 900); }
+      else if (e < dur) { if (lastCount !== 0) { lastCount = 0; big.innerHTML = '<div class="gx-count go mr-cnt">GO!</div>'; Sound.go(); const g0 = C.at(C.hopEnd); burst(700, 30, 40, ['#ffd84d', '#fff', '#ff4d6d'], 260, 0.9, 3); setTimeout(() => { if (big.querySelector('.go')) big.innerHTML = ''; }, 900); }
         const u = warp(e / dur), order = render(u, t, 'run'); lapEl.textContent = `${Math.min(100, Math.round(order[0].s / C.FIN * 100))}%`;
         if (now - lastB > 700) { lastB = now; boardUpd(order, 'run'); comm(order, u); }
         if (photoEnd && u > 0.95 && !big.dataset.photo) { big.dataset.photo = 1; big.innerHTML = `<div class="gx-flash">📸 ${ending === 'deadheat' ? 'TOO CLOSE TO CALL!' : 'PHOTO FINISH!'}</div>`; setTimeout(() => { if (big.querySelector('.gx-flash')) big.innerHTML = ''; }, 2000); } }
