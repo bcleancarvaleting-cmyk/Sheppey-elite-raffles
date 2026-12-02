@@ -1,4 +1,11 @@
-{ const cm = /^\/c\/([a-f0-9]{16})\/?$/.exec(location.pathname); if (cm) history.replaceState(null, '', '/' + location.search + '#comp-' + cm[1]); }
+// Competition pages live at /c/<id> so a link copied from the address bar shows the competition's share image
+{ const cm = /^\/c\/([a-f0-9]{16})\/?$/.exec(location.pathname); if (cm && !/^#comp-/.test(location.hash)) history.replaceState(null, '', '/c/' + cm[1] + location.search + '#comp-' + cm[1]); }
+const PATHS = !!document.querySelector('base[href="/"]');
+const syncPath = () => { if (!PATHS) return; const cid = (/^#comp-([a-f0-9]{16})/.exec(location.hash) || [])[1], want = cid ? '/c/' + cid : '/';
+  if (location.pathname !== want && (cid || /^\/c\//.test(location.pathname))) try { history.replaceState(history.state, '', want + location.search + location.hash); } catch { } };
+// with <base href="/"> a plain "#..." link would reload the page when we're on /c/<id> – keep it in-page
+document.addEventListener('click', e => { if (!PATHS || e.defaultPrevented || location.pathname === '/' || e.button || e.metaKey || e.ctrlKey) return; const a = e.target.closest('a[href^="#"]'); if (!a || a.target) return;
+  e.preventDefault(); const h = a.getAttribute('href'); if (h.length > 1) location.hash = h; });
 /* Sheppey Elite Raffles – customer site */
 (function () {
 'use strict';
@@ -1889,6 +1896,7 @@ async function route() {
   if (holdActive()) return renderHold();
   closeDrawers(); clearInterval(gameTimer); clearInterval(streamTimer);
   if (playGame) { try { playGame.destroy(); } catch { } playGame = null; } // stop the last game's animations as soon as we leave it
+  syncPath();
   const h = (location.hash || '#home').slice(1);
   let sm;
   if (h === 'postal' && site.postalOn === false) { location.replace('#home'); return; }

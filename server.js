@@ -359,8 +359,7 @@ function serveIndex(req, res, compId) {
       else if (c.image && !/^data:|\.svg$/i.test(c.image)) image = c.image.startsWith('http') ? c.image : origin + '/' + c.image.replace(/^\//, '');
       url = origin + '/c/' + c.id;
     }
-    const tags = `<base href="/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="${escA(site)}"><meta property="og:title" content="${escA(title)}"><meta property="og:description" content="${escA(desc)}">
+    const tags = `<meta property="og:type" content="website"><meta property="og:site_name" content="${escA(site)}"><meta property="og:title" content="${escA(title)}"><meta property="og:description" content="${escA(desc)}">
 <meta property="og:image" content="${escA(image)}">${c && c.ogImage ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}<meta property="og:image:alt" content="${escA(title)}"><meta property="og:url" content="${escA(url)}"><meta name="twitter:card" content="summary_large_image">${c ? `\n<meta name="ser-comp" content="${c.id}">` : ''}`;
     const out = html.replace(/(href|src)="([a-z0-9-]+\.(?:css|js))"/g, `$1="$2?v=${BUILD}"`).replace('<!--OG-->', tags).replace(/<title>[^<]*<\/title>/, `<title>${escA(title)}</title>`);
     res.writeHead(200, { ...baseHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); res.end(out);
