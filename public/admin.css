@@ -312,3 +312,6 @@ body.live-mode .mainx{padding:0!important;max-width:none!important}
 .lv.big .lv-stage .lv-camslot{width:20%}
 .lv.big .fs-inner>h2,.lv.big .fs-inner>.muted,.lv.big .fs-inner>.warn{display:none}.lv.big .lv-fit>*{width:1400px}
 .mpick button.soon{opacity:.55;border-style:dashed;cursor:not-allowed}.mpick button.soon em{margin-left:4px;padding:1px 6px;border-radius:99px;background:#ffd84d;color:#1a1000;font:900 9px Inter;font-style:normal;letter-spacing:.06em}
+/* unsubscribed filter chips */
+.un-f .btn.on{background:var(--accent,#3a6bff);border-color:transparent;color:#fff}
+.un-f .btn small{opacity:.75;margin-left:4px}
