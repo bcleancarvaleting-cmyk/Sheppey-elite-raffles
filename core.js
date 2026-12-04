@@ -850,7 +850,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/site' && M === 'GET') {
         const jpd = await jpCommit(db);
         return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, flash: (() => { const t = now(), L = (db.flash || []).filter(f => !f.cancelled && Date.parse(f.endAt) > t && Date.parse(f.startAt) - t < DAY).sort((a, z) => a.startAt.localeCompare(z.startAt)); return L.slice(0, 3).map(flashPublic); })(), postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
-          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
+          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
         return ok(db.comps.filter(c => c.status !== 'hidden' && (!c.membersOnly || db.settings.clubOn)).map(c => publicComp(db, c)));
@@ -1154,7 +1154,7 @@ ${name} ${phone || ''} ${town || ''}
         c.waitlist = (c.waitlist || []).filter(x => x !== u.id); if (b.on !== false) { if (c.waitlist.length >= 2000) return err(400, 'The waiting list is full.'); c.waitlist.push(u.id); }
         return ok({ waiting: b.on !== false, count: c.waitlist.length }, { dirty: true });
       }
-      if (p === '/api/me/marketing' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); u.marketing = !!b.on; if (u.marketing) u.consentAt = u.consentAt || iso(now()); return ok({ marketing: u.marketing }, { dirty: true }); }
+      if (p === '/api/me/marketing' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); const was = !!u.marketing; u.marketing = !!b.on; if (u.marketing) { u.consentAt = u.consentAt || iso(now()); delete u.unsubAt; delete u.unsubWhy; } else if (was) { u.unsubAt = iso(now()); u.unsubWhy = 'account'; } return ok({ marketing: u.marketing }, { dirty: true }); }
       if (p === '/api/me/fav' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in to save favourites.');
         const id = str(b.compId, 16); if (!db.comps.some(c => c.id === id)) return err(404, 'Not found.');
@@ -1174,7 +1174,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/unsubscribe' && M === 'POST') {
         const u = db.users.find(x => x.id === String(b.u || '')); if (!u || !u.unsubTok || String(b.t || '') !== u.unsubTok) return err(400, 'This unsubscribe link isn’t valid.');
-        const was = !!u.marketing; u.marketing = false; u.unsubAt = iso(now()); return ok({ ok: true, was, email: u.email.replace(/^(.).*(@.*)$/, '$1•••$2') }, { dirty: true });
+        const was = !!u.marketing; u.marketing = false; u.unsubAt = iso(now()); u.unsubWhy = u.suppressed || 'link'; return ok({ ok: true, was, email: u.email.replace(/^(.).*(@.*)$/, '$1•••$2') }, { dirty: true });
       }
       if (p === '/api/hold/notify' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Log in or register so we know who to tell.'); u.holdNotify = true; return ok({ ok: true });
@@ -1561,8 +1561,11 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/admin/marketing' && M === 'GET') {
         const aud = db.users.filter(mkOk).length;
         return ok({ audience: aud, total: db.users.length, importedOff: db.users.filter(u => u.imported && !u.unsubAt && !u.imported.claimedAt && !u.marketing).length, from: s.emailFrom || '', siteUrl: s.siteUrl || '', categories: s.categories || [], clubOn: !!s.clubOn, clubName: s.clubName || 'Elite Club', comps: db.comps.filter(c => ['live', 'scheduled'].includes(c.status)).map(c => ({ id: c.id, title: c.title, image: c.image, price: c.price, type: c.type })),
-          campaigns: (db.campaigns || []).slice(0, 30).map(c => ({ id: c.id, kind: c.kind || 'marketing', subject: c.subject, at: c.at, sendAt: c.sendAt || null, audience: c.audience ? audienceLabel(c.audience) : '', by: c.by, total: c.total, sent: c.sent, failed: c.failed, status: c.status })) });
+          campaigns: (db.campaigns || []).slice(0, 30).map(c => ({ id: c.id, kind: c.kind || 'marketing', subject: c.subject, at: c.at, sendAt: c.sendAt || null, audience: c.audience ? audienceLabel(c.audience) : '', by: c.by, total: c.total, sent: c.sent, failed: c.failed, status: c.status })),
+          unsubscribed: db.users.filter(u => !u.marketing && (u.unsubAt || u.suppressed)).map(u => ({ id: u.id, name: fullName(u), email: u.email, town: u.address?.town || '', at: u.unsubAt || null, why: u.suppressed || u.unsubWhy || 'link' })).sort((a, z) => String(z.at || '').localeCompare(String(a.at || ''))),
+          suppSync: db.suppSync ? { at: db.suppSync.at || null, total: db.suppSync.total || 0, matched: db.suppSync.matched || 0, error: db.suppSync.error || '', wanted: !!db.suppSyncWanted } : (db.suppSyncWanted ? { wanted: true } : null) });
       }
+      if (p === '/api/admin/marketing/sync' && M === 'POST') { db.suppSyncWanted = true; log('synced Resend bounces', 'manual sync requested'); return ok({ ok: true }, { dirty: true }); }
       if (p === '/api/admin/marketing/count' && M === 'POST') return ok({ n: audienceOf(db, b.audience || {}).length, label: audienceLabel(b.audience || {}) });
       if ((m = /^\/api\/admin\/marketing\/([a-f0-9]{16})\/cancel$/.exec(p)) && M === 'POST') {
         const c = (db.campaigns || []).find(x => x.id === m[1]); if (!c || c.status !== 'scheduled') return err(400, 'Only scheduled emails can be cancelled.');
@@ -2341,6 +2344,7 @@ ${name} ${phone || ''} ${town || ''}
         if ('privacyPolicy' in b) s.privacyPolicy = text(b.privacyPolicy, 30000);
         const bankBefore = [s.accountName, s.sortCode, s.accountNumber].join('|');
         const keys = ['siteName', 'tagline', 'siteUrl', 'emailFrom', 'contactEmail', 'bankName', 'accountName', 'sortCode', 'accountNumber', 'postalAddress', 'facebookUrl', 'facebookGroupName'];
+        if ('metaPixelId' in b) { const v = str(b.metaPixelId, 30).replace(/\s/g, ''); if (v && !/^\d{6,20}$/.test(v)) return err(400, 'Meta Pixel ID should be just the number, e.g. 1234567890123456.'); s.metaPixelId = v; }
         for (const k of keys) if (k in b) s[k] = str(b[k], 300);
         if ('bankNote' in b) s.bankNote = str(b.bankNote, 300); if ('bankNoteOn' in b) s.bankNoteOn = b.bankNoteOn === true || b.bankNoteOn === 'true' || b.bankNoteOn === 'on';
         if (bankBefore.replace(/\|/g, '') && [s.accountName, s.sortCode, s.accountNumber].join('|') !== bankBefore) { s.bankChangedAt = iso(now()); log('changed bank details', `${s.accountName} ${s.sortCode} ••••${String(s.accountNumber || '').slice(-4)}`);

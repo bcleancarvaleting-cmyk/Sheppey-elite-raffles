@@ -285,8 +285,39 @@ async function sendCampaigns() {
   }
 }
 
+// ---------- Resend bounces + spam reports → switch marketing off on the site ----------
+// Reads Resend's suppression list (hard bounces, spam complaints, manual blocks) every 6 hours, or when an admin presses "Sync now".
+let syncingSupp = false;
+async function syncSuppressions() {
+  if (syncingSupp) return; syncingSupp = true;
+  const st = db.suppSync = db.suppSync || {}; delete db.suppSyncWanted;
+  try {
+    if (!RESEND_API_KEY) { st.error = 'Resend API key not set'; st.at = new Date().toISOString(); save(); return; }
+    const list = []; let after = '';
+    for (let page = 0; page < 50; page++) {
+      const r = await fetch('https://api.resend.com/suppressions?limit=100' + (after ? '&after=' + encodeURIComponent(after) : ''), { headers: { Authorization: 'Bearer ' + RESEND_API_KEY } });
+      if (!r.ok) { st.error = r.status === 401 || r.status === 403 ? `Resend said no (${r.status}) – the API key needs “Full access” to read the suppression list` : 'Resend ' + r.status; st.at = new Date().toISOString(); save(); return; }
+      const j = await r.json(); const d = Array.isArray(j.data) ? j.data : [];
+      list.push(...d); if (!j.has_more || !d.length) break; after = d[d.length - 1].id;
+      await new Promise(res => setTimeout(res, 400));
+    }
+    const byEmail = new Map(db.users.map(u => [String(u.email || '').toLowerCase(), u]));
+    let changed = 0;
+    for (const x of list) {
+      const u = byEmail.get(String(x.email || '').toLowerCase()); if (!u) continue;
+      const why = ['bounce', 'complaint', 'manual'].includes(x.origin) ? x.origin : 'manual';
+      if (u.suppressed !== why || u.marketing) { if (u.marketing) changed++; u.suppressed = why; u.marketing = false; u.unsubAt = u.unsubAt || x.created_at || new Date().toISOString(); u.unsubWhy = why; }
+    }
+    // addresses Resend no longer blocks: clear the flag (they stay unsubscribed until they opt back in)
+    const live = new Set(list.map(x => String(x.email || '').toLowerCase()));
+    for (const u of db.users) if (u.suppressed && !live.has(String(u.email || '').toLowerCase())) delete u.suppressed;
+    Object.assign(st, { at: new Date().toISOString(), total: list.length, matched: db.users.filter(u => u.suppressed).length, changed, error: '' }); save();
+  } catch (e) { st.error = 'Couldn’t reach Resend'; st.at = new Date().toISOString(); save(); }
+  finally { syncingSupp = false; }
+}
+
 // ---------- http helpers ----------
-const CSP = "default-src 'self'; script-src 'self' https://pay.dnapayments.com https://test-pay.dnapayments.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.dnapayments.com https://api.drand.sh https://api2.drand.sh https://api3.drand.sh https://drand.cloudflare.com; frame-src https://*.dnapayments.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.dnapayments.com; object-src 'none'";
+const CSP = "default-src 'self'; script-src 'self' https://pay.dnapayments.com https://test-pay.dnapayments.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://www.facebook.com; connect-src 'self' https://www.facebook.com https://connect.facebook.net https://*.dnapayments.com https://api.drand.sh https://api2.drand.sh https://api3.drand.sh https://drand.cloudflare.com; frame-src https://*.dnapayments.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.dnapayments.com; object-src 'none'";
 function baseHeaders(req) {
   const h = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'Content-Security-Policy': CSP, 'Cross-Origin-Opener-Policy': 'same-origin' };
@@ -426,6 +457,7 @@ async function handle(req, res) {
 bootstrapAdmin().then(() => {
   setInterval(() => { try { if (app.housekeeping(db)) save(); backup(); } catch (e) { console.error(e); } if (db.emails.some(e => e.status === 'queued') || (db.campaigns || []).some(c => c.status === 'sending')) sendQueued(); }, 60e3);
   setInterval(() => { if ((db.campaigns || []).some(c => c.status === 'sending')) sendQueued(); }, 15e3);
+  setInterval(() => { const last = Date.parse(db.suppSync?.at || 0) || 0; if (db.suppSyncWanted || Date.now() - last > 6 * 3600e3) syncSuppressions(); }, 20e3);
   backup();
   const srv = http.createServer((req, res) => {
     handle(req, res).catch(e => { if (e.code !== 413 && e.code !== 400) console.error(e); if (!res.headersSent) json(req, res, e.code || 500, { error: e.code ? e.message : 'Something went wrong.' }); });
