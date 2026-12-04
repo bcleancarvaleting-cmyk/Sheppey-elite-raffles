@@ -49,11 +49,35 @@ let basket = [];
 try { basket = JSON.parse(localStorage.getItem(BKEY)) || []; } catch { basket = []; }
 let bSync = null;
 const saveBasket = () => { try { localStorage.setItem(BKEY, JSON.stringify(basket)); } catch {} setTimeout(() => { try { hqAll(); bbar(); } catch {} }, 0); clearTimeout(bSync); bSync = setTimeout(() => { if (me) api('/api/me/basket', { items: basket.map(b => ({ compId: b.compId, qty: b.qty })) }).catch(() => {}); }, 1500); renderTop(); const c = document.querySelector('.icon-btn.cart.has'); if (c) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } };
+// ---------- Meta Pixel – loads only after the visitor accepts cookies ----------
+const CKEY = 'ser-cookies'; let pxOn = false;
+function pxLoad(id) {
+  if (pxOn || !/^\d{6,20}$/.test(String(id || ''))) return; pxOn = true;
+  const f = window; if (!f.fbq) { const n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = true; n.version = '2.0'; n.queue = []; }
+  const t = document.createElement('script'); t.async = true; t.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(t);
+  fbq('init', String(id)); fbq('track', 'PageView');
+}
+function trackOrder(r) { const o = r && (r.pending || r.paidByCredit || r.free); if (o) track('Purchase', { value: +((o.total || 0) / 100).toFixed(2), currency: 'GBP', content_type: 'product', order_id: o.ref || o.id }); }
+function track(ev, p) { try { if (pxOn && window.fbq) fbq('track', ev, p || {}); } catch { } }
+function cookieChoice() { try { return localStorage.getItem(CKEY); } catch { return null; } }
+function cookieBar(force) {
+  if (!site || !site.metaPixelId) return;
+  const c = cookieChoice(); if (c === 'yes' && !force) return pxLoad(site.metaPixelId); if (c === 'no' && !force) return;
+  let b = document.getElementById('ckBar'); if (b) return; b = document.createElement('div'); b.id = 'ckBar'; b.className = 'ck-bar'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Cookies');
+  b.innerHTML = `<p>🍪 We use cookies to see which ads bring people to the site (Meta Pixel). Is that OK? <a href="#privacy">Privacy policy</a></p><div><button class="btn ghost" data-ck="no">No thanks</button><button class="btn" data-ck="yes">Accept</button></div>`;
+  b.onclick = e => { const k = e.target.closest('[data-ck]'); if (!k) return; try { localStorage.setItem(CKEY, k.dataset.ck); } catch { } b.remove(); if (k.dataset.ck === 'yes') pxLoad(site.metaPixelId); else if (pxOn) location.reload(); };
+  document.body.appendChild(b);
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-cookies]')) { e.preventDefault(); cookieBar(true); } });
+window.addEventListener('hashchange', () => track('PageView'));
+
 function addToBasket(compId, qty, tickets) {
   const it = basket.find(x => x.compId === compId);
   const row = tickets && tickets.length ? { compId, qty: tickets.length, tickets: tickets.slice().sort((a, b) => a - b) } : { compId, qty };
   if (it) Object.assign(it, row, tickets && tickets.length ? {} : { tickets: undefined }); else basket.push(row);
   saveBasket();
+  const c = (typeof comps !== 'undefined' && comps || []).find(x => x.id === compId);
+  track('AddToCart', { content_ids: [compId], content_type: 'product', content_name: c ? c.title : undefined, num_items: row.qty, value: c ? +(c.price * row.qty / 100).toFixed(2) : undefined, currency: 'GBP' });
 }
 const basketCount = () => basket.reduce((a, x) => a + x.qty, 0);
 
@@ -98,7 +122,7 @@ function setNav(key) { $$('#quicknav a').forEach(a => a.classList.toggle('on', a
 // ---------- loading ----------
 async function loadSite() {
   try {
-    site = await api('/api/site'); document.body.classList.toggle('no-postal', site.postalOn === false); setTimeout(flashBar, 0);
+    site = await api('/api/site'); document.body.classList.toggle('no-postal', site.postalOn === false); setTimeout(flashBar, 0); setTimeout(cookieBar, 1200);
     $('#fTerms').textContent = site.terms || '';
     $('#fContact').innerHTML = site.contactEmail ? `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>` : '';
   } catch {}
@@ -1199,7 +1223,7 @@ function wirePick(c, d, maxQ) {
   $('#buyBtn').onclick = async () => {
     const tickets = [...picks].sort((a, b) => a - b);
     if (free) {
-      const go = async () => { $('#buyBtn').disabled = true; try { const r2 = await api('/api/checkout', { items: [{ compId: c.id, qty: tickets.length, tickets }], useCredit, useCash }); lastCheckout = r2; await loadMe(); location.hash = 'checkout'; } catch (e) { toast(e.message, true); $('#buyBtn').disabled = false; if (e.data?.taken) viewComp(c.id); } };
+      const go = async () => { $('#buyBtn').disabled = true; try { const r2 = await api('/api/checkout', { items: [{ compId: c.id, qty: tickets.length, tickets }], useCredit, useCash }); lastCheckout = r2; trackOrder(r2); await loadMe(); location.hash = 'checkout'; } catch (e) { toast(e.message, true); $('#buyBtn').disabled = false; if (e.data?.taken) viewComp(c.id); } };
       if (!me) { pendingAction = go; return authDialog('register', 'Register to claim your free entries'); }
       return go();
     }
@@ -1247,7 +1271,7 @@ function wireBuy(c, d, maxQ, qty) {
     if (c.type === 'free') {
       const go = async () => {
         $('#buyBtn').disabled = true;
-        try { const r2 = await api('/api/checkout', { items: [{ compId: c.id, qty }], useCredit, useCash }); lastCheckout = r2; await loadMe(); location.hash = 'checkout'; }
+        try { const r2 = await api('/api/checkout', { items: [{ compId: c.id, qty }], useCredit, useCash }); lastCheckout = r2; trackOrder(r2); await loadMe(); location.hash = 'checkout'; }
         catch (e) { toast(e.message, true); $('#buyBtn').disabled = false; if (e.data?.appOnly) installDialog('This competition is app-exclusive. Download the app to enter it.'); if (e.data?.excluded || e.data?.limit) location.hash = 'account-safe'; }
       };
       if (!me) { pendingAction = go; return authDialog('register', 'Register to claim your free entries'); }
@@ -1364,7 +1388,7 @@ async function checkout() {
   if (!me) { closeDrawers(); pendingAction = checkout; return authDialog('register', 'Register or log in to check out'); }
   const btn = $('#checkoutBtn'); if (btn) btn.disabled = true;
   try {
-    const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined });
+    const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined }); trackOrder(r);
     basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout';
   } catch (e) {
     toast(e.message, true); if (btn) btn.disabled = false;
@@ -1815,7 +1839,7 @@ function authDialog(mode, subtitle) {
       if (reg) await api('/api/auth/register', { first: $('#aF').value, last: $('#aL').value, email: $('#aE').value, phone: $('#aP').value, password: $('#aPw').value,
         address: { line1: $('#aA1').value, town: $('#aT').value, postcode: $('#aPc').value }, over18: $('#a18').checked, consent: $('#aCons').checked, marketing: $('#aMk').checked, ref: (() => { try { return localStorage.getItem('ser_ref') || undefined; } catch { return undefined; } })() }).then(r => { lastDevVerify = r.devVerify; return r; });
       else await api('/api/auth/login', { email: $('#aE').value, password: $('#aPw').value });
-      await loadMe(); closeDlg(); toast(reg ? `Welcome ${me.user.first}! 🎉` : `Welcome back ${me.user.first}`); maybeAskNotify();
+      await loadMe(); closeDlg(); if (reg) track('CompleteRegistration', { status: true }); toast(reg ? `Welcome ${me.user.first}! 🎉` : `Welcome back ${me.user.first}`); maybeAskNotify();
       renderVerifyBar();
       const act = pendingAction; pendingAction = null;
       if (act) await act(); else route();
@@ -1912,7 +1936,7 @@ async function route() {
     if (iw) { history.replaceState(null, '', '#play-' + iw.id); return viewPlay(iw.id, m[1]); } }
   if ((m = /^payfail-([A-Z0-9-]+)$/.exec(h))) return viewPayFail(m[1]);
   if ((m = /^(paid|payfail)-([A-Z0-9-]+)$/.exec(h))) { history.replaceState(null, '', '#account-tickets'); toast(m[1] === 'paid' ? 'Thanks – we\u2019re confirming your card payment' : 'Card payment didn\u2019t go through – you can still pay by bank transfer', m[1] !== 'paid'); return viewAccount('tickets'); }
-  if ((m = /^comp-([a-f0-9]{16})$/.exec(h))) return viewComp(m[1]);
+  if ((m = /^comp-([a-f0-9]{16})$/.exec(h))) { const vc = (comps || []).find(x => x.id === m[1]); if (vc) track('ViewContent', { content_ids: [vc.id], content_type: 'product', content_name: vc.title, value: +((vc.price || 0) / 100).toFixed(2), currency: 'GBP' }); return viewComp(m[1]); }
   if ((m = /^proof-([a-f0-9]{16})$/.exec(h))) return viewProof(m[1]);
   if (h === 'checkout') return viewCheckout();
   if (h === 'charity') return viewCharity();
