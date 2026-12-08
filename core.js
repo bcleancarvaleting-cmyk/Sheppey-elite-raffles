@@ -26,7 +26,7 @@
     facebookUrl: '',
     dcmsCode: true,
     gameSeason: 'standard', gameThemes: null, // instant-win game styles (Game Centre); null = built-in defaults
-    bankDiscount: 1.25, // % off whatever is paid by bank transfer (0 = off)
+    bankDiscount: 2, // % off whatever is paid by bank transfer (0 = off)
     strikesOn: true, strikeLimit: 5, strikeBanDays: 7, strikeExpiryDays: 90, // unpaid-order strikes
     quickAddTarget: 750, // quick add starts at about this much per prize (pence)
     birthdayOn: false, birthdayCredit: 100, remindersOn: true, uniquePence: false,
@@ -1294,6 +1294,10 @@ ${name} ${phone || ''} ${town || ''}
         const o = db.orders.find(x => x.id === str(b.orderId, 20) && x.userId === u.id && x.status === 'pending');
         if (!o) return err(404, 'Order not found or already paid.');
         if (o.bankDisc) { undoBankDisc(o); o.cardNoDisc = true; } // the bank-transfer saving doesn't apply to card payments
+        if (cardProvider(s) === 'cashflows') {
+          try { const r = await h.cfStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await cfConfig(db) }); o.cf = { jobRef: r.jobRef, payRef: r.payRef, at: iso(now()) }; return ok({ redirect: r.redirect }, { dirty: true }); }
+          catch (e) { console.warn('Cashflows start failed:', e.message); return err(502, 'Card payment couldn\u2019t start – please try again or pay by bank transfer.'); }
+        }
         try { return ok(await h.dnaStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await dnaConfig(db) })); }
         catch (e) { return err(502, 'Card payment couldn\u2019t start – please try again or pay by bank transfer.'); }
       }
@@ -1303,6 +1307,37 @@ ${name} ${phone || ''} ${town || ''}
         if (o.status === 'confirmed') return ok({ status: 'confirmed' });
         const released = o.cardOnly && !(o.card && o.card.verified) ? (failOrder(db, o, 'card-abandoned') || (o.status === 'cancelled' && /^card-/.test(o.cancelReason || ''))) : false;
         return ok({ status: o.status, released, cardOnly: !!o.cardOnly, items: o.items.map(i => ({ compId: i.compId, qty: i.paidQty || i.qty })) }, { dirty: true });
+      }
+      // ---- Cashflows: result is always confirmed by a signed lookup with Cashflows itself, never from what the browser or webhook says
+      const CF_FAIL = /^(failed|cancel|declin|reject|expire|error|refus)/i;
+      async function cfApply(db, o) {
+        if (!o || !o.cf) return { state: 'unknown' };
+        if (o.status === 'confirmed' && o.card && o.card.verified) return { state: 'paid' };
+        const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
+        let r; try { r = await h.cfRetrieve(cfg, o.cf.jobRef, o.cf.payRef); } catch (e) { console.warn('Cashflows lookup failed:', e.message); return { state: 'unknown' }; }
+        o.cf.status = r.status; o.cf.checkedAt = iso(now());
+        const mark = extra => { o.card = { ...(o.card || {}), at: iso(now()), provider: 'cashflows', status: r.status, ...extra }; };
+        if (/^paid$/i.test(r.status)) {
+          const due = (o.due ?? o.total) / 100; mark({ reported: true });
+          if (Math.abs(Number(r.amount) - due) > 0.001) { o.card.problem = `Cashflows says paid but the amount (${r.amount}) doesn\u2019t match the order (${due.toFixed(2)})`; return { state: 'problem' }; }
+          if (o.status === 'cancelled' && /^card-/.test(o.cancelReason || '')) o.status = 'expired';
+          if (!['pending', 'expired'].includes(o.status)) { o.card.problem = `Payment arrived but the order is ${o.status} – check in Cashflows and refund or reopen`; return { state: 'problem' }; }
+          if (o.status === 'expired') { const e = reallocate(db, o); if (e) { o.card.problem = e; return { state: 'problem' }; } }
+          clearStrike(db, o); o.status = 'confirmed'; o.confirmedAt = iso(now()); o.confirmedBy = 'Cashflows'; const cu = db.users.find(x => x.id === o.userId); if (cu) emailConfirmed(db, cu, o); settleInstant(db); jackpotSweep(db);
+          o.card.reported = true; o.card.verified = true; return { state: 'paid' };
+        }
+        if (CF_FAIL.test(r.status)) { mark({ reported: false }); if (o.status === 'pending' && o.cardOnly) failOrder(db, o, 'card-declined'); return { state: 'failed' }; }
+        return { state: 'pending' };
+      }
+      if (p === '/api/pay/cashflows/callback' && M === 'POST') {
+        const jr = str(b.paymentJobReference, 40), o = jr && db.orders.find(x => x.cf && x.cf.jobRef === jr);
+        if (o) { if (b.paymentReference && !o.cf.payRef) o.cf.payRef = str(b.paymentReference, 40); await cfApply(db, o); }
+        return ok({ paymentJobReference: jr, paymentReference: str(b.paymentReference, 40) }, { dirty: true });
+      }
+      if (p === '/api/pay/check' && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const o = db.orders.find(x => x.ref === str(b.ref, 20) && x.userId === u.id); if (!o) return err(404, 'Order not found.');
+        const r = await cfApply(db, o); return ok({ state: r.state, status: o.status }, { dirty: true });
       }
       if (p === '/api/pay/dna/callback' && M === 'POST') {
         const o = db.orders.find(x => x.ref === str(b.invoiceId, 20)); if (!o) return ok({ ok: true });
@@ -2295,7 +2330,7 @@ ${name} ${phone || ''} ${town || ''}
         return ok({ on: !!s.levelsOn, tiers: T, month: monthName(key), rows: rows.slice(0, 100), counts: T.map(t => ({ name: t.name, n: rows.filter(r => r.level === t.name).length })), owed: rows.reduce((a, r) => a + r.cashback, 0), creditOut: db.users.reduce((a, u) => a + (u.credit || 0), 0),
           paid: (db.levelPayouts || []).slice(-100).reverse().map(x => ({ ...x, monthName: monthName(x.month), user: userBrief(db, x.userId) })) });
       }
-      if (p === '/api/admin/settings' && M === 'GET') { const { dna, ...rest } = s; return ok({ ...rest, dnaConfigured: dnaKeysSet(s), dnaFromEnv: !!h.dnaEnv, cardLive: cardLive(s) }); }
+      if (p === '/api/admin/settings' && M === 'GET') { const { dna, cashflows, ...rest } = s; return ok({ ...rest, cashflowsSaved: !!(cashflows && cashflows.secretEnc), cardProvider: cardProvider(s), dnaConfigured: dnaKeysSet(s), dnaFromEnv: !!h.dnaEnv, cardLive: cardLive(s) }); }
       // ---- DNA Payments keys (owner only). The secret is encrypted at rest and never sent back to the browser.
       if (p === '/api/admin/hold' && M === 'GET') return ok({ waiting: db.users.filter(u => u.holdNotify).length, defaults: HOLD_DEFAULTS });
       if (p === '/api/admin/hold/preview' && M === 'POST') {
@@ -2328,7 +2363,7 @@ ${name} ${phone || ''} ${town || ''}
         if (b.clear) { delete s.dna; s.cardPayments = false; log('removed DNA Payments keys', 'card payments switched off'); return ok({ ok: true }); }
         if ('clientId' in b) d.clientId = str(b.clientId, 120); if ('terminalId' in b) d.terminalId = str(b.terminalId, 60); if ('test' in b) d.test = b.test !== false;
         if (b.secret) { const sec = String(b.secret).trim().slice(0, 300); d.secretEnc = await h.encrypt(sec); d.secretHint = '••••' + sec.slice(-4); }
-        d.savedAt = iso(now()); d.testOk = null; s.dna = d; if ('cardPayments' in b) s.cardPayments = !!b.cardPayments && dnaKeysSet(s);
+        d.savedAt = iso(now()); d.testOk = null; s.dna = d; if ('cardPayments' in b) s.cardPayments = !!b.cardPayments && keysSet(s);
         log('updated DNA Payments keys', `${d.test !== false ? 'TEST' : 'LIVE'} terminal ${d.terminalId || '—'}${'cardPayments' in b ? ' · card payments ' + (s.cardPayments ? 'ON' : 'off') : ''}`);
         return ok({ ok: true, live: cardLive(s) });
       }
@@ -2338,6 +2373,32 @@ ${name} ${phone || ''} ${town || ''}
         let okT = false, why = ''; try { okT = await h.dnaTest(await dnaConfig(db)); } catch (e) { why = String(e.message || e).slice(0, 120); }
         if (s.dna) { s.dna.testedAt = iso(now()); s.dna.testOk = okT; } log('tested DNA Payments connection', okT ? 'OK' : 'failed ' + why);
         return okT ? ok({ ok: true }) : err(400, `DNA didn't accept these keys${why ? ' (' + why + ')' : ''}. Check the Client ID, Secret, Terminal ID and test/live setting.`);
+      }
+      // ---- Cashflows account details (owner only). Saved encrypted; the secret never goes back to the browser.
+      // Taking payments through Cashflows is not switched on yet – this only stores the details until the connection is finished.
+      if (p === '/api/admin/cashflows' && M === 'GET') {
+        if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can see payment details.');
+        const d = s.cashflows || {}; return ok({ provider: cardProvider(s), cardPayments: !!s.cardPayments, live: cardLive(s), testedAt: d.testedAt || null, testOk: d.testOk ?? null, configId: d.configId || '', merchantId: d.merchantId || '', secretSet: !!d.secretEnc, secretHint: d.secretHint || '', test: d.test !== false, savedAt: d.savedAt || null, notes: d.notes || '' });
+      }
+      if (p === '/api/admin/cashflows' && M === 'POST') {
+        if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can change payment details.');
+        const d = { ...(s.cashflows || {}) };
+        if (b.clear) { delete s.cashflows; log('removed Cashflows details', ''); return ok({ ok: true }); }
+        if ('configId' in b) d.configId = str(b.configId, 120); if ('notes' in b) d.notes = str(b.notes, 500); if ('test' in b) d.test = b.test !== false;
+        if (b.secret) { const sec = String(b.secret).trim().slice(0, 400); d.secretEnc = await h.encrypt(sec); d.secretHint = '••••' + sec.slice(-4); }
+        if ('provider' in b) { s.cardProvider = b.provider === 'cashflows' ? 'cashflows' : 'dna'; if (!keysSet(s)) s.cardPayments = false; }
+        d.savedAt = iso(now()); d.testOk = null; s.cashflows = d;
+        if (b.cardPayments && cardProvider(s) === 'cashflows' && !(s.cashflows && s.cashflows.testOk) && !b.provider) return err(400, 'Press Test connection first – card payments can only be switched on once Cashflows has accepted your details.');
+        if ('cardPayments' in b) { s.cardPayments = !!b.cardPayments && keysSet(s); log('card payments ' + (s.cardPayments ? 'ON' : 'off'), 'provider ' + cardProvider(s)); }
+        log('updated Cashflows details', `${d.test !== false ? 'TEST' : 'LIVE'} config ${d.configId || '—'}${'provider' in b ? ' · card provider ' + cardProvider(s) : ''}`);
+        return ok({ ok: true });
+      }
+      if (p === '/api/admin/cashflows/test' && M === 'POST') {
+        if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can test payment details.');
+        const cfg = await cfConfig(db); if (!cfg || !h.cfTest) return err(400, 'Add your Cashflows details first.');
+        let okT = false, why = ''; try { okT = await h.cfTest(cfg); } catch (e) { why = String(e.message || e).slice(0, 120); }
+        if (s.cashflows) { s.cashflows.testedAt = iso(now()); s.cashflows.testOk = okT; } log('tested Cashflows connection', okT ? 'OK' : 'failed ' + why);
+        return okT ? ok({ ok: true }) : err(400, `Cashflows didn't accept these details${why ? ' (' + why + ')' : ''}. Check the Configuration ID, API key and test/live setting.`);
       }
       if (p === '/api/admin/settings' && M === 'POST') {
         if ('termsFull' in b) s.termsFull = text(b.termsFull, 30000);
@@ -2353,7 +2414,7 @@ ${name} ${phone || ''} ${town || ''}
         if (s.siteUrl && !/^https?:\/\//.test(s.siteUrl)) return err(400, 'Site address must start with https://');
         if ('terms' in b) s.terms = text(b.terms, 8000);
         if ('reservationHours' in b) s.reservationHours = Math.min(336, Math.max(1, int(b.reservationHours) || 12));
-        if ('cardPayments' in b) s.cardPayments = (b.cardPayments === true || b.cardPayments === 'true' || b.cardPayments === 'on') && dnaKeysSet(s);
+        if ('cardPayments' in b) s.cardPayments = (b.cardPayments === true || b.cardPayments === 'true' || b.cardPayments === 'on') && keysSet(s);
         if ('eliteWeekly' in b) s.eliteWeekly = !!b.eliteWeekly;
         if ('offerPct' in b) s.offerPct = Math.max(5, Math.min(80, int(b.offerPct) || 30));
         if ('offerQty' in b) s.offerQty = Math.max(1, Math.min(20, int(b.offerQty) || 3));
@@ -2635,7 +2696,11 @@ ${name} ${phone || ''} ${town || ''}
     }
     // instant wins need card payments: with bank transfer only they're frozen; with cards on, orders containing them are card-only
     const dnaKeysSet = s => !!(h.dnaEnv || (s.dna && s.dna.clientId && s.dna.terminalId && s.dna.secretEnc));
-    const cardLive = s => !!(s.cardPayments && h.dnaStart && dnaKeysSet(s));
+    const cfKeysSet = s => !!(s.cashflows && s.cashflows.configId && s.cashflows.secretEnc);
+    const cardProvider = s => s.cardProvider === 'cashflows' ? 'cashflows' : 'dna';
+    const keysSet = s => cardProvider(s) === 'cashflows' ? cfKeysSet(s) : dnaKeysSet(s);
+    const cardLive = s => !!(s.cardPayments && (cardProvider(s) === 'cashflows' ? h.cfStart && cfKeysSet(s) : h.dnaStart && dnaKeysSet(s)));
+    async function cfConfig(db) { const d = db.settings.cashflows; if (!d || !d.secretEnc || !d.configId) return null; try { return { id: d.configId, key: await h.decrypt(d.secretEnc), test: d.test !== false }; } catch { return null; } }
     // keys typed into Admin → Settings → Card payments (secret stored encrypted); env vars on the host win if both are set
     async function dnaConfig(db) { const d = db.settings.dna; if (h.dnaEnv || !d || !d.secretEnc) return null; try { return { id: d.clientId, terminal: d.terminalId, secret: await h.decrypt(d.secretEnc), test: d.test !== false }; } catch { return null; } }
     // payment didn't go through: tickets straight back on sale, any credit/cash returned, customer told

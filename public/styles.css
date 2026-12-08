@@ -2343,3 +2343,32 @@ body.fs-lock{overflow:hidden}
 .ck-bar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9000;max-width:560px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:16px;background:#0d1440f2;border:1.5px solid #3a4cff66;box-shadow:0 10px 30px #000a,0 0 18px #1e5bff55;color:#fff;font-size:14px;backdrop-filter:blur(8px)}
 .ck-bar p{margin:0;flex:1 1 240px;line-height:1.4}.ck-bar a{color:#9fc8ff}.ck-bar div{display:flex;gap:8px}.ck-bar .btn{padding:9px 16px;font-size:14px}
 @media (min-width:900px){.ck-bar{bottom:20px}}
+
+/* payment methods announcement strip (home, above the hero) */
+.paystrip{background:linear-gradient(90deg,rgba(20,40,110,.55),rgba(60,30,120,.55));border-bottom:1px solid rgba(255,255,255,.08)}
+.paystrip .wrap{display:flex;align-items:center;justify-content:center;gap:10px 14px;flex-wrap:wrap;padding:5px 12px;min-height:30px}
+.paystrip b{font-size:11px;letter-spacing:.06em;color:#fff;white-space:nowrap}
+.paystrip small{font-size:10.5px;color:rgba(255,255,255,.7)}
+.paystrip .pl-row{display:inline-flex;align-items:center;gap:5px}
+.paystrip .pl{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:4px;height:20px;padding:0 5px}
+.paystrip .pl.pl-dark{background:#000}
+.paystrip .pl svg{height:14px;width:auto;display:block}
+@media(max-width:520px){.paystrip small{display:none}.paystrip b{font-size:10px}}
+
+/* card payment states: processing / complete / failed */
+.pbadge{position:relative;width:96px;height:96px;margin:0 auto 6px;display:grid;place-items:center}
+.pbadge img{width:68px;height:68px;border-radius:50%;object-fit:cover;position:relative;z-index:1;transition:filter .4s}
+.pbadge .pb-ring{position:absolute;inset:0;border-radius:50%;border:4px solid rgba(255,255,255,.12);border-top-color:#ff2846;border-right-color:#1f5bff;animation:pwsp 1s linear infinite}
+.pbadge.ok .pb-ring{animation:none;border-color:#22c55e;box-shadow:0 0 22px rgba(34,197,94,.6)}
+.pbadge.bad .pb-ring{animation:none;border-color:#ff2846;box-shadow:0 0 22px rgba(255,40,70,.5)}
+.pbadge.ok img,.pbadge.bad img{filter:brightness(.45)}
+.pbadge .pb-mark{position:absolute;z-index:2;font-size:46px;font-weight:900;line-height:1;opacity:0}
+.pbadge.ok .pb-mark{color:#22c55e;opacity:1;animation:pbpop .5s cubic-bezier(.2,1.6,.4,1)}
+.pbadge.bad .pb-mark{color:#ff2846;opacity:1;animation:pbpop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pbpop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.paystate{text-align:center;padding:26px 18px;border-radius:20px;background:var(--panel);border:1.5px solid rgba(255,255,255,.12);margin-top:14px}
+.paystate.ok{border-color:rgba(34,197,94,.6)}.paystate.bad{border-color:rgba(255,60,90,.5)}
+.paystate>b{display:block;font-size:19px;margin:12px 0 4px}.paystate>small{color:var(--muted)}
+.ps-list2{margin-top:14px;text-align:left}.ps-comp b{display:block;font-size:14px;margin-bottom:6px}
+.ps-tix{display:flex;flex-wrap:wrap;gap:5px}.ps-tix span{background:rgba(255,255,255,.08);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700}
+.payfail .pbadge{margin-bottom:0}
