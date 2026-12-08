@@ -712,6 +712,7 @@ function liveShell(title) {
   liveChat(); clearInterval(liveChatT); liveChatT = setInterval(() => { if (!LIVE() || !$('#lvMsgs')) return clearInterval(liveChatT); liveChat(); }, 3000);
   liveSide(); clearInterval(liveSideT); liveSideT = setInterval(() => { if (!LIVE() || !$('#lvSide')) return clearInterval(liveSideT); liveSide(); }, 5000); return $('#lvFit');
 }
+document.addEventListener('click', e => { if (e.target.closest('#lvNotify')) $('#lvGoT') && $('#lvGoT').click(); });
 let lvSetState = null, lvKeys = null; window.addEventListener('keydown', e => lvKeys && lvKeys(e));
 let liveChatOn = (() => { try { return localStorage.getItem('ser_livechat') !== '0'; } catch { return true; } })(), liveChatT = null, liveChatLast = '';
 async function liveChat() {
@@ -735,7 +736,7 @@ async function liveSide(curId) {
   const cur = curId || (/^#live-([a-f0-9]{16})/.exec(location.hash) || [])[1];
   const pend = L.filter(c => ['soldout', 'ended', 'drawing'].includes(c.status) || c.id === cur && c.status !== 'drawn');
   const done = L.filter(c => c.status === 'drawn' && (c.winners || []).some(w => Date.parse(w.at) >= today0()));
-  side.innerHTML = `<div class="lv-sh">🎟️ DRAWS TO DO <b>${pend.length}</b></div>${pend.map((c, i) => `<a class="lv-item ${c.id === cur ? 'on' : ''}" href="#live-${c.id}"><span class="th" style="${img(c.image)}"></span><span class="tx"><b>${esc(c.title)}</b><small>${c.confirmed} tickets · ${(c.prizes || []).length || 1} prize${(c.prizes || []).length > 1 ? 's' : ''}${(c.winners || []).length ? ` · ${(c.winners || []).length} drawn` : ''}</small></span>${c.id === cur ? '<em>NOW</em>' : `<em class="n">${i + 1}</em>`}</a>`).join('') || '<div class="lv-none">Nothing waiting – all done! 🎉</div>'}
+  side.innerHTML = `<button class="lv-notify" id="lvNotify">📣 NOTIFY EVERYONE / GO LIVE</button><div class="lv-sh">🎟️ DRAWS TO DO <b>${pend.length}</b></div>${pend.map((c, i) => `<a class="lv-item ${c.id === cur ? 'on' : ''}" href="#live-${c.id}"><span class="th" style="${img(c.image)}"></span><span class="tx"><b>${esc(c.title)}</b><small>${c.confirmed} tickets · ${(c.prizes || []).length || 1} prize${(c.prizes || []).length > 1 ? 's' : ''}${(c.winners || []).length ? ` · ${(c.winners || []).length} drawn` : ''}</small></span>${c.id === cur ? '<em>NOW</em>' : `<em class="n">${i + 1}</em>`}</a>`).join('') || '<div class="lv-none">Nothing waiting – all done! 🎉</div>'}
     ${done.length ? `<div class="lv-sh done">✅ DRAWN TODAY <b>${done.length}</b></div>${done.map(c => `<div class="lv-item d"><span class="th" style="${img(c.image)}"></span><span class="tx"><b>${esc(c.title)}</b>${c.winners.filter(w => Date.parse(w.at) >= today0()).map(w => `<small class="w">🏆 ${esc(w.name)} · #${w.ticket}</small>`).join('')}</span></div>`).join('')}` : ''}`;
   return { pend, done, L };
 }

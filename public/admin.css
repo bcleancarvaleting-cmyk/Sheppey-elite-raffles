@@ -340,3 +340,5 @@ body.live-mode .mainx{padding:0!important;max-width:none!important}
 .lv-gogrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.lv-gogrid{grid-template-columns:1fr}}
 .lv-gochk{display:flex!important;gap:8px;align-items:flex-start;font-weight:600!important}.lv-gochk input{width:auto;margin-top:3px}
 .lv-gomsg{margin-top:8px;font-weight:800}.lv-gomsg.ok{color:#22d36b}.lv-gomsg.bad{color:#ff6b81}
+
+.lv-notify{width:100%;padding:14px 10px;border-radius:12px;border:0;background:linear-gradient(90deg,#e0102a,#ff5a2a);color:#fff;font:900 14px Inter;letter-spacing:.04em;cursor:pointer;box-shadow:0 0 18px rgba(224,16,42,.5);flex:none}
