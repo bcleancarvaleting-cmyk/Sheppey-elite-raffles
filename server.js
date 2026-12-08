@@ -117,6 +117,11 @@ async function dnaVerify(b, order, cfg) {
   return true;
 }
 
+// ---------- Cashflows Gateway: request signing (per developer.cashflows.com "Authentication") ----------
+// Hash = SHA-512 (hex) of the exact request body string followed by the API key; sent with the ConfigurationId header.
+const CF_BASE = { live: 'https://gateway.cashflows.com/api/gateway', test: 'https://gateway-int.cashflows.com/api/gateway' };
+const cfHash = (bodyStr, apiKey) => crypto.createHash('sha512').update(String(bodyStr) + String(apiKey), 'utf8').digest('hex');
+
 // ---------- crypto helpers ----------
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1 }, (e, k) => e ? rej(e) : res(k)));
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

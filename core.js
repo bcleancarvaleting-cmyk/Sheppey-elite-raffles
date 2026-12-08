@@ -2349,7 +2349,7 @@ ${name} ${phone || ''} ${town || ''}
         if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can change payment details.');
         const d = { ...(s.cashflows || {}) };
         if (b.clear) { delete s.cashflows; log('removed Cashflows details', ''); return ok({ ok: true }); }
-        if ('configId' in b) d.configId = str(b.configId, 120); if ('merchantId' in b) d.merchantId = str(b.merchantId, 120); if ('notes' in b) d.notes = str(b.notes, 500); if ('test' in b) d.test = b.test !== false;
+        if ('configId' in b) d.configId = str(b.configId, 120); if ('notes' in b) d.notes = str(b.notes, 500); if ('test' in b) d.test = b.test !== false;
         if (b.secret) { const sec = String(b.secret).trim().slice(0, 400); d.secretEnc = await h.encrypt(sec); d.secretHint = '••••' + sec.slice(-4); }
         d.savedAt = iso(now()); s.cashflows = d;
         log('updated Cashflows details', `${d.test !== false ? 'TEST' : 'LIVE'} config ${d.configId || '—'}`);

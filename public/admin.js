@@ -1261,12 +1261,11 @@ async function cfPanel() {
     <p class="muted" style="font-size:13px;margin-top:0">Paste your Cashflows details here – they're stored encrypted. Taking payments through Cashflows isn't switched on yet, so nothing changes for customers.</p>
     <div class="formgrid">
       <div><label>Configuration ID</label><input id="cfCid" value="${esc(d.configId)}" autocomplete="off" placeholder="from Cashflows Portal → Configuration → API Data"></div>
-      <div><label>Merchant / Terminal ID</label><input id="cfMid" value="${esc(d.merchantId)}" autocomplete="off" placeholder="from Cashflows"></div>
-      <div><label>API key / secret ${d.secretSet ? `<span class="muted">(saved ${esc(d.secretHint)})</span>` : ''}</label><input id="cfSec" type="password" autocomplete="new-password" placeholder="${d.secretSet ? 'Leave blank to keep the saved one' : 'paste it here'}"></div>
-      <div><label>Account</label><select id="cfMode"><option value="test" ${d.test ? 'selected' : ''}>🧪 Test account</option><option value="live" ${!d.test ? 'selected' : ''}>🔴 Live account</option></select></div>
-      <div class="full"><label>Notes (optional)</label><input id="cfNotes" value="${esc(d.notes)}" maxlength="500" placeholder="e.g. any other value Cashflows gave you"></div></div>
+      <div><label>API key ${d.secretSet ? `<span class="muted">(saved ${esc(d.secretHint)})</span>` : ''}</label><input id="cfSec" type="password" autocomplete="new-password" placeholder="${d.secretSet ? 'Leave blank to keep the saved one' : 'paste it here'}"></div>
+      <div><label>Account</label><select id="cfMode"><option value="test" ${d.test ? 'selected' : ''}>🧪 Integration (test) – gateway-int.cashflows.com</option><option value="live" ${!d.test ? 'selected' : ''}>🔴 Production – gateway.cashflows.com</option></select></div>
+      <div class="full"><label>Notes (optional)</label><input id="cfNotes" value="${esc(d.notes)}" maxlength="500" placeholder="optional"></div></div>
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm" id="cfSave">Save details</button>${d.secretSet || d.configId ? '<button type="button" class="btn ghost sm" id="cfDel">Remove</button>' : ''}<span class="muted" style="font-size:12px;align-self:center">${d.savedAt ? 'Saved ' + new Date(d.savedAt).toLocaleString('en-GB') : ''}</span></div>`;
-  $('#cfSave').onclick = async () => { const v = { configId: $('#cfCid').value.trim(), merchantId: $('#cfMid').value.trim(), notes: $('#cfNotes').value.trim(), test: $('#cfMode').value !== 'live', ...($('#cfSec').value.trim() ? { secret: $('#cfSec').value.trim() } : {}) };
+  $('#cfSave').onclick = async () => { const v = { configId: $('#cfCid').value.trim(), notes: $('#cfNotes').value.trim(), test: $('#cfMode').value !== 'live', ...($('#cfSec').value.trim() ? { secret: $('#cfSec').value.trim() } : {}) };
     try { await api('/api/admin/cashflows', v); toast('Cashflows details saved securely'); } catch (e) { toast(e.message); } cfPanel(); };
   if ($('#cfDel')) $('#cfDel').onclick = async () => { if (!confirm('Remove the saved Cashflows details?')) return; try { await api('/api/admin/cashflows', { clear: true }); toast('Removed'); } catch (e) { toast(e.message); } cfPanel(); };
 }
