@@ -67,6 +67,10 @@
       dab: () => { tone(230, 0.08, 'sine', 0.06, -120); noise(0.06, 0.02, 1800, 1); },
       crowd: big => { noise(big ? 2.4 : 1.2, big ? 0.07 : 0.035, 700, 0.4); noise(big ? 2.2 : 1, 0.03, 1900, 0.5, 0.05); },
       antic: (d = 1.2) => tone(280, d, 'sawtooth', 0.012, 520),
+      clack: () => { tone(760 + Math.random() * 160, 0.035, 'triangle', 0.075); noise(0.03, 0.05, 2400, 1.2); },
+      whirr: (d = 5) => { if (!on) return; const a = ctx(); if (!a) return; noise(0.01, 0.0001); const s = a.createBufferSource(), bp = a.createBiquadFilter(), gn = a.createGain(), t0 = a.currentTime; s.buffer = nb; s.loop = true; bp.type = 'bandpass'; bp.Q.value = 1.4;
+        bp.frequency.setValueAtTime(500, t0); bp.frequency.exponentialRampToValueAtTime(1700, t0 + d * 0.25); bp.frequency.exponentialRampToValueAtTime(380, t0 + d);
+        gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.06, t0 + 0.25); gn.gain.setValueAtTime(0.06, t0 + d * 0.5); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); s.connect(bp).connect(gn).connect(out); s.start(t0, Math.random()); s.stop(t0 + d + 0.05); },
       lever: () => { tone(300, 0.12, 'square', 0.02, -150); noise(0.1, 0.02, 1500, 1); },
       get on() { return on; }, toggle() { on = !on; try { localStorage.setItem('ser_igsound', on ? '1' : '0'); } catch { } return on; } };
     return S;
@@ -306,18 +310,19 @@
     const anim = () => { raf = requestAnimationFrame(anim); if (document.hidden || (!vis.v && !spinning)) return; const n = performance.now(), key = Math.floor(n / (flashAll > n ? 110 : 140)) + '|' + (flashAll > n);
       if (key !== lastKey) { lastKey = key; draw(n, true); } else if (spinning || hlT > n) draw(n, false); }; size(); raf = requestAnimationFrame(anim);
     const ro = new ResizeObserver(() => { size(); }); ro.observe(host);
-    let lastTk = 0; const tick = now => { Snd.tick(); if (now - lastTk > 45) { lastTk = now; ptr.classList.remove('tick'); void ptr.offsetWidth; ptr.classList.add('tick'); } };
+    let lastTk = 0; const tick = now => { Snd.clack(); if (now - lastTk > 45) { lastTk = now; ptr.classList.remove('tick'); void ptr.offsetWidth; ptr.classList.add('tick'); } };
     async function spin(res, dur) {
       const want = res.win ? seg.map((p, k) => p && p.i === res.win.i ? k : -1).filter(k => k >= 0) : seg.map((p, k) => p ? -1 : k).filter(k => k >= 0);
       const k = want.length ? pick(want) : 0, sw = TAU / N, target = -(k / N) * TAU + rnd(-0.3, 0.18) * sw, from = ang, turns = TAU * (dur > 2000 ? 7 : 3);
-      const to = from + turns + (((target - from) % TAU) + TAU) % TAU, over = sw * 0.3, t0 = performance.now(), split = dur * 0.86; let lastSeg = null; Snd.whoosh(); spinning = true;
+      const to = from + turns + (((target - from) % TAU) + TAU) % TAU, over = sw * 0.3, t0 = performance.now(), split = dur * 0.86; let lastSeg = null; Snd.whoosh(); if (dur > 2000) Snd.whirr(dur / 1000 * 0.9); spinning = true;
       await new Promise(done => { const f = now => { const el = now - t0;
         if (el < split) { const e = el / split; ang = from + (to + over - from) * (1 - Math.pow(1 - e, 3.4)); } else { const e = Math.min(1, (el - split) / (dur - split)); ang = to + over - over * (e * e * (3 - 2 * e)); }
         const sIdx = Math.floor((((ang + Math.PI / N) % TAU) + TAU) % TAU / sw); if (sIdx !== lastSeg) { if (lastSeg !== null) tick(now); lastSeg = sIdx; }
         if (el < dur) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
       spinning = false; ang = ((ang % TAU) + TAU) % TAU; hl = k; hlT = performance.now() + 1800; if (res.win) flashAll = performance.now() + 1800; return res;
     }
-    return { mode: 'spin', labels: { one: '🎡 Spin', all: '🎡 Spin all' },
+    const hub = host.querySelector('.igw-hub'); if (hub) { hub.classList.add('igw-go'); hub.addEventListener('click', () => { if (spinning) return; Snd.lever(); root.dispatchEvent(new CustomEvent('igaction', { bubbles: true })); }); }
+    return { mode: 'spin', labels: { one: '🎡 Spin', all: '⚡ Auto spin' },
       async play(R) { if (R.length === 1) { await celebrate(root, t, await spin(R[0], 5200), o.prizes); return; }
         for (const r of R.slice(0, 12)) { const x = await spin(r, 1500); if (x.win) { Snd.coin(); buzz(20); await sleep(500); } else await sleep(120); } await summary(root, t, R); },
       destroy() { ro.disconnect(); vis.stop(); cancelAnimationFrame(raf); } };

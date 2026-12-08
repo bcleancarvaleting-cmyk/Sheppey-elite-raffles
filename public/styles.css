@@ -2433,3 +2433,7 @@ body.stream.watchmode .chat{display:flex!important;z-index:400}
 .play-rev{margin-top:14px;padding:14px;border-radius:16px;background:linear-gradient(160deg,rgba(31,91,255,.18),rgba(255,31,61,.12));border:1px solid rgba(255,255,255,.18);text-align:center}
 .pr-grid{display:flex;justify-content:center;gap:10px;margin:10px 0}.pr-grid>div{flex:1;max-width:110px;padding:8px;border-radius:12px;background:rgba(0,0,0,.3)}.pr-grid i{display:block;font:400 28px "Russo One",Inter;font-style:normal}.pr-grid .g i{color:#22d36b}.pr-grid small{color:var(--muted);font-size:12px}
 .pr-claim{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}.pr-claim>b{display:block;margin-bottom:6px}
+
+.igw-hub.igw-go{cursor:pointer;z-index:4;transition:transform .15s}.igw-hub.igw-go:hover{transform:translate(-50%,-50%) scale(1.07)}.igw-hub.igw-go:active{transform:translate(-50%,-50%) scale(.94)}
+.igw-hub.igw-go::after{content:"SPIN";position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);font:900 11px Inter;letter-spacing:.2em;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
+.pr-total{margin-top:8px;padding:10px;border-radius:12px;background:rgba(0,0,0,.3);text-align:center}.pr-total small{display:block;color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase}.pr-total b{font:400 30px "Russo One",Inter}.pr-total.g b{color:#22d36b}
