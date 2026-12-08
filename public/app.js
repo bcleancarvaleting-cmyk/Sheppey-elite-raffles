@@ -92,6 +92,7 @@ function closeDrawers() { $$('.drawer').forEach(d => d.classList.remove('on')); 
 function renderTop() {
   const n = basketCount();
   $('#tbRight').innerHTML = `
+    ${me ? `<a class="tb-bal" href="#account-withdraw" aria-label="Balances"><span class="${me.wallet?.balance > 0 ? 'on' : ''}">Cash: ${gbp2(me.wallet?.balance || 0)}</span><span class="${me.wallet?.credit > 0 ? 'on' : ''}">Credit: ${gbp2(me.wallet?.credit || 0)}</span></a>` : ''}
     ${me ? `<button class="acct-chip" data-acc-go><span class="av">${esc(initials(me.user))}</span><span class="nm">${esc(me.user.first)}</span></button>`
       : `<button class="btn ghost sm" data-auth="login">Log in</button><button class="btn sm" data-auth="register">Register</button>`}
     <button class="icon-btn cart ${n ? 'has' : ''}" data-open="basket" aria-label="Basket${n ? ', ' + n + ' tickets' : ''}">${ICON.cart}${n ? `<span class="count">${n}</span>` : ''}</button>
