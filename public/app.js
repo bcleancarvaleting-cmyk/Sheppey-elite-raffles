@@ -1460,13 +1460,36 @@ function startPayTimers() {
       b.textContent = `${hh}h ${String(mm).padStart(2, '0')}m ${String(ss).padStart(2, '0')}s`; el.classList.toggle('urgent', ms < 2 * 36e5); } };
   upd(); payTick = setInterval(upd, 1000);
 }
+// after a card payment: Processing (logo with a loading ring) → Complete (green tick, tickets, instant-win game) or Failed
+const payBadge = st => `<div class="pbadge ${st}"><span class="pb-ring"></span><img src="logo-sm.jpg" alt=""><span class="pb-mark">${st === 'ok' ? '✓' : st === 'bad' ? '✕' : ''}</span></div>`;
+async function viewPayProcessing(ref) {
+  clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Your entries', '#account-tickets']]); setNav(''); toTop();
+  const stay = () => location.hash === '#paid-' + ref;
+  const draw = (st, head, sub, extra) => { if (stay()) $('#view').innerHTML = `<div class="wrap narrow">${bigHead(head[0], head[1], 'clamp(28px,7vw,48px)')}<div class="paystate ${st}">${payBadge(st)}<b>${sub[0]}</b><small>${sub[1] || ''}</small>${extra || ''}</div></div>`; };
+  draw('wait', ['ENTRIES', 'PROCESSING'], ['Processing your entries…', 'Please keep this page open – it only takes a few seconds.']);
+  const t0 = Date.now(); let o = null;
+  while (stay() && Date.now() - t0 < 180000) {
+    try { await loadMe(); o = (me.orders || []).find(x => x.ref === ref) || null; } catch { }
+    if (o && (o.status === 'confirmed' || ['cancelled', 'expired'].includes(o.status))) break;
+    await new Promise(r => setTimeout(r, 2500));
+  }
+  if (!stay()) return;
+  if (!o || !(o.status === 'confirmed')) {
+    if (o && ['cancelled', 'expired'].includes(o.status)) { draw('bad', ['ENTRIES', 'FAILED'], ['Your entries didn\u2019t go through', 'Nothing has been taken. You can try again below.']); return viewPayFail(ref, true); }
+    return draw('wait', ['ENTRIES', 'PROCESSING'], ['Still confirming your payment…', 'We\u2019ll email you the moment it\u2019s done – your tickets will appear in My tickets.'], '<a class="btn lg block" href="#account-tickets" style="margin-top:14px">My tickets</a>');
+  }
+  const iw = o.items.map(i => comps.find(c => c.id === i.compId)).find(c => c && c.iwGame && c.iwGame !== 'none');
+  const tix = o.items.filter(i => (i.tickets || []).length).map(i => `<div class="ps-comp"><b>${esc(i.title)}</b><div class="ps-tix">${i.tickets.slice(0, 60).map(t => `<span>#${esc(t)}</span>`).join('')}${i.tickets.length > 60 ? `<span>+${i.tickets.length - 60} more</span>` : ''}</div></div>`).join('');
+  draw('ok', ['ENTRIES', 'COMPLETE'], ['You\u2019re in – good luck! 🍀', `Order ${esc(ref)}`], `<div class="ps-list2">${tix}</div>${iw ? '<button class="btn lg block ring-glow" id="psPlay" style="margin-top:14px">🎮 Play your instant wins</button>' : '<a class="btn lg block ghost" href="#account-tickets" style="margin-top:14px">My tickets</a>'}`);
+  if (iw && stay()) { const go = () => { history.replaceState(null, '', '#play-' + iw.id); viewPlay(iw.id); }; const b = $('#psPlay'); if (b) b.onclick = go; setTimeout(() => { if (stay()) go(); }, 3500); }
+}
 // card payment didn't go through: tickets go straight back on sale, customer can try again
-async function viewPayFail(ref) {
+async function viewPayFail(ref, fromProc) {
   setCrumbs([['Home', '#home'], ['Payment unsuccessful', '#home']]); setNav(''); toTop();
   let r = null; try { r = await api('/api/pay/failed', { ref }); } catch { }
   if (r && r.status === 'confirmed') { location.hash = 'paid-' + ref; return; }
-  $('#view').innerHTML = `<div class="wrap narrow">${bigHead('PAYMENT', 'UNSUCCESSFUL', 'clamp(28px,7vw,48px)')}
-    <div class="payfail"><span class="pf-x">✕</span><b>Your card payment didn't go through</b>
+  $('#view').innerHTML = `<div class="wrap narrow">${bigHead('ENTRIES', 'FAILED', 'clamp(28px,7vw,48px)')}
+    <div class="payfail">${payBadge('bad')}<b>Your card payment didn't go through</b>
       <p>${r && r.released ? `Nothing has been taken, and the tickets from order <b>${esc(ref)}</b> have gone back on sale.${me && (me.wallet?.balance || me.wallet?.credit) ? ' Any credit or cash you used has been returned to your account.' : ''}` : r && !r.cardOnly ? `Your tickets are still reserved – you can pay by bank transfer instead, or try your card again from My tickets.` : 'Nothing has been taken.'}</p>
       ${r && r.released && r.items && r.items.length ? '<button class="btn lg block ring-glow" id="pfRetry">Try again</button>' : ''}<a class="btn lg block ghost" href="#account-tickets" style="margin-top:8px">My tickets</a></div></div>`;
   if ($('#pfRetry')) $('#pfRetry').onclick = () => { r.items.forEach(i => addToBasket(i.compId, i.qty)); openDrawer('basket'); };
@@ -1934,8 +1957,7 @@ async function route() {
   let m;
   if (h === 'winners') return viewWinners();
   if (h === 'games') return viewGames();
-  if ((m = /^paid-([A-Z0-9-]+)$/.exec(h))) { await loadMe().catch(() => { }); const o = (me?.orders || []).find(x => x.ref === m[1]); const iw = o && o.items.map(i => comps.find(c => c.id === i.compId)).find(c => c && c.iwGame && c.iwGame !== 'none');
-    if (iw) { history.replaceState(null, '', '#play-' + iw.id); return viewPlay(iw.id, m[1]); } }
+  if ((m = /^paid-([A-Z0-9-]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewPayProcessing(m[1]); }
   if ((m = /^payfail-([A-Z0-9-]+)$/.exec(h))) return viewPayFail(m[1]);
   if ((m = /^(paid|payfail)-([A-Z0-9-]+)$/.exec(h))) { history.replaceState(null, '', '#account-tickets'); toast(m[1] === 'paid' ? 'Thanks – we\u2019re confirming your card payment' : 'Card payment didn\u2019t go through – you can still pay by bank transfer', m[1] !== 'paid'); return viewAccount('tickets'); }
   if ((m = /^comp-([a-f0-9]{16})$/.exec(h))) { const vc = (comps || []).find(x => x.id === m[1]); if (vc) track('ViewContent', { content_ids: [vc.id], content_type: 'product', content_name: vc.title, value: +((vc.price || 0) / 100).toFixed(2), currency: 'GBP' }); return viewComp(m[1]); }
