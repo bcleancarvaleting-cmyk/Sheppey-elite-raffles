@@ -1392,7 +1392,7 @@ async function checkout(method) {
   const btn = $('#checkoutBtn'), btn2 = $('#checkoutCard'); if (btn) btn.disabled = true; if (btn2) btn2.disabled = true;
   try {
     const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined }); trackOrder(r);
-    basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout'; if (method === 'card' && r.pending) payByCard(r.pending.id);
+    basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } if (method === 'card') r.payMode = 'card'; lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout'; if (method === 'card' && r.pending && !(r.offer && !r.pending.cardOnly)) payByCard(r.pending.id);
   } catch (e) {
     toast(e.message, true); if (btn) btn.disabled = false; if (btn2) btn2.disabled = false;
     if (e.data?.appOnly) { closeDrawers(); installDialog('This competition is app-exclusive. Download the app to enter it.'); }
@@ -1422,19 +1422,19 @@ function viewCheckout() {
       ${p.cardOnly ? `<p class="lead-c">Your tickets are reserved for <b>30 minutes</b>. Pay by card and your instant wins are ready to play the moment the payment's confirmed.</p>${payTimer(p.expiresAt, true)}
       <div class="card-pay"><div class="cp-in"><span>💳</span><b>${gbp2(p.due)}</b><small>to pay by card</small><button class="btn lg block ring-glow" data-card="${p.id}">Pay by card</button><em>Secure card payment</em></div></div>
       <h2 class="d sub-head">Your reserved tickets</h2>${itemCards(p.items, 'pending')}` : `
-      <p class="lead-c">Your tickets are reserved and <span class="st pending">Pending</span>. Send the payment by bank transfer and <b>make sure you use the reference below</b> so we can match it.</p>
+      ${r.payMode === 'card' ? '<p class="lead-c">Your tickets are reserved. Add the offer below if you like, then pay by card.</p>' : `<p class="lead-c">Your tickets are reserved and <span class="st pending">Pending</span>. Send the payment by bank transfer and <b>make sure you use the reference below</b> so we can match it.</p>`}
       ${r.offer && Date.parse(r.offer.until) > Date.now() ? `<div class="offer-box" data-ob-until="${esc(r.offer.until)}"><div class="ob-tag">⚡ ONE-TIME OFFER</div>
         <div class="ob-row"><span class="ob-img" style="${img(r.offer.image)}"></span><div class="ob-txt"><b>Add ${r.offer.qty} more tickets to ${esc(r.offer.title)}</b><span><s>${gbp2(r.offer.was)}</s> <em>${gbp2(r.offer.price)}</em> <i>SAVE ${r.offer.pct}%</i></span><small>Added to this order – same reference, one payment. Ends in <b class="ob-cd">--:--</b></small></div></div>
         <button class="btn lg block ring-glow" data-addon="${r.offer.orderId}">YES – ADD ${r.offer.qty} TICKETS FOR ${gbp2(r.offer.price)}</button><button class="ob-no" data-addon-no>No thanks</button></div>` : ''}
       ${payTimer(p.expiresAt, true)}
       ${site.strikes ? `<p class="strk-note">⚠️ Please pay before the timer runs out – unpaid orders get a strike, and ${site.strikes.limit} strikes means a ${site.strikes.pause} pause from entering.</p>` : ''}
-      ${p.bankDisc ? `<div class="bank-save"><span>🏦</span><div><b>You’ve saved ${gbp2(p.bankDisc)} by paying by bank transfer</b><small>We don’t pay card fees on bank transfers, so we pass that saving back to you – and it means more prizes and more donated to local charitable causes ❤️ That’s why your amount is <b>${gbp2(p.due)}</b> – please send that exact amount.</small></div></div>` : ''}
+      ${r.payMode === 'card' ? `<div class="card-pay"><div class="cp-in"><span>💳</span><b>${gbp2(p.due + (p.bankDisc || 0))}</b><small>to pay by card</small><button class="btn lg block ring-glow" data-card="${p.id}">Pay by card</button><em>Secure card payment</em></div></div>` : `${p.bankDisc ? `<div class="bank-save"><span>🏦</span><div><b>You’ve saved ${gbp2(p.bankDisc)} by paying by bank transfer</b><small>We don’t pay card fees on bank transfers, so we pass that saving back to you – and it means more prizes and more donated to local charitable causes ❤️ That’s why your amount is <b>${gbp2(p.due)}</b> – please send that exact amount.</small></div></div>` : ''}
       ${p.credit || p.cash ? `<div class="good">${[p.credit ? `🎟️ ${gbp2(p.credit)} credit` : '', p.cash ? `💷 ${gbp2(p.cash)} cash` : ''].filter(Boolean).join(' + ')} used – just ${gbp2(p.due)} left to pay.</div>` : ''}
       ${bankPanel(p.bank, p.ref, p.due)}
       <div class="steps3"><div><b>1</b>Open your banking app</div><div><b>2</b>Pay ${gbp2(p.due)} using reference <b class="rb">${esc(p.ref)}</b></div><div><b>3</b>We confirm it and your entries turn <b style="color:var(--green)">green</b></div></div>
       ${payTimer(p.expiresAt)}
-      ${site.cardPayments ? `<button class="btn lg block ghost" data-card="${p.id}" style="margin-top:12px">💳 Pay by card instead</button>` : ''}
-      <div class="hold">We've emailed you these details</div>
+      ${site.cardPayments ? `<button class="btn lg block ghost" data-card="${p.id}" style="margin-top:12px">💳 Pay by card instead</button>` : ''}`}
+      ${r.payMode === 'card' ? '' : '<div class="hold">We\'ve emailed you these details</div>'}
       <h2 class="d sub-head">Your reserved tickets</h2>${itemCards(p.items, 'pending')}`}` : ''}
     ${pc ? `${bigHead('PAID FROM YOUR', 'BALANCE! 🎉', 'clamp(28px,7vw,52px)')}<p class="lead-c">${[pc.credit ? gbp2(pc.credit) + ' credit' : '', pc.cash ? gbp2(pc.cash) + ' cash' : ''].filter(Boolean).join(' and ')} used and your entries are <span class="st confirmed">Confirmed</span> – good luck!</p>${itemCards(pc.items, 'confirmed')}` : ''}
     ${f ? `${p || pc ? '<h2 class="d sub-head">Free entries confirmed 🎉</h2>' : bigHead('YOU\'RE', 'IN! 🎉', 'clamp(30px,8vw,58px)') + '<p class="lead-c">Your free entries are confirmed – good luck!</p>'}${itemCards(f.items, 'confirmed')}` : ''}
