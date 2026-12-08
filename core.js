@@ -1876,6 +1876,24 @@ ${name} ${phone || ''} ${town || ''}
         refreshComp(db, c);
         return ok(publicComp(db, c));
       }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/remove-entries$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
+        const em = str(b.email, 120).toLowerCase(); const u = em && db.users.find(x => String(x.email).toLowerCase() === em); if (!u) return err(404, 'No customer account with that email.');
+        let orders = 0, tickets = 0;
+        for (const o of db.orders.slice()) {
+          if (o.userId !== u.id || !o.items.some(i => i.compId === c.id)) continue;
+          for (const it of o.items.filter(i => i.compId === c.id)) {
+            const tk = it.tickets || []; tickets += tk.length;
+            for (const t of tk) { const w = (c.iwTickets || []).find(x => x.ticket === t && x.won && x.won.userId === u.id); if (w) w.won = null; }
+            if (c.iwPlayed) c.iwPlayed = c.iwPlayed.filter(t => !tk.includes(t));
+          }
+          o.items = o.items.filter(i => i.compId !== c.id); orders++;
+          if (!o.items.length) db.orders = db.orders.filter(x => x !== o);
+        }
+        if (c.status === 'soldout' && stats(db, c).confirmed < c.totalTickets) c.status = 'live';
+        log('removed customer entries', `${u.email} from ${c.title}: ${orders} order(s), ${tickets} ticket(s)`);
+        return ok({ orders, tickets });
+      }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})$/.exec(p)) && M === 'DELETE') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
         if (holdings(db, c.id).size || db.orders.some(o => o.items.some(i => i.compId === c.id))) return err(400, 'This competition has entries – set it to Hidden or Closed instead.');
