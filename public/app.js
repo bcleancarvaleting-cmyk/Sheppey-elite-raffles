@@ -543,7 +543,7 @@ async function homeExtras() {
       const join = L ? `<a class="btn sm" href="${esc(L.link)}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${ext ? 'Join on Facebook' : 'Watch'}</a>` : '<button class="btn sm" data-openchat-live>Join the live chat</button>';
       if (ms > 0) { const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s2 = Math.floor(ms / 1e3) % 60;
         nl.innerHTML = `<div class="wrap"><div class="nl-box"><span class="nl-dot"></span><div class="nl-txt"><small>NEXT LIVE DRAW</small><b>${esc(L.title)}</b></div><div class="nl-cd">${h ? `<span><b>${h}</b>h</span>` : ''}<span><b>${String(m).padStart(2, '0')}</b>m</span><span><b>${String(s2).padStart(2, '0')}</b>s</span></div>${join}</div></div>`; }
-      else nl.innerHTML = `<div class="wrap"><div class="nl-box now"><span class="nl-dot"></span><div class="nl-txt"><small>🔴 LIVE NOW</small><b>${esc(L ? L.title : 'Live draw')}</b></div>${join}</div></div>`; };
+      else nl.innerHTML = `<div class="wrap"><div class="nl-box now"><span class="nl-dot"></span><div class="nl-txt"><small>🔴 LIVE NOW</small><b>${esc(L ? L.title : 'Live draw')}</b></div><a class="btn sm" href="#watch">▶ Watch the draw</a>${join}</div></div>`; };
     upd(); liveTick = setInterval(upd, 1000);
   }
 }
@@ -1798,7 +1798,7 @@ let wasLive = false;
 function setLive(live) {
   const b = $('#liveBanner'); const on = !!(live && live.on);
   b.classList.toggle('hidden', !on);
-  if (on) b.innerHTML = `<span class="rec"></span><b>LIVE NOW</b><span>${live.title ? 'Drawing ' + esc(live.title) : 'Live draw in progress'}</span><button class="btn sm" data-openchat-live>Join the live chat</button>`;
+  if (on) b.innerHTML = `<span class="rec"></span><b>LIVE NOW</b><span>${live.title ? 'Drawing ' + esc(live.title) : 'Live draw in progress'}</span><a class="btn sm" href="#watch">▶ Watch the draw</a><button class="btn sm ghost" data-openchat-live>Live chat</button>`;
   document.body.classList.toggle('is-live', on);
   if (on && !wasLive) { try { if (sessionStorage.getItem('ser_live_seen') !== String(live.since || live.compId || 1)) { sessionStorage.setItem('ser_live_seen', String(live.since || live.compId || 1)); setTimeout(() => openChat('live'), 900); } } catch {} }
   wasLive = on;
@@ -1959,8 +1959,9 @@ async function route() {
   let sm;
   if (h === 'postal' && site.postalOn === false) { location.replace('#home'); return; }
   if (!['competitions', 'free', 'how', 'postal'].includes(h)) toTop();
+  if (h === 'watch') { viewStream(); document.body.classList.add('watchmode'); $('#view').insertAdjacentHTML('beforeend', `<div class="watch-bar"><a href="#">← Back to site</a><button data-openchat-live>💬 Live chat</button></div>`); return; }
   if ((sm = /^stream(?:-([a-f0-9]{16}))?$/.exec(h))) return viewStream(sm[1]);
-  document.body.classList.remove('stream');
+  document.body.classList.remove('stream', 'watchmode');
   updateChrome(h);
   let m;
   if (h === 'winners') return viewWinners();
@@ -2063,7 +2064,7 @@ $('#yr').textContent = new Date().getFullYear();
 let acts = [], actI = 0, seenAct = new Set();
 async function loadActivity() { try { acts = await api('/api/activity'); } catch { acts = []; } }
 function showPop() {
-  if (/^#(account|checkout|stream)/.test(location.hash)) return;
+  if (/^#(account|checkout|stream|watch)/.test(location.hash)) return;
   if (document.hidden || !acts.length || dlg().open || $('#chat').classList.contains('on') || document.querySelector('.drawer.on')) return;
   const a = acts[actI++ % acts.length];
   const mins = Math.max(1, Math.round((Date.now() - Date.parse(a.at)) / 6e4));
