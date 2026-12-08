@@ -473,13 +473,6 @@ async function vMarketing() {
   const count = async () => { try { const r = await api('/api/admin/marketing/count', { audience: aud() }); audN = r.n; $('#mAud').innerHTML = `<b>${r.n}</b> ${r.n === 1 ? 'person' : 'people'} · <span class="muted">${esc(r.label)}</span>`; } catch (e) { $('#mAud').textContent = e.message; } sendLbl(); };
   ['#aCat', '#aAct', '#aArea'].forEach(k => $(k).onchange = count); if ($('#aMem')) $('#aMem').onchange = count;
   $$('[name="mWhen"]').forEach(r => r.onchange = () => { $('#mAt').disabled = !later(); sendLbl(); });
-  $$('[data-rment]').forEach(bt => bt.onclick = async () => {
-    let L = []; try { L = await api(`/api/admin/comps/${bt.dataset.rment}/holders`); } catch (e) { return toast(e.message); }
-    const mine = (ME.email || '').toLowerCase(); L.sort((a, z) => (z.email.toLowerCase() === mine) - (a.email.toLowerCase() === mine));
-    openDlg(`<h3>Remove entries</h3><p class="muted">Pick the account to clear from this competition. Its tickets are freed and any instant wins it got go back in the pool. Refund any money separately.</p>${L.length ? L.map((r, k) => `<div class="row" style="gap:8px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(r.name)}</b>${r.email.toLowerCase() === mine ? ' (you)' : ''}<br><small class="muted">${esc(r.email)} · ${r.tickets} ticket(s)</small></div><button class="btn danger sm" data-rmk="${k}">Remove</button></div>`).join('') : '<p>No customer accounts have entries in this competition.</p>'}<div style="margin-top:12px"><button class="btn ghost" id="rmNo">Close</button></div>`);
-    $('#rmNo').onclick = () => dlg().close();
-    $$('[data-rmk]').forEach(b2 => b2.onclick = async () => { const r = L[+b2.dataset.rmk]; try { const x = await api(`/api/admin/comps/${bt.dataset.rment}/remove-entries`, { email: r.email }); dlg().close(); toast(`Removed ${x.tickets} ticket(s) for ${r.name}`); } catch (e) { toast(e.message); } });
-  });
   $$('[data-mcancel]').forEach(bt => bt.onclick = async () => { try { await api(`/api/admin/marketing/${bt.dataset.mcancel}/cancel`, {}); toast('Scheduled email cancelled'); vMarketing(); } catch (e) { toast(e.message); } });
   count();
   let pt; const prev = () => { clearTimeout(pt); pt = setTimeout(async () => { const b = body(); if (!b.subject) b.subject = 'Preview'; if (!b.body && !b.compIds.length) b.body = 'Your message will appear here…'; try { const r = await api('/api/admin/marketing/preview', b); $('#mFrame').srcdoc = r.html; $('#mErr').textContent = ''; } catch (e) { $('#mErr').textContent = e.message; } }, 350); };
@@ -505,6 +498,13 @@ async function vMarketing() {
 async function vComps() {
   const list = await api('/api/admin/comps'); cache.comps = list;
   setTimeout(() => { $$('[data-ogshare]').forEach(bt => bt.onclick = () => shareDlg(bt.dataset.ogshare)); if (can('write')) refreshOg(list); }, 0);
+  setTimeout(() => $$('[data-rment]').forEach(bt => bt.onclick = async () => {
+    let L = []; try { L = await api(`/api/admin/comps/${bt.dataset.rment}/holders`); } catch (e) { return toast(e.message); }
+    const mine = (ME.email || '').toLowerCase(); L.sort((a, z) => (z.email.toLowerCase() === mine) - (a.email.toLowerCase() === mine));
+    openDlg(`<h3>Remove entries</h3><p class="muted">Pick the account to clear from this competition. Its tickets are freed and any instant wins it got go back in the pool. Refund any money separately.</p>${L.length ? L.map((r, k) => `<div class="row" style="gap:8px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(r.name)}</b>${r.email.toLowerCase() === mine ? ' (you)' : ''}<br><small class="muted">${esc(r.email)} · ${r.tickets} ticket(s)</small></div><button class="btn danger sm" data-rmk="${k}">Remove</button></div>`).join('') : '<p>No customer accounts have entries in this competition.</p>'}<div style="margin-top:12px"><button class="btn ghost" id="rmNo">Close</button></div>`);
+    $('#rmNo').onclick = () => dlg().close();
+    $$('[data-rmk]').forEach(b2 => b2.onclick = async () => { const r = L[+b2.dataset.rmk]; try { const x = await api(`/api/admin/comps/${bt.dataset.rment}/remove-entries`, { email: r.email }); dlg().close(); toast(`Removed ${x.tickets} ticket(s) for ${r.name}`); } catch (e) { toast(e.message); } });
+  }), 0);
   setTimeout(() => $$('[data-mementer]').forEach(bt => bt.onclick = () => confirmDlg('Enter all club members?', '<p>Every active member gets a free ticket in this competition (anyone who already has one is skipped). They’re emailed their ticket number.</p>', 'Enter members', async () => { try { const r = await api(`/api/admin/comps/${bt.dataset.mementer}/members-enter`, { qty: 1 }); toast(`👑 ${r.entered} members entered`); route(); } catch (e) { toast(e.message); } })), 0);
   const order = { live: 0, soldout: 1, ended: 1, drawing: 2, hidden: 3, closed: 4, drawn: 5 };
   list.sort((a, b) => order[a.status] - order[b.status]);
