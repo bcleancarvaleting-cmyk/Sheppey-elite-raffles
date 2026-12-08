@@ -2295,7 +2295,7 @@ ${name} ${phone || ''} ${town || ''}
         return ok({ on: !!s.levelsOn, tiers: T, month: monthName(key), rows: rows.slice(0, 100), counts: T.map(t => ({ name: t.name, n: rows.filter(r => r.level === t.name).length })), owed: rows.reduce((a, r) => a + r.cashback, 0), creditOut: db.users.reduce((a, u) => a + (u.credit || 0), 0),
           paid: (db.levelPayouts || []).slice(-100).reverse().map(x => ({ ...x, monthName: monthName(x.month), user: userBrief(db, x.userId) })) });
       }
-      if (p === '/api/admin/settings' && M === 'GET') { const { dna, ...rest } = s; return ok({ ...rest, dnaConfigured: dnaKeysSet(s), dnaFromEnv: !!h.dnaEnv, cardLive: cardLive(s) }); }
+      if (p === '/api/admin/settings' && M === 'GET') { const { dna, cashflows, ...rest } = s; return ok({ ...rest, cashflowsSaved: !!(cashflows && cashflows.secretEnc), dnaConfigured: dnaKeysSet(s), dnaFromEnv: !!h.dnaEnv, cardLive: cardLive(s) }); }
       // ---- DNA Payments keys (owner only). The secret is encrypted at rest and never sent back to the browser.
       if (p === '/api/admin/hold' && M === 'GET') return ok({ waiting: db.users.filter(u => u.holdNotify).length, defaults: HOLD_DEFAULTS });
       if (p === '/api/admin/hold/preview' && M === 'POST') {
@@ -2338,6 +2338,22 @@ ${name} ${phone || ''} ${town || ''}
         let okT = false, why = ''; try { okT = await h.dnaTest(await dnaConfig(db)); } catch (e) { why = String(e.message || e).slice(0, 120); }
         if (s.dna) { s.dna.testedAt = iso(now()); s.dna.testOk = okT; } log('tested DNA Payments connection', okT ? 'OK' : 'failed ' + why);
         return okT ? ok({ ok: true }) : err(400, `DNA didn't accept these keys${why ? ' (' + why + ')' : ''}. Check the Client ID, Secret, Terminal ID and test/live setting.`);
+      }
+      // ---- Cashflows account details (owner only). Saved encrypted; the secret never goes back to the browser.
+      // Taking payments through Cashflows is not switched on yet – this only stores the details until the connection is finished.
+      if (p === '/api/admin/cashflows' && M === 'GET') {
+        if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can see payment details.');
+        const d = s.cashflows || {}; return ok({ configId: d.configId || '', merchantId: d.merchantId || '', secretSet: !!d.secretEnc, secretHint: d.secretHint || '', test: d.test !== false, savedAt: d.savedAt || null, notes: d.notes || '' });
+      }
+      if (p === '/api/admin/cashflows' && M === 'POST') {
+        if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can change payment details.');
+        const d = { ...(s.cashflows || {}) };
+        if (b.clear) { delete s.cashflows; log('removed Cashflows details', ''); return ok({ ok: true }); }
+        if ('configId' in b) d.configId = str(b.configId, 120); if ('merchantId' in b) d.merchantId = str(b.merchantId, 120); if ('notes' in b) d.notes = str(b.notes, 500); if ('test' in b) d.test = b.test !== false;
+        if (b.secret) { const sec = String(b.secret).trim().slice(0, 400); d.secretEnc = await h.encrypt(sec); d.secretHint = '••••' + sec.slice(-4); }
+        d.savedAt = iso(now()); s.cashflows = d;
+        log('updated Cashflows details', `${d.test !== false ? 'TEST' : 'LIVE'} config ${d.configId || '—'}`);
+        return ok({ ok: true });
       }
       if (p === '/api/admin/settings' && M === 'POST') {
         if ('termsFull' in b) s.termsFull = text(b.termsFull, 30000);

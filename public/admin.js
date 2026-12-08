@@ -1253,6 +1253,23 @@ async function dnaPanel() {
     if (on && !confirm(`Switch card payments ON${d.test ? ' (TEST account)' : ' (LIVE – real cards)'}?\n\nInstant-win prizes unfreeze, and orders containing them must be paid by card.`)) { e.target.checked = false; return; }
     try { const r = await api('/api/admin/dna', { cardPayments: on }); toast(on ? (r.live ? '💳 Card payments are ON' : 'Saved – but keys are missing') : 'Card payments OFF – bank transfer only'); } catch (er) { toast(er.message); } dnaPanel(); };
 }
+// Cashflows account details: saved encrypted for when the Cashflows connection is finished (payments through it are not switched on yet)
+async function cfPanel() {
+  const box = $('#cfCard'); if (!box) return;
+  let d; try { d = await api('/api/admin/cashflows'); } catch (e) { box.innerHTML = `<h3>💳 Cashflows account</h3><p class="muted">${esc(e.message)}</p>`; return; }
+  box.innerHTML = `<h3>💳 Cashflows account ${d.secretSet ? '<span class="st confirmed">Details saved</span>' : '<span class="st pending">Not added</span>'}</h3>
+    <p class="muted" style="font-size:13px;margin-top:0">Paste your Cashflows details here – they're stored encrypted. Taking payments through Cashflows isn't switched on yet, so nothing changes for customers.</p>
+    <div class="formgrid">
+      <div><label>Configuration ID</label><input id="cfCid" value="${esc(d.configId)}" autocomplete="off" placeholder="from Cashflows Portal → Configuration → API Data"></div>
+      <div><label>Merchant / Terminal ID</label><input id="cfMid" value="${esc(d.merchantId)}" autocomplete="off" placeholder="from Cashflows"></div>
+      <div><label>API key / secret ${d.secretSet ? `<span class="muted">(saved ${esc(d.secretHint)})</span>` : ''}</label><input id="cfSec" type="password" autocomplete="new-password" placeholder="${d.secretSet ? 'Leave blank to keep the saved one' : 'paste it here'}"></div>
+      <div><label>Account</label><select id="cfMode"><option value="test" ${d.test ? 'selected' : ''}>🧪 Test account</option><option value="live" ${!d.test ? 'selected' : ''}>🔴 Live account</option></select></div>
+      <div class="full"><label>Notes (optional)</label><input id="cfNotes" value="${esc(d.notes)}" maxlength="500" placeholder="e.g. any other value Cashflows gave you"></div></div>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm" id="cfSave">Save details</button>${d.secretSet || d.configId ? '<button type="button" class="btn ghost sm" id="cfDel">Remove</button>' : ''}<span class="muted" style="font-size:12px;align-self:center">${d.savedAt ? 'Saved ' + new Date(d.savedAt).toLocaleString('en-GB') : ''}</span></div>`;
+  $('#cfSave').onclick = async () => { const v = { configId: $('#cfCid').value.trim(), merchantId: $('#cfMid').value.trim(), notes: $('#cfNotes').value.trim(), test: $('#cfMode').value !== 'live', ...($('#cfSec').value.trim() ? { secret: $('#cfSec').value.trim() } : {}) };
+    try { await api('/api/admin/cashflows', v); toast('Cashflows details saved securely'); } catch (e) { toast(e.message); } cfPanel(); };
+  if ($('#cfDel')) $('#cfDel').onclick = async () => { if (!confirm('Remove the saved Cashflows details?')) return; try { await api('/api/admin/cashflows', { clear: true }); toast('Removed'); } catch (e) { toast(e.message); } cfPanel(); };
+}
 async function vSettings() {
   const s = await api('/api/admin/settings');
   const f = (k, l, ph, type) => `<div><label>${l}</label><input data-k="${k}" type="${type || 'text'}" value="${esc(s[k])}" placeholder="${esc(ph || '')}"></div>`;
@@ -1279,6 +1296,7 @@ async function vSettings() {
     <div class="formgrid"><div><label>% off orders paid by bank transfer (0 = off)</label><input id="sBankD" type="number" min="0" max="20" step="0.05" value="${s.bankDiscount ?? 1.25}"></div><div class="hint" style="align-self:end">Shown at checkout as “we don’t pay card fees on bank transfers, so we pass that saving back to you – this means more prizes and more donated to local charitable causes”. It comes off whatever is left to pay after credit/cash, and makes transfer amounts less round so they’re easier to match on your statement. 1.25% gives the most varied amounts. Card payments don’t get it.</div></div></div>
   <div class="card" style="margin-bottom:14px"><h3>🛡️ Player protection page</h3><label class="switch"><input type="checkbox" id="sUP" ${s.uniquePence ? 'checked' : ''}> Make every bank transfer amount unique (takes 1–9p off an order when another unpaid order has the same total – makes statement matching foolproof)</label>
     <label class="switch"><input type="checkbox" id="sDcms" ${s.dcmsCode ? 'checked' : ''}> We've signed up to the UK Government's Voluntary Code of Good Practice for Prize Draw Operators</label><p class="muted" style="font-size:13px">Only tick this once you've actually signed up with DCMS – it adds a badge to the public Player protection page.</p></div>
+  <div class="card" style="margin-bottom:14px" id="cfCard"><h3>💳 Cashflows account</h3><div class="muted">Loading…</div></div>
   <div class="card" style="margin-bottom:14px" id="dnaCard"><h3>💳 Card payments (DNA Payments)</h3><div class="muted">Loading…</div></div>
   <div class="card" style="margin-bottom:14px"><h3>Site</h3><div class="formgrid">${f('siteName', 'Site name')}${f('tagline', 'Tagline')}${f('siteUrl', 'Site address', 'https://…')}${f('contactEmail', 'Contact email', '', 'email')}${f('facebookUrl', 'Facebook group link', 'https://www.facebook.com/groups/…')}${f('facebookGroupName', 'Facebook group name')}${f('metaPixelId', 'Meta Pixel ID', 'e.g. 1234567890123456')}<div class="hint" style="grid-column:1/-1">Meta Pixel: paste the number from Meta Events Manager → Data sources. It only runs for visitors who accept cookies, and tracks page views, competitions viewed, add to basket, orders placed and sign-ups. Leave blank to turn it off.</div>
     <div class="full"><label class="switch"><input type="checkbox" id="sPostal" ${s.postalOn !== false ? 'checked' : ''}> Offer free postal entry</label><div class="hint">When off, every mention of postal entry disappears from the site (prize pages, homepage, FAQs, footer, terms line). ⚠️ A free entry route (or a genuine skill question) is what keeps paid prize competitions outside gambling law – check with your adviser before switching it off. Postal entries you've already received can still be added in Draws → Postal entry.</div></div>
@@ -1311,9 +1329,9 @@ async function vSettings() {
     <div class="formgrid"><div><label>Club name</label><input data-k="clubName" value="${esc(s.clubName || 'Elite Club')}"></div><div><label>Monthly price (£, shown to customers)</label><input id="cPr" type="number" step="0.01" min="0" value="${((s.clubPrice || 0) / 100).toFixed(2)}"></div>
     <div class="full"><label>Perks (one line)</label><input data-k="clubPerks" value="${esc(s.clubPerks || '')}" placeholder="Free entry into a members-only draw every week"></div></div></div>
   <button class="btn">Save settings</button><span class="err" id="serr" style="margin-left:12px"></span></form>`;
-  dnaPanel();
+  dnaPanel(); cfPanel();
   // group the cards into tabs – every field stays in the one form, so Save still saves the lot
-  { const TABS = [['pay', '💷 Payments', /bank details|bank transfer|card payments|unpaid-order/i], ['players', '🙋 Players', /birthday|player protection|quick add|elite club/i], ['draws', '🎡 Draws', /elite player|draw/i], ['site', '🌐 Site & emails', /site|terms|emails/i]];
+  { const TABS = [['pay', '💷 Payments', /bank details|bank transfer|card payments|cashflows|unpaid-order/i], ['players', '🙋 Players', /birthday|player protection|quick add|elite club/i], ['draws', '🎡 Draws', /elite player|draw/i], ['site', '🌐 Site & emails', /site|terms|emails/i]];
     const cards = $$('#sf > .card'); cards.forEach(c => { const t = (c.querySelector('h3')?.textContent || ''); c.dataset.stab = (TABS.find(x => x[2].test(t)) || TABS[3])[0]; });
     const bar = document.createElement('div'); bar.className = 'stabs'; bar.innerHTML = TABS.map(([k, l]) => `<button type="button" data-stab-go="${k}">${l}</button>`).join(''); $('#sf').prepend(bar);
     const show = k => { try { sessionStorage.setItem('ser_stab', k); } catch { } bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.stabGo === k)); cards.forEach(c => c.classList.toggle('hidden', c.dataset.stab !== k)); };
