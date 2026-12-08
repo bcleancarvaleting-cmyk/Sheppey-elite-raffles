@@ -11,7 +11,7 @@ const ago = s => { const m = Math.round((Date.now() - Date.parse(s)) / 6e4); ret
 const img = src => src ? `background-image:url('${String(src).replace(/'/g, '%27')}')` : '';
 const TOWNS = window.UK_TOWNS || [];
 const ST = { pending: 'Pending', confirmed: 'Confirmed', expired: 'Expired', cancelled: 'Cancelled' };
-let ME = null, view = '', cache = {}, ordFilter = 'pending', ordQ = '', custQ = '';
+let ME = null, view = '', cache = {}, ordFilter = 'all', ordQ = '', custQ = '';
 
 async function api(url, body, method) {
   const r = await fetch(url, { method: method || (body ? 'POST' : 'GET'), credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'SER' }, body: body ? JSON.stringify(body) : undefined });
@@ -88,7 +88,7 @@ async function route() {
   document.title = 'Admin · ' + (NAV.find(n => n[0] === key)?.[2] || 'Dashboard');
   try {
     if (h === 'dashboard') return D.staff ? vStaffDash(D) : await vDashboard();
-    if (h === 'orders') return await vOrders();
+    if (h === 'orders') { ordFilter = 'all'; ordQ = ''; return await vOrders(); } // always opens on All
     if (h === 'comps') return await vComps();
     if ((m = /^comp-edit-(new|[a-f0-9]{16})$/.exec(h))) return await vCompEdit(m[1]);
     if (h === 'draws') return await vDraws();
@@ -187,27 +187,35 @@ async function vOrders() {
   const waLink = o => { const n = waNum(o.user?.phone); if (!n) return ''; const due = o.due ?? o.total, B = RI?.bank || {}, first = String(o.user?.name || '').split(' ')[0];
     const msg = `Hi ${first}, it's ${RI?.siteName || 'Sheppey Elite Raffles'} 👋\n\nYour tickets for order ${o.ref} are still reserved but we haven't received your payment yet:\n${o.items.map(i => `• ${i.title} – #${i.tickets.join(', #')}`).join('\n')}\n\nPlease pay ${gbp(due)} by bank transfer:\nName: ${B.accountName || ''}\nSort code: ${B.sortCode || ''}\nAccount: ${B.accountNumber || ''}\nReference: ${o.ref}${B.changedAt ? '\n⚠️ Please note our bank details have recently changed – use these ones.' : ''}${B.note ? '\nℹ️ ' + B.note : ''}\n\n${o.expiresAt ? `They're held until ${new Date(o.expiresAt).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. ` : ''}Already paid? Thank you – ignore this and we'll confirm shortly. Good luck! 🍀`;
     return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`; };
-  const counts = s => all.filter(o => s === 'all' || o.status === s).length;
+  // how each order is (or will be) paid
+  const payOf = o => { const by = String(o.confirmedBy || '');
+    if (o.source === 'free') return { k: 'other', i: '🎟️', l: 'Free entry' };
+    if (o.source === 'prize') return { k: 'other', i: '🎫', l: 'Prize tickets' };
+    if (o.source !== 'online') return { k: 'other', i: '📮', l: 'Postal entry' };
+    if (o.card?.verified || /^(DNA Payments|Cashflows)$/.test(by) || o.cardOnly || o.cardIntent || o.card?.reported) return { k: 'card', i: '💳', l: 'Card / Apple Pay', sub: by === 'Cashflows' || o.viaCashflows ? 'Cashflows' : by === 'DNA Payments' ? 'DNA' : '' };
+    if (by === 'credit') return { k: 'other', i: '🎟️', l: 'Account balance' };
+    return { k: 'bank', i: '🏦', l: 'Bank transfer' }; };
+  const FILTERS = [['pending-bank', 'Pending – Bank Transfer'], ['pending-card', 'Pending – Card'], ['confirmed-bank', 'Confirmed – Bank Transfer'], ['confirmed-card', 'Confirmed – Cashflows / Card'], ['confirmed-other', 'Confirmed – Other'], ['expired', 'Expired'], ['cancelled', 'Cancelled'], ['all', 'All']];
+  const match = (o, f) => f === 'all' || (f.includes('-') ? (o.status === f.split('-')[0] && payOf(o).k === f.split('-')[1]) : o.status === f);
+  const counts = f => all.filter(o => match(o, f)).length;
   const draw = () => {
     const q = ordQ.trim().toLowerCase();
-    const list = all.filter(o => (ordFilter === 'all' || o.status === ordFilter) && (!q || [o.ref, o.user?.name, o.user?.email, o.user?.town, o.user?.phone, ...o.items.map(i => i.title)].some(v => String(v || '').toLowerCase().includes(q))));
-    $('#otb').innerHTML = list.map(o => `<tr>
-      <td class="ref">${esc(o.ref)}<br><small class="muted" style="font-family:Inter">${o.source === 'online' ? (o.cardOnly ? '💳 Card · instant wins' : 'Bank transfer') : o.source === 'free' ? 'Free entry' : o.source === 'prize' ? '🎫 Prize tickets' : 'Postal entry'}</small></td>
-      <td>${o.userId ? `<a href="#customer-${o.userId}" style="color:var(--text);font-weight:700">${esc(o.user?.name)}</a>` : `<b>${esc(o.user?.name)}</b>`}<br><small class="muted">${esc(o.user?.town || '')}${o.user?.phone ? ' · ' + esc(o.user.phone) : ''}</small></td>
-      <td>${o.items.map(i => `<div>${esc(i.title)} <span class="muted">×${i.qty}</span></div>`).join('')}</td>
+    const list = all.filter(o => match(o, ordFilter) && (!q || [o.ref, o.user?.name, o.user?.email, o.user?.town, o.user?.phone, ...o.items.map(i => i.title)].some(v => String(v || '').toLowerCase().includes(q))));
+    $('#otb').innerHTML = list.map(o => { const P = payOf(o); return `<tr>
+      <td>${P.i} <b>${P.l}</b>${P.sub ? ` <small class="muted">· ${P.sub}</small>` : ''}<br><small class="muted ref" style="font-family:Inter">${esc(o.ref)} · ${dt(o.createdAt)}${o.status === 'pending' && o.expiresAt ? `<br>holds until ${dt(o.expiresAt)}` : ''}</small></td>
+      <td>${o.userId ? `<a href="#customer-${o.userId}" style="color:var(--text);font-weight:700">${esc(o.user?.name)}</a>` : `<b>${esc(o.user?.name)}</b>`}<br><small class="muted">${esc(o.user?.town || '')}${o.user?.phone ? ' · ' + esc(o.user.phone) : ''}</small><div style="margin-top:3px">${o.items.map(i => `<small class="muted">${esc(i.title)} ×${i.qty}</small>`).join('<br>')}</div></td>
       <td>${(() => { const due = o.due ?? o.total, bits = [o.discount ? `promo −${gbp(o.discount)}` : '', o.bankDisc ? `bank saving −${gbp(o.bankDisc)}` : '', o.pennyOff ? `unique pennies −${o.pennyOff}p` : '', o.credit ? `credit −${gbp(o.credit)}` : '', o.cash ? `cash −${gbp(o.cash)}` : ''].filter(Boolean);
         return o.source === 'online' && !o.cardOnly && o.status !== 'confirmed' && due > 0 ? `<b class="to-pay">${gbp(due)}</b><br><small class="muted">to the penny</small>${bits.length ? `<br><small class="muted">${bits.join(' · ')}</small>` : ''}` : `<b>${o.total ? gbp(o.total) : '£0.00'}</b>${bits.length ? `<br><small class="muted">${bits.join(' · ')}</small>` : ''}`; })()}</td>
-      <td class="muted">${dt(o.createdAt)}${o.status === 'pending' ? `<br><small>holds until ${dt(o.expiresAt)}</small>` : o.confirmedBy ? `<br><small>by ${esc(o.confirmedBy)}</small>` : ''}</td>
-      <td><span class="st ${o.status}">${ST[o.status]}</span>${o.card?.problem ? `<br><small style="color:var(--red,#ff4d6d);font-weight:700">⚠️ ${esc(o.card.problem)}</small>` : ''}${o.card?.reported ? `<br><small style="color:var(--blue2);font-weight:700">💳 card ${o.card.verified ? 'paid' : 'reported – check DNA'}</small>` : ''}</td>
+      <td><span class="st ${o.status}">${o.status === 'confirmed' ? 'Paid' : ST[o.status]}</span>${o.card?.problem ? `<br><small style="color:var(--red,#ff4d6d);font-weight:700">⚠️ ${esc(o.card.problem)}</small>` : ''}${o.card?.reported && !o.card.verified ? `<br><small style="color:var(--blue2);font-weight:700">💳 card reported – check payment provider</small>` : ''}</td>
       <td style="white-space:nowrap;text-align:right">${o.status === 'pending' ? `<button class="btn sm" data-confirm="${o.id}">Confirm order</button> <button class="btn ghost sm" data-cancel="${o.id}">Cancel</button>
         ${o.source === 'online' && !o.cardOnly ? `<div class="chase">${waLink(o) ? `<a class="btn sm wa" href="${waLink(o)}" target="_blank" rel="noopener" data-wa="${o.id}">💬 WhatsApp</a>` : ''}${o.user?.email ? `<button class="btn ghost sm" data-chase="${o.id}">✉️ Email reminder</button>` : ''}</div>${o.reminders?.length ? `<small class="muted">Chased ${o.reminders.length}× · last ${o.reminders[o.reminders.length - 1].via} ${dt(o.reminders[o.reminders.length - 1].at)}</small>` : ''}` : ''}`
-        : o.status === 'expired' || o.status === 'cancelled' ? `<button class="btn ghost sm" data-reopen="${o.id}">Reopen</button> <button class="btn sm" data-confirm="${o.id}">Confirm anyway</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No orders match.</td></tr>';
+        : o.status === 'expired' || o.status === 'cancelled' ? `<button class="btn ghost sm" data-reopen="${o.id}">Reopen</button> <button class="btn sm" data-confirm="${o.id}">Confirm anyway</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">No orders match.</td></tr>';
   };
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Orders</h1><div class="row"><button class="btn ghost" id="stmtBtn">🏦 Match bank statement</button><button class="btn" data-postal>+ Add postal entry</button></div></div>
-    <div class="filters">${['pending', 'confirmed', 'expired', 'cancelled', 'all'].map(s => `<button class="chipf ${ordFilter === s ? 'on' : ''}" data-of="${s}">${s === 'all' ? 'All' : ST[s]}<span class="n">${counts(s)}</span></button>`).join('')}
+    <div class="filters">${FILTERS.filter(([f]) => f !== 'confirmed-other' || counts(f) || ordFilter === f).map(([f, l]) => `<button class="chipf ${ordFilter === f ? 'on' : ''}" data-of="${f}">${l}<span class="n">${counts(f)}</span></button>`).join('')}
       <input id="oq" placeholder="Search reference, name, email, phone, town…" value="${esc(ordQ)}" style="max-width:340px;margin-left:auto"></div>
-    ${ordFilter === 'pending' ? '<p class="muted" style="margin-top:0">Match the <b>reference</b> on your bank statement to an order below and check the amount, then press <b>Confirm order</b>. Every ticket in that order turns green and the customer gets an email.</p>' : ''}
-    <div class="card tw" style="padding:0"><table class="t ord-t"><thead><tr><th>Reference</th><th>Customer</th><th>Entries</th><th>Value</th><th>Placed</th><th>Status</th><th></th></tr></thead><tbody id="otb"></tbody></table></div>`;
+    ${ordFilter === 'pending-bank' ? '<p class="muted" style="margin-top:0">Match the <b>reference</b> on your bank statement to an order below and check the amount, then press <b>Confirm order</b>. Every ticket in that order turns green and the customer gets an email.</p>' : ''}
+    <div class="card tw" style="padding:0"><table class="t ord-t"><thead><tr><th>Payment type</th><th>User</th><th>Amount</th><th>Pending / Paid</th><th></th></tr></thead><tbody id="otb"></tbody></table></div>`;
   draw();
   $('#oq').oninput = e => { ordQ = e.target.value; draw(); };
   $('#otb').addEventListener('click', async e => {
