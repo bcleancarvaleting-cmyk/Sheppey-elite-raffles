@@ -2387,6 +2387,6 @@ body.fs-lock{overflow:hidden}
 .tgroup2.done{opacity:.85}
 
 /* header balances: stacked, same height as the initials chip */
-.tb-bal{display:flex;flex-direction:column;justify-content:center;gap:2px;height:42px;padding:0 4px;text-decoration:none;font:800 11px/1.15 Inter;color:#fff;white-space:nowrap}
+.tb-bal{display:flex;flex-direction:column;justify-content:center;gap:2px;height:42px;padding:0 4px;text-decoration:none;font:400 12px/1.15 "Russo One",Inter,sans-serif;letter-spacing:.02em;color:#fff;white-space:nowrap}
 .tb-bal span.on{color:#27e07a}
 @media (max-width:380px){.tb-bal{font-size:10px}}
