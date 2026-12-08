@@ -1876,6 +1876,15 @@ ${name} ${phone || ''} ${town || ''}
         refreshComp(db, c);
         return ok(publicComp(db, c));
       }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/holders$/.exec(p)) && M === 'GET') {
+        const out = new Map();
+        for (const o of db.orders) {
+          const n = o.items.filter(i => i.compId === m[1]).reduce((a, i) => a + (i.tickets || []).length, 0); if (!n || !o.userId) continue;
+          const u = db.users.find(x => x.id === o.userId); if (!u) continue;
+          const r = out.get(u.id) || { email: u.email, name: fullName(u), tickets: 0, orders: 0 }; r.tickets += n; r.orders++; out.set(u.id, r);
+        }
+        return ok([...out.values()].sort((a, z) => z.tickets - a.tickets));
+      }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/remove-entries$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
         const em = str(b.email, 120).toLowerCase(); const u = em && db.users.find(x => String(x.email).toLowerCase() === em); if (!u) return err(404, 'No customer account with that email.');
