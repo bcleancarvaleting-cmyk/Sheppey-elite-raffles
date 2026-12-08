@@ -62,7 +62,8 @@ function shell(active, pending, D) {
     <div class="logo"><img src="logo-sm.jpg" alt=""><span>SHEPPEY ELITE<br><small class="muted" style="font:700 10px Inter;letter-spacing:.2em">ADMIN</small></span></div>
     ${NAV.filter(([k]) => navOk(k)).map(([k, i, l]) => `<a href="#${k}" class="${active === k ? 'on' : ''}">${i} ${l}${k === 'orders' && pending ? `<span class="b">${pending}</span>` : ''}${k === 'payouts' && payN ? `<span class="b">${payN}</span>` : ''}</a>`).join('')}
     <div class="live-sw ${live ? 'on' : ''}"><div><b>${live ? '🔴 LIVE NOW' : 'Live mode'}</b><small>${live ? 'Chat & live banner on for everyone' : 'Turn on for the whole live draw'}</small></div><button class="sw-btn" data-golive="${live ? 0 : 1}" aria-label="Toggle live mode"><i></i></button></div>
-    <a href="./#stream" target="_blank" rel="noopener">📺 Stream screen</a>
+    <a href="#live" class="${active === 'live' ? 'on' : ''}">📺 Stream screen</a>
+    <a href="./#stream" target="_blank" rel="noopener">🎥 OBS output</a>
     <a href="./" target="_blank" rel="noopener">↗ View site</a>
     <div class="who">${esc(ME.email)}<br><span class="role-chip r-${ME.perms.role}">${ROLE_INFO[ME.perms.role][0]}${ME.perms.canPay && !ME.perms.money ? ' · payments' : ''}</span><br><span class="muted">${ME.twoFactor ? '🔐 2FA on' : '<span style="color:var(--orange)">⚠ 2FA off</span>'}</span><button class="btn ghost sm block" data-logout style="margin-top:8px">Sign out</button></div>
   </aside>
@@ -666,7 +667,7 @@ function liveShell(title) {
   document.body.classList.add('live-mode');
   const host = $('#main'), keep = document.createElement('div'); keep.className = 'lv-keep'; while (host.firstChild) keep.appendChild(host.firstChild);
   host.innerHTML = `<div class="lv" id="lv"><header class="lv-head"><img src="logo-sm.jpg" alt=""><div class="lv-brand"><b>SHEPPEY <i>ELITE</i> RAFFLES</b><span>${esc(title)}</span></div>
-    <div class="lv-live"><span class="rec"></span>LIVE DRAWS</div><div class="lv-clock" id="lvClock"></div>
+    <button class="lv-live off" id="lvLiveBtn" title="Go live / notify people"><span class="rec"></span><em>OFF AIR</em></button><button class="lv-gob" id="lvGoT">📣 Go live &amp; notify</button><div class="lv-clock" id="lvClock"></div>
     <div class="lv-ctl"><button class="lv-b" id="lvCam" title="Show/hide the camera space">📷</button><button class="lv-b" id="lvFs" title="Full screen">⛶</button><button class="lv-b" id="lvChatT" title="Show/hide live chat">💬</button><a class="lv-b" href="#draws" title="Leave live mode">✕</a></div></header>
     <aside class="lv-side" id="lvSide"><div class="lv-load">Loading draws…</div></aside>
     <section class="lv-stage ${liveCam ? 'cam' : ''}" id="lvStage"><div class="lv-bigbar"><button class="lv-bigbtn" id="lvBig">⛶ Full screen</button><button class="lv-finbtn" id="lvFin">✓ Finish game</button></div><div class="lv-fit" id="lvFit"></div><div class="lv-camslot"><span>📷 YOUR CAMERA</span></div></section>
@@ -674,6 +675,26 @@ function liveShell(title) {
       <form class="lv-say" id="lvSay"><input id="lvSayIn" maxlength="300" placeholder="Reply as host…" autocomplete="off"><button class="lv-send" title="Send">➤</button></form></aside>
     <footer class="lv-foot"><span>Enter at <b>${esc((SITE_URL || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span><span>Every prize drawn live · secure random draw · supporting our local community</span></footer></div>`;
   host.appendChild(keep);
+  $('#lv').insertAdjacentHTML('beforeend', `<div class="lv-go hidden" id="lvGo"><div class="lv-gocard"><button class="lv-gox" id="lvGoX" aria-label="Close">✕</button>
+    <h2 class="d">📣 Go live &amp; notify</h2><div class="lv-gost" id="lvGoSt">Checking…</div>
+    <label>Which draw are you starting with?</label><select id="lvGoComp"><option value="">Live draws (no specific one)</option></select>
+    <div class="lv-gorow"><button class="btn red lg" id="lvGoOn">🔴 GO LIVE NOW</button><button class="btn ghost lg" id="lvGoOff">⏹ End live</button></div>
+    <label class="lv-gochk"><input type="checkbox" id="lvGoPush" checked> Send a “We’re live!” notification to everyone’s phone when I go live</label>
+    <hr><h3>⏰ Announce a live time</h3><p class="muted">Tell people in advance. They get a notification now and an automatic reminder when you start.</p>
+    <div class="lv-gogrid"><div><label>Live at</label><input id="lvGoAt" type="datetime-local"></div><div><label>Send to</label><select id="lvGoWho"><option value="all">Everyone with notifications on</option><option value="entrants">Only entrants of the draw above</option></select></div></div>
+    <label>Title</label><input id="lvGoT1" maxlength="60" value="🔴 We're LIVE tonight!"><label>Message</label><input id="lvGoB1" maxlength="160" value="Live draw tonight – tap to join the chat & watch!">
+    <label class="lv-gochk"><input type="checkbox" id="lvGoRem" checked> Also send a reminder automatically when the time arrives</label>
+    <div class="lv-gorow"><button class="btn lg" id="lvGoSend">📣 Send announcement</button></div><div class="lv-gomsg" id="lvGoMsg"></div><small class="muted" id="lvGoSubs"></small></div></div>`);
+  const goSt = (on, comp) => { const b = $('#lvLiveBtn'); if (!b) return; b.classList.toggle('off', !on); b.querySelector('em').textContent = on ? 'LIVE' : 'OFF AIR'; const s = $('#lvGoSt'); if (s) { s.className = 'lv-gost ' + (on ? 'on' : ''); s.textContent = on ? '🔴 You are LIVE – chat and the live banner are on for everyone.' : '⚪ You are not live yet. Nobody is notified until you press Go live.'; } };
+  lvSetState = goSt;
+  const goComps = async () => { const L = await api('/api/admin/comps').catch(() => []); const sel = $('#lvGoComp'); if (!sel) return; const cur = sel.value; sel.innerHTML = '<option value="">Live draws (no specific one)</option>' + L.filter(c => ['soldout', 'ended', 'drawing'].includes(c.status)).map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join(''); sel.value = cur; };
+  const goOpen = async () => { $('#lvGo').classList.remove('hidden'); goComps(); try { const [d, ap] = await Promise.all([api('/api/admin/chat?room=live'), api('/api/admin/app')]); goSt(!!d.live.on); $('#lvGoSubs').textContent = `${ap.pushSubs} device${ap.pushSubs === 1 ? '' : 's'} can receive notifications.`; } catch { } if (!$('#lvGoAt').value) { const t = new Date(Date.now() + 3600e3); t.setMinutes(t.getMinutes() < 30 ? 30 : 60, 0, 0); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); $('#lvGoAt').value = t.toISOString().slice(0, 16); } };
+  $('#lvGoT').onclick = goOpen; $('#lvLiveBtn').onclick = goOpen; $('#lvGoX').onclick = () => $('#lvGo').classList.add('hidden');
+  $('#lvGoOn').onclick = async () => { const m = $('#lvGoMsg'); try { await api('/api/admin/live', { on: true, compId: $('#lvGoComp').value || null, notify: $('#lvGoPush').checked }); goSt(true); m.className = 'lv-gomsg ok'; m.textContent = '✅ You are live' + ($('#lvGoPush').checked ? ' – everyone has been notified.' : '.'); } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
+  $('#lvGoOff').onclick = async () => { const m = $('#lvGoMsg'); try { await api('/api/admin/live', { on: false }); goSt(false); m.className = 'lv-gomsg ok'; m.textContent = 'Live ended.'; } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
+  $('#lvGoSend').onclick = async () => { const m = $('#lvGoMsg'), at = $('#lvGoAt').value; if (!at) { m.className = 'lv-gomsg bad'; m.textContent = 'Pick the live time.'; return; } const who = $('#lvGoWho').value, compId = $('#lvGoComp').value; if (who === 'entrants' && !compId) { m.className = 'lv-gomsg bad'; m.textContent = 'Choose a draw above to notify its entrants.'; return; }
+    try { const r = await api('/api/admin/push', { title: $('#lvGoT1').value, body: $('#lvGoB1').value, url: '/', audience: who, compId: compId || undefined, liveAt: new Date(at).toISOString(), liveTitle: $('#lvGoT1').value.replace(/^[^A-Za-z0-9]+/, ''), remind: $('#lvGoRem').checked }); m.className = 'lv-gomsg ok'; m.textContent = `✅ Sent to ${r.sent} device${r.sent === 1 ? '' : 's'}.`; } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
+  api('/api/admin/chat?room=live').then(d => goSt(!!d.live.on)).catch(() => { });
   const clk = () => { const e = $('#lvClock'); if (!e) return clearInterval(liveClock); e.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }; clk(); clearInterval(liveClock); liveClock = setInterval(clk, 10000);
   $('#lvCam').onclick = () => { liveCam = !liveCam; try { localStorage.setItem('ser_livecam', liveCam ? '1' : '0'); } catch { } $('#lvStage').classList.toggle('cam', liveCam); $('#lv').classList.toggle('cam', liveCam); liveFit(); };
   $('#lvFs').onclick = () => { const el = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); };
@@ -691,10 +712,10 @@ function liveShell(title) {
   liveChat(); clearInterval(liveChatT); liveChatT = setInterval(() => { if (!LIVE() || !$('#lvMsgs')) return clearInterval(liveChatT); liveChat(); }, 3000);
   liveSide(); clearInterval(liveSideT); liveSideT = setInterval(() => { if (!LIVE() || !$('#lvSide')) return clearInterval(liveSideT); liveSide(); }, 5000); return $('#lvFit');
 }
-let lvKeys = null; window.addEventListener('keydown', e => lvKeys && lvKeys(e));
+let lvSetState = null, lvKeys = null; window.addEventListener('keydown', e => lvKeys && lvKeys(e));
 let liveChatOn = (() => { try { return localStorage.getItem('ser_livechat') !== '0'; } catch { return true; } })(), liveChatT = null, liveChatLast = '';
 async function liveChat() {
-  const box = $('#lvMsgs'); if (!box) return; const d = await api('/api/admin/chat?room=live').catch(() => null); if (!d || !$('#lvMsgs')) return;
+  const box = $('#lvMsgs'); if (!box) return; const d = await api('/api/admin/chat?room=live').catch(() => null); if (!d || !$('#lvMsgs')) return; try { d.live && lvSetState && lvSetState(!!d.live.on); } catch { }
   const ms = d.messages.slice(-60), key = ms.map(m => m.id).join(); if (key === liveChatLast) return; liveChatLast = key;
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60; $('#lvChatN').textContent = d.messages.length;
   box.innerHTML = ms.length ? ms.map(m => `<div class="lv-m ${m.staff ? 'host' : ''}"><div class="lv-mh"><b>${esc(m.staff ? '⭐ ' + m.name : m.name)}</b>${m.town ? `<i>${esc(m.town)}</i>` : ''}<button data-del="${m.id}" title="Delete">✕</button></div><p>${esc(m.text)}</p></div>`).join('') : '<div class="lv-load">No messages yet – players can chat from the Live page on the site.</div>';
