@@ -1071,7 +1071,7 @@ body.stream::before{display:none}
 .st-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*4px);background:var(--grad)}
 .st-head img{width:calc(var(--u)*86px);height:calc(var(--u)*86px);border-radius:50%;box-shadow:0 0 0 calc(var(--u)*3px) rgba(255,255,255,.2),calc(var(--u)*-8px) 0 calc(var(--u)*26px) rgba(31,91,255,.7),calc(var(--u)*8px) 0 calc(var(--u)*26px) rgba(255,31,61,.6)}
 .st-brand{flex:1;min-width:0}
-.st-brand b{display:block;font:400 calc(var(--u)*38px)/1.05 "Russo One",Inter,sans-serif;color:#fff;letter-spacing:.02em}.st-brand b i{font-style:normal;color:#ff1f3d}
+.st-brand b{display:block;font:400 calc(var(--u)*42px)/1.05 "Russo One",Inter,sans-serif;letter-spacing:.04em;background:linear-gradient(180deg,#fff 0%,#dfe4f1 46%,#8e98b3 54%,#f4f6fb 100%);-webkit-background-clip:text;background-clip:text;color:transparent}.st-brand b i{font-style:normal;background:linear-gradient(90deg,#2f64ff,#7b4fd8 45%,#d93a6e 70%,#ff2a45);-webkit-background-clip:text;background-clip:text;color:transparent}
 .st-brand span{display:block;font:800 calc(var(--u)*24px) Inter,sans-serif;background:linear-gradient(90deg,#8fb0ff,#fff,#ff8a98);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-live{display:flex;align-items:center;gap:calc(var(--u)*10px);font:900 calc(var(--u)*26px) Inter;letter-spacing:.12em;color:#fff;background:#e0102e;padding:calc(var(--u)*10px) calc(var(--u)*22px);border-radius:calc(var(--u)*12px);box-shadow:0 0 calc(var(--u)*30px) rgba(255,31,61,.8)}
 .st-live .rec{width:calc(var(--u)*16px);height:calc(var(--u)*16px);border-radius:50%;background:#fff;animation:livep 1s infinite}
