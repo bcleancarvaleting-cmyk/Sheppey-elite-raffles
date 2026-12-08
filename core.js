@@ -2378,7 +2378,7 @@ ${name} ${phone || ''} ${town || ''}
       // Taking payments through Cashflows is not switched on yet – this only stores the details until the connection is finished.
       if (p === '/api/admin/cashflows' && M === 'GET') {
         if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can see payment details.');
-        const d = s.cashflows || {}; return ok({ provider: cardProvider(s), cardPayments: !!s.cardPayments, live: cardLive(s), testedAt: d.testedAt || null, testOk: d.testOk ?? null, configId: d.configId || '', merchantId: d.merchantId || '', secretSet: !!d.secretEnc, secretHint: d.secretHint || '', test: d.test !== false, savedAt: d.savedAt || null, notes: d.notes || '' });
+        const d = s.cashflows || {}; return ok({ provider: cardProvider(s), cardPayments: !!s.cardPayments, live: cardLive(s), testedAt: d.testedAt || null, testOk: d.testOk ?? null, testWhy: d.testWhy || '', configId: d.configId || '', merchantId: d.merchantId || '', secretSet: !!d.secretEnc, secretHint: d.secretHint || '', test: d.test !== false, savedAt: d.savedAt || null, notes: d.notes || '' });
       }
       if (p === '/api/admin/cashflows' && M === 'POST') {
         if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can change payment details.');
@@ -2397,7 +2397,7 @@ ${name} ${phone || ''} ${town || ''}
         if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can test payment details.');
         const cfg = await cfConfig(db); if (!cfg || !h.cfTest) return err(400, 'Add your Cashflows details first.');
         let okT = false, why = ''; try { okT = await h.cfTest(cfg); } catch (e) { why = String(e.message || e).slice(0, 120); }
-        if (s.cashflows) { s.cashflows.testedAt = iso(now()); s.cashflows.testOk = okT; } log('tested Cashflows connection', okT ? 'OK' : 'failed ' + why);
+        if (s.cashflows) { s.cashflows.testedAt = iso(now()); s.cashflows.testOk = okT; s.cashflows.testWhy = okT ? '' : why; } log('tested Cashflows connection', okT ? 'OK' : 'failed ' + why);
         return okT ? ok({ ok: true }) : err(400, `Cashflows didn't accept these details${why ? ' (' + why + ')' : ''}. Check the Configuration ID, API key and test/live setting.`);
       }
       if (p === '/api/admin/settings' && M === 'POST') {
