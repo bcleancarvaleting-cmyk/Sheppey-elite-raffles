@@ -326,3 +326,17 @@ body.live-mode .mainx{padding:0!important;max-width:none!important}
 /* unsubscribed filter chips */
 .un-f .btn.on{background:var(--accent,#3a6bff);border-color:transparent;color:#fff}
 .un-f .btn small{opacity:.75;margin-left:4px}
+
+/* stream screen: go-live / notify panel */
+.lv-live.off{background:#3a4263;cursor:pointer;border:0;color:#fff}.lv-live{cursor:pointer;border:0;color:#fff}.lv-live em{font-style:normal}.lv-live.off .rec{animation:none;opacity:.5}
+.lv-gob{padding:8px 14px;border-radius:99px;border:2px solid #ffd84d;background:rgba(255,216,77,.12);color:#ffd84d;font:900 13px Inter;letter-spacing:.04em;cursor:pointer}
+.lv-go{position:absolute;inset:0;z-index:30;background:rgba(3,6,18,.88);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:70px 16px 24px}
+.lv-go.hidden{display:none}
+.lv-gocard{position:relative;width:min(640px,100%);background:#0b1130;border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.lv-gocard h2{margin:0 0 10px}.lv-gocard h3{margin:4px 0}.lv-gocard label{display:block;margin:10px 0 4px;font-weight:700;font-size:13px}.lv-gocard hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:16px 0}
+.lv-gocard input,.lv-gocard select{width:100%}.lv-gox{position:absolute;top:10px;right:12px;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font-size:16px;cursor:pointer}
+.lv-gost{padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);font-weight:800}.lv-gost.on{background:rgba(224,16,42,.3);border:1px solid #ff3d5a}
+.lv-gorow{display:flex;gap:10px;margin:14px 0 6px;flex-wrap:wrap}.lv-gorow .btn{flex:1;min-width:150px}
+.lv-gogrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.lv-gogrid{grid-template-columns:1fr}}
+.lv-gochk{display:flex!important;gap:8px;align-items:flex-start;font-weight:600!important}.lv-gochk input{width:auto;margin-top:3px}
+.lv-gomsg{margin-top:8px;font-weight:800}.lv-gomsg.ok{color:#22d36b}.lv-gomsg.bad{color:#ff6b81}

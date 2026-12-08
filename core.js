@@ -2333,7 +2333,7 @@ ${name} ${phone || ''} ${town || ''}
         const c = b.compId ? db.comps.find(x => x.id === b.compId) : null;
         db.live = { on: !!b.on, compId: c ? c.id : null, at: iso(now()) };
         if (b.on) db.chat.push({ id: newId(), room: 'live', userId: null, staff: true, name: s.siteName, town: '', text: `🔴 We're live! Drawing ${c ? c.title : 'now'} – good luck everyone!`, at: iso(now()) });
-        if (b.on) pushTo(db, () => true, { title: '🔴 We\'re live!', body: c ? `Live draw: ${c.title} – join the chat now` : 'Live draw starting now – join the chat', url: c ? '/#comp-' + c.id : '/' });
+        if (b.on && b.notify !== false) pushTo(db, () => true, { title: '🔴 We\'re live!', body: c ? `Live draw: ${c.title} – join the chat now` : 'Live draw starting now – join the chat', url: c ? '/#comp-' + c.id : '/' });
         log(b.on ? 'went live' : 'ended live draw', c ? c.title : ''); return ok(db.live);
       }
       if (p === '/api/admin/levels' && M === 'GET') {
