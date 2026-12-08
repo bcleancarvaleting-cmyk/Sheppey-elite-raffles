@@ -2388,6 +2388,7 @@ ${name} ${phone || ''} ${town || ''}
         if (b.secret) { const sec = String(b.secret).trim().slice(0, 400); d.secretEnc = await h.encrypt(sec); d.secretHint = '••••' + sec.slice(-4); }
         if ('provider' in b) { s.cardProvider = b.provider === 'cashflows' ? 'cashflows' : 'dna'; if (!keysSet(s)) s.cardPayments = false; }
         d.savedAt = iso(now()); d.testOk = null; s.cashflows = d;
+        if (b.cardPayments && cardProvider(s) === 'cashflows' && !(s.cashflows && s.cashflows.testOk) && !b.provider) return err(400, 'Press Test connection first – card payments can only be switched on once Cashflows has accepted your details.');
         if ('cardPayments' in b) { s.cardPayments = !!b.cardPayments && keysSet(s); log('card payments ' + (s.cardPayments ? 'ON' : 'off'), 'provider ' + cardProvider(s)); }
         log('updated Cashflows details', `${d.test !== false ? 'TEST' : 'LIVE'} config ${d.configId || '—'}${'provider' in b ? ' · card provider ' + cardProvider(s) : ''}`);
         return ok({ ok: true });
