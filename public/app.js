@@ -413,6 +413,20 @@ function winCard(w) {
       ${w.quote ? `<q class="wc-quote">${esc(w.quote)}</q>` : ''}
       <span class="wc-links">${w.video ? `<a href="${esc(w.video)}" target="_blank" rel="noopener">▶ Watch the draw</a>` : ''}${w.proof ? `<a href="#proof-${w.compId}">🔐 Proof</a>` : ''}</span></div></div>`;
 }
+async function viewResults() {
+  clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Live results', '#results']]); setNav('winners');
+  $('#view').innerHTML = '<div class="wrap narrow"><div class="empty">Loading results…</div></div>';
+  let d; try { d = await api('/api/live/results'); } catch (e) { $('#view').innerHTML = `<div class="wrap narrow"><div class="empty">${esc(e.message)}</div></div>`; return; }
+  const short = s => s && s.length > 28 ? s.slice(0, 14) + '…' + s.slice(-10) : s || '';
+  const card = (w, i) => { const p = w.proof; return `<div class="rs-card" style="animation-delay:${Math.min(i, 12) * .12}s"><div class="rs-top"><span class="rs-img" style="${img(w.image)}"></span><div class="rs-w"><small>${esc(w.title)}</small><b class="d">${esc(w.prize)}</b><div class="rs-name">🏆 ${esc(w.name)}${w.town ? ' <i>· ' + esc(w.town) + '</i>' : ''}</div></div><div class="rs-tk"><small>TICKET</small><b class="d">#${w.ticket}</b></div></div>
+    ${p ? `<div class="rs-pf"><b>🔐 Verifiable numbers</b><div><span>Entries in the draw</span><em>${p.count.toLocaleString()}</em></div>${p.randomness ? `<div><span>${p.kind === 'drand' ? 'Public random number' : 'Sealed random number'}</span><code>${esc(short(p.randomness))}</code></div>` : p.note ? `<div><span>How it was picked</span><em>${esc(p.note)}</em></div>` : ''}${p.round ? `<div><span>drand round</span><em>${p.round}</em></div>` : ''}${p.idx != null ? `<div><span>Result</span><em>entry ${p.idx + 1} of ${p.count.toLocaleString()} → ticket #${w.ticket}</em></div>` : ''}${p.fp ? `<div><span>List fingerprint (SHA-256)</span><code>${esc(short(p.fp))}</code></div>` : ''}</div>` : ''}
+    <div class="rs-links">${w.cert ? `<a class="btn sm ghost" href="#proof-${w.compId}">🔐 Full draw certificate</a>` : ''}<a class="btn sm ghost" href="#comp-${w.compId}">View competition</a></div></div>`; };
+  $('#view').innerHTML = `<div class="wrap narrow">${bigHead('LIVE', 'RESULTS', 'clamp(34px,9vw,60px)')}
+    <p class="sec-sub">${d.on ? '🔴 We\'re live – results appear here as each prize is drawn' : d.ended ? 'Every prize from our live stream – with the numbers so you can check each draw yourself' : 'Results from our latest live draw'}</p>
+    ${d.items.length ? d.items.map(card).join('') : '<div class="empty">No winners to show yet – they appear here as each prize is drawn.</div>'}
+    <p class="sec-sub" style="margin-top:20px">All winners are also on our <a href="#winners">Winners page</a>.</p></div>`;
+  toTop(); if (d.on) setTimeout(() => /^#results/.test(location.hash) && viewResults(), 8000);
+}
 async function viewWinners() {
   clearInterval(tickTimer);
   setCrumbs([['Home', '#home'], ['Winners', '#winners']]); setNav('winners');
@@ -537,6 +551,7 @@ async function homeExtras() {
   const nb = $('#numbers .wrap'); if (nb && st.board && !$('.lb-teaser')) nb.insertAdjacentHTML('beforeend', `<a class="lb-teaser" href="#leaderboard"><span>🏅</span><div><small>LEADERBOARD CHALLENGE${st.board.kent ? ' · KENT ONLY' : ''}</small><b>Win ${esc(st.board.prize)}</b><em>Earn points every time you play, log in & invite friends – free</em></div><i>›</i></a>`);
   clearInterval(liveTick);
   const nl = $('#nextLive'), L = st.nextLive;
+  if (nl && st.liveEnded && !st.liveNow && !(L && Date.parse(L.at) > Date.now() + off)) nl.innerHTML = `<div class="wrap"><a class="nl-box wrap-up" href="#results"><span class="nl-dot" style="background:#ffd84d;box-shadow:0 0 12px #ffd84d"></span><div class="nl-txt"><small>THAT'S A WRAP</small><b>Live draw finished – see the winners</b></div><span class="btn sm">🏆 See winners</span></a></div>`;
   if (nl && (L || st.liveNow)) {
     const ext = L && /^https?:/.test(L.link);
     const upd = () => { if (!nl.isConnected) return clearInterval(liveTick); const ms = L ? Date.parse(L.at) - (Date.now() + off) : -1;
@@ -1959,11 +1974,12 @@ async function route() {
   let sm;
   if (h === 'postal' && site.postalOn === false) { location.replace('#home'); return; }
   if (!['competitions', 'free', 'how', 'postal'].includes(h)) toTop();
-  if (h === 'watch') { viewStream(); document.body.classList.add('watchmode'); $('#view').insertAdjacentHTML('beforeend', `<div class="watch-bar"><a href="#">← Back to site</a><button data-openchat-live>💬 Live chat</button></div>`); return; }
+  if (h === 'watch') { viewStream(); document.body.classList.add('watchmode'); $('#view').insertAdjacentHTML('beforeend', `<div class="watch-bar"><a href="#">← Back to site</a><button data-openchat-live>💬 Live chat</button><a class="wb-win hidden" id="wbWin" href="#results">🏆 See winners</a></div>`); const wb = async () => { if (!/^#watch/.test(location.hash)) return; try { const r = await api('/api/live/results'); const b = $('#wbWin'); if (b) b.classList.toggle('hidden', !(r.items.length || r.ended)); b && b.classList.toggle('pulse', !!r.ended); } catch { } setTimeout(wb, 6000); }; wb(); return; }
   if ((sm = /^stream(?:-([a-f0-9]{16}))?$/.exec(h))) return viewStream(sm[1]);
   document.body.classList.remove('stream', 'watchmode');
   updateChrome(h);
   let m;
+  if (h === 'results') return viewResults();
   if (h === 'winners') return viewWinners();
   if (h === 'games') return viewGames();
   if ((m = /^paid-([A-Z0-9-]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewPayProcessing(m[1]); }

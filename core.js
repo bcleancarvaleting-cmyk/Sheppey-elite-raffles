@@ -960,7 +960,7 @@ ${name} ${phone || ''} ${town || ''}
         for (const o of db.orders) if ((o.status === 'confirmed' || o.status === 'pending') && Date.parse(o.createdAt) > since) today += o.items.reduce((a, i) => a + i.qty, 0);
         const players = new Set(db.orders.filter(o => o.status === 'confirmed' && o.userId).map(o => o.userId)).size;
         const nl = db.nextLive && Date.parse(db.nextLive.at) > now() - 2 * 3600e3 ? db.nextLive : null;
-        return ok({ serverNow: now(), value, prizes, donated, today, players, live: db.comps.filter(c => c.status === 'live').length, nextLive: nl, liveNow: !!(db.live && db.live.on), board: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? { title: bd.title, prize: bd.prize, endAt: bd.endAt, kent: bd.eligibility === 'kent' } : null; })() });
+        return ok({ serverNow: now(), value, prizes, donated, today, players, live: db.comps.filter(c => c.status === 'live').length, nextLive: nl, liveNow: !!(db.live && db.live.on), liveEnded: db.liveLast && !(db.live && db.live.on) && now() - Date.parse(db.liveLast.endedAt) < 24 * 3600e3 ? db.liveLast.endedAt : null, board: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? { title: bd.title, prize: bd.prize, endAt: bd.endAt, kent: bd.eligibility === 'kent' } : null; })() });
       }
       if (p === '/api/stage' && M === 'GET') {
         const st = db.stage && Date.parse(db.stage.at) > now() - 45000 ? db.stage.compId : null;
@@ -1013,6 +1013,16 @@ ${name} ${phone || ''} ${town || ''}
         for (const c of gs) for (const w of shownWinners(c)) results.push({ how: w.hiloHow || null, compId: c.id, title: c.title, mode: c.gameMode, image: c.winnerPhoto || c.image, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, amount: w.amount || 0, dealt: !!w.dealt, ownBox: w.ownBox ?? null });
         results.sort((a, z) => z.at.localeCompare(a.at));
         return ok({ serverNow: now(), live: gs.filter(isLive).map(c => ({ ...publicComp(db, c), play: gamePayload(db, c, u) })), results: results.slice(0, 40) });
+      }
+      if (p === '/api/live/results' && M === 'GET') {
+        const L = db.liveLast, on = !!(db.live && db.live.on), since = on ? (db.live.since || db.live.at) : L ? L.since : null;
+        if (!since) return ok({ items: [], ended: false, on });
+        const items = [];
+        for (const cc of db.comps) { if (cc.status === 'hidden') continue; for (const w of shownWinners(cc)) { if (w.at < since) continue;
+          const pr = (cc.proofs || []).filter(x => !x.void && x.ticket === w.ticket).pop();
+          items.push({ compId: cc.id, title: cc.title, image: cc.image, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, proof: pr ? { n: pr.n, kind: pr.kind, randomness: pr.randomness || null, round: pr.round || null, count: pr.count, idx: pr.idx != null ? pr.idx : null, fp: pr.fp || null, note: pr.note || null } : null, cert: (cc.proofs || []).length > 0 }); } }
+        items.sort((a, z) => a.at.localeCompare(z.at));
+        return ok({ items, ended: !on && !!L, endedAt: L ? L.endedAt : null, on });
       }
       if (p === '/api/winners' && M === 'GET') {
         const list = []; let value = 0;
@@ -2350,7 +2360,10 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/live' && M === 'POST') {
         const c = b.compId ? db.comps.find(x => x.id === b.compId) : null;
-        db.live = { on: !!b.on, compId: c ? c.id : null, at: iso(now()) };
+        const prevLive = db.live || {};
+        db.live = { on: !!b.on, compId: c ? c.id : null, at: iso(now()), since: b.on ? (prevLive.on && prevLive.since ? prevLive.since : iso(now())) : prevLive.since || null };
+        if (!b.on && prevLive.on) db.liveLast = { since: prevLive.since || prevLive.at || iso(now() - 6 * 3600e3), endedAt: iso(now()) };
+        if (b.on) db.liveLast = null;
         if (b.on) db.chat.push({ id: newId(), room: 'live', userId: null, staff: true, name: s.siteName, town: '', text: `🔴 We're live! Drawing ${c ? c.title : 'now'} – good luck everyone!`, at: iso(now()) });
         if (b.on && b.notify !== false) pushTo(db, () => true, { title: '🔴 We\'re live!', body: c ? `Live draw: ${c.title} – join the chat now` : 'Live draw starting now – join the chat', url: c ? '/#comp-' + c.id : '/' });
         log(b.on ? 'went live' : 'ended live draw', c ? c.title : ''); return ok(db.live);
