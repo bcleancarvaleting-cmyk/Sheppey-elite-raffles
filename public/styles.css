@@ -2410,3 +2410,20 @@ body.stream.watchmode .chat{display:flex!important;z-index:400}
 .rs-pf div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid rgba(255,255,255,.06);flex-wrap:wrap}.rs-pf span{color:var(--muted)}.rs-pf em{font-style:normal;font-weight:700}.rs-pf code{font-size:12px;word-break:break-all}
 .rs-links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .watch-bar .wb-win{background:linear-gradient(90deg,#ffd84d,#ff9d00);color:#1a1000;border:0}.watch-bar .wb-win.hidden{display:none}.watch-bar .wb-win.pulse{animation:livep 1s infinite}
+
+/* Last Man Standing: names always shown; big in full screen / live mode; one-by-one flashing removals */
+.lm-grid.sz-s{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}.sz-s .lm-chip{text-align:left;padding:4px 6px}.sz-s .lm-chip b{font-size:11.5px}.sz-s .lm-chip span{font-size:10px}
+.fs-host:fullscreen .lm-grid,.fs-fake .lm-grid,.lv .lm-grid,.bk2.stream .lm-grid{max-height:none;overflow:visible;gap:10px}
+.fs-host:fullscreen .lm-grid.sz-l,.fs-fake .lm-grid.sz-l,.lv .lm-grid.sz-l{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.fs-host:fullscreen .lm-grid.sz-m,.fs-fake .lm-grid.sz-m,.lv .lm-grid.sz-m{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.fs-host:fullscreen .lm-grid.sz-s,.fs-fake .lm-grid.sz-s,.lv .lm-grid.sz-s{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.fs-host:fullscreen .lm-chip,.fs-fake .lm-chip,.lv .lm-chip{padding:11px 13px}.fs-host:fullscreen .lm-chip b,.fs-fake .lm-chip b,.lv .lm-chip b{font-size:24px}.fs-host:fullscreen .lm-chip span,.fs-fake .lm-chip span,.lv .lm-chip span{font-size:17px}
+.fs-host:fullscreen .sz-s .lm-chip,.fs-fake .sz-s .lm-chip,.lv .sz-s .lm-chip{padding:6px 8px}.fs-host:fullscreen .sz-s .lm-chip b,.fs-fake .sz-s .lm-chip b,.lv .sz-s .lm-chip b{font-size:16px}.fs-host:fullscreen .sz-s .lm-chip span,.fs-fake .sz-s .lm-chip span,.lv .sz-s .lm-chip span{font-size:12px}
+.fs-host:fullscreen .lm-prize b,.lv .lm-prize b{font-size:34px}.fs-host:fullscreen .lm-count b,.lv .lm-count b{font-size:56px}
+.lm-chip.hunt{animation:lmflash .22s steps(2) infinite;transform:scale(1.18)}
+@keyframes lmflash{50%{background:#ff1f3d;box-shadow:0 0 30px #fff,0 0 0 3px #fff}}
+.lm-mtop{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;top:10px;z-index:6;text-align:center;padding:8px 26px;border-radius:16px;border:2px solid #ff1f3d;background:rgba(18,4,11,.92);box-shadow:0 0 30px rgba(255,31,61,.6)}
+.lm-mtop i{font-style:normal;font-size:22px}.lm-mtop small{display:block;font:900 11px Inter;letter-spacing:.3em;color:#ff4a63}.lm-mtop b{font:400 26px "Russo One",Inter;color:#fff}
+.lm-lower{position:absolute;left:0;right:0;margin:0 auto;bottom:12px;z-index:6;width:min(92%,640px)}
+.lm-lr{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:2px solid #ff1f3d;background:rgba(18,4,11,.94);box-shadow:0 0 26px rgba(255,31,61,.55);animation:lmRow .25s both}
+.lm-lr i{font-style:normal;font-size:22px}.lm-lr b{font:400 24px "Russo One",Inter;color:#ff6a80}.lm-lr span{flex:1;font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lm-lr small{color:#ffb3bf;font-weight:700}.lm-lr em{font:800 11px Inter;font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:rgba(255,31,61,.2);color:#ffd1d8;white-space:nowrap}

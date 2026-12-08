@@ -391,7 +391,9 @@
     function safeOf(u) { if (!u.safe) u.safe = { excludedUntil: null, limits: { day: 0, week: 0, month: 0 }, pending: null }; return u.safe; }
     function applyPendingLimits(u) { const sf = safeOf(u); if (sf.pending && Date.parse(sf.pending.at) <= now()) { sf.limits = sf.pending.limits; sf.pending = null; } return sf; }
     function spentSince(db, u, ms) { const t = now() - ms; return db.orders.filter(o => o.userId === u.id && (o.status === 'pending' || o.status === 'confirmed') && Date.parse(o.createdAt) >= t).reduce((a, o) => a + o.total, 0); }
-    const winValue = (c, w) => w.amount || parsePence(w.prize) || (c.prizes.length <= 1 ? (c.prizeWorth || parsePence(c.cashAlt)) : 0);
+    // Totaliser value: only what the admin entered (paid amount or the prize-value box) – never amounts scraped from a title that is really tickets into another draw
+    const isTixPrize = (c, w) => !!c.prizeTicketsComp || /ticket|entr(y|ies)|free entr/i.test(String(w.prize || '') + ' ' + (c.prizes.length <= 1 ? c.title : ''));
+    const winValue = (c, w) => w.amount || (c.prizes.length <= 1 && c.prizeWorth) || (isTixPrize(c, w) ? 0 : (parsePence(w.prize) || (c.prizes.length <= 1 ? parsePence(c.cashAlt) : 0)));
     function pushTo(db, filter, payload) {
       if (!h.sendPush) return 0; let n = 0;
       for (const sub of db.pushSubs) if (filter(sub)) { n++; h.sendPush(sub, payload).then(okk => { if (okk === 'gone') db.pushSubs = db.pushSubs.filter(x => x !== sub); }).catch(() => {}); }

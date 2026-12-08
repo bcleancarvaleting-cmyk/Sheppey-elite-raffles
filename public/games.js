@@ -356,7 +356,7 @@ function runMarble(el, race, winner, opts = {}) {
   const root = el.firstElementChild, cv = root.querySelector('.gx-cv'), c = cv.getContext('2d'), big = root.querySelector('.gx-big'), tick = root.querySelector('.gx-ticker span'), lapEl = root.querySelector('.gx-lap'), pod = root.querySelector('.gx-podium');
   const board = root.querySelector('.gx-board'), lbr = root.querySelector('.gx-lbr'), mineEl = root.querySelector('.mr-mine'), cntEl = root.querySelector('.mr-count'), mini = root.querySelector('.mr-mini'), mc = mini.getContext('2d'), ban = root.querySelector('.mr-ban'), progI = root.querySelector('.mr-prog i'), progB = root.querySelector('.mr-prog b');
   let cw = 0, ch = 0, dpr = 1, phone = false;
-  const size = () => { cw = root.getBoundingClientRect().width / (root.currentCSSZoom || 1); phone = cw < 640 && !opts.fill; ch = opts.fill ? Math.round(el.getBoundingClientRect().height / (el.currentCSSZoom || 1)) : Math.round(cw * (phone ? 1.15 : 0.6)); root.style.height = ch + 'px'; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  const size = () => { cw = root.getBoundingClientRect().width / (root.currentCSSZoom || 1); phone = cw < 640 && !opts.fill; ch = opts.fill ? Math.round(el.getBoundingClientRect().height / (el.currentCSSZoom || 1)) : Math.round(cw * (phone ? 1.15 : 0.6)); root.style.height = ch + 'px'; dpr = Math.min(n > 300 ? 1.25 : 1.75, window.devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
     if (lbr) lbr.style.setProperty('--rh', Math.max(16, Math.min(42, lbr.clientHeight / Math.max(TOPN, 6))) + 'px'); };
   size(); const ro = new ResizeObserver(size); ro.observe(root);
   const say = s => { if (tick.textContent === s) return; tick.textContent = s; tick.classList.remove('in'); void tick.offsetWidth; tick.classList.add('in'); };
@@ -478,9 +478,9 @@ function runMarble(el, race, winner, opts = {}) {
     // marbles (visible only)
     const pad = 30, vis = P.filter(q => q.x > vx0 - pad && q.x < vx1 + pad && q.y > vy0 - pad && q.y < vy1 + pad), rs = R * sc, labels = rs >= 7 && vis.length < 180;
     vis.sort((a, b) => a.s - b.s);
-    for (const q of vis) { const jump = q.z === 'jump', rr = jump ? R * 1.3 : R; c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(q.x + rr * 0.25, q.y + (jump ? 30 : rr * 0.55), rr * 0.95, rr * 0.4, 0, 0, 7); c.fill();
+    const cheap = vis.length > 220 || rs < 7; for (const q of vis) { const jump = q.z === 'jump', rr = jump ? R * 1.3 : R; if (!cheap) { c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(q.x + rr * 0.25, q.y + (jump ? 30 : rr * 0.55), rr * 0.95, rr * 0.4, 0, 0, 7); c.fill(); }
       const isW = phase === 'end' && doneShown && q.p.t === winner, isM = mine.has(q.p.t); if (isW || isM) { const a = 0.45 + 0.2 * Math.sin(t * 6); c.fillStyle = isW ? `rgba(255,216,77,${a})` : `rgba(34,211,107,${a})`; c.beginPath(); c.arc(q.x, q.y, rr * 2.1, 0, 7); c.fill(); }
-      c.save(); c.translate(q.x, q.y); c.rotate(q.s / R * 0.5); c.drawImage(sprite(q.p.color), -rr, -rr, rr * 2, rr * 2); c.restore();
+      if (cheap) c.drawImage(sprite(q.p.color), q.x - rr, q.y - rr, rr * 2, rr * 2); else { c.save(); c.translate(q.x, q.y); c.rotate(q.s / R * 0.5); c.drawImage(sprite(q.p.color), -rr, -rr, rr * 2, rr * 2); c.restore(); }
       if (labels) { c.fillStyle = '#fff'; c.font = `900 ${rr * (String(q.p.t).length > 2 ? 0.78 : 0.95)}px Inter`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = rr * 0.3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(q.p.t, q.x, q.y + 0.5); c.fillText(q.p.t, q.x, q.y + 0.5); c.textBaseline = 'alphabetic'; } }
     if (lead && phase === 'run') { const pr = R * (2.2 + 0.25 * Math.sin(t * 8)); c.strokeStyle = '#ffd84d'; c.lineWidth = 3 / Math.max(0.6, sc); c.beginPath(); c.arc(lead.x, lead.y, pr, 0, 7); c.stroke(); c.globalAlpha = 0.25; c.lineWidth = 9 / Math.max(0.6, sc); c.stroke(); c.globalAlpha = 1;
       c.font = `${Math.max(14, R * 1.6)}px serif`; c.textAlign = 'center'; c.fillText('👑', lead.x, lead.y - pr - 4); }
@@ -620,7 +620,7 @@ function runRocket(el, race, winner, opts = {}) {
     // finale zoom towards the moon
     const yOf0 = a => g.bot - a * (g.bot - g.top), lw0 = w / n;
     let lx = g.L + w / 2; { let best = -1; for (const p of ps) { const a = alt(p, u); if (u < outU(p) && a > best) { best = a; lx = g.L + (p.lane + 0.5) * lw0; } } }
-    const tz = phase === 'pre' ? 1 : u > 0.82 || phase === 'end' ? (ending === 'dogfight' ? 1.55 : 1.35) : 1; cam.z += (tz - cam.z) * 0.04; cam.x = cam.x == null ? g.L + w / 2 : cam.x + ((phase === 'end' ? g.L + w / 2 : lx) - cam.x) * 0.05;
+    const tz = 1; cam.z += (tz - cam.z) * 0.04; cam.x = cam.x == null ? g.L + w / 2 : cam.x + ((phase === 'end' ? g.L + w / 2 : lx) - cam.x) * 0.05;
     const zc = { x: Math.max(g.L + w / 2 / cam.z, Math.min(g.R - w / 2 / cam.z, cam.x)), y: g.top };
     c.setTransform(S.dpr * cam.z, 0, 0, S.dpr * cam.z, S.dpr * (g.L + w / 2 - zc.x * cam.z), S.dpr * (zc.y - zc.y * cam.z + (cam.z - 1) * 60));
     const yOf = a => g.bot - a * (g.bot - g.top);
@@ -635,15 +635,15 @@ function runRocket(el, race, winner, opts = {}) {
     // ground + pad
     const gg = c.createLinearGradient(0, g.bot, 0, S.ch); gg.addColorStop(0, '#2a3358'); gg.addColorStop(1, '#0c1230'); c.fillStyle = gg; c.fillRect(g.L, g.bot + 14, w, S.ch); c.fillStyle = '#ffd84d'; c.fillRect(g.L, g.bot + 12, w, 3);
     // rockets
-    const sz = Math.max(5, Math.min(22, w / n * 0.33)), lw = w / n, labelsAll = n <= 30;
-    const P = ps.map(p => { let a = alt(p, u); const uo = outU(p), out = u >= uo; let x = g.L + (p.lane + 0.5) * lw + (out ? p.dx * (u - uo) * 600 : Math.sin(t * 2 + p.p1) * 1.2);
-      if (p.t === winner && u > 1) { const k = Math.min(1, (u - 1) / 0.05), e2 = 1 - Math.pow(1 - k, 3); a = 1 + 0.1 * e2; x = x + (g.L + w / 2 - x) * e2; } return { p, a, out, x, y: yOf(Math.max(-0.05, a)) }; });
+    const rowsR = n <= 24 ? 1 : n <= 60 ? 2 : n <= 110 ? 3 : 4, colsR = Math.ceil(n / rowsR), lw = w / colsR, sz = Math.max(7, Math.min(28, lw * 0.5)), rowGap = rowsR > 1 ? sz * 1.7 : 0, labelsAll = n <= 30, botR = g.bot - (rowsR - 1) * rowGap, yRow = (p, a) => botR + (p.lane % rowsR) * rowGap - a * (botR - g.top);
+    const P = ps.map(p => { let a = alt(p, u); const uo = outU(p), out = u >= uo; let x = g.L + (Math.floor(p.lane / rowsR) + 0.5 + ((p.lane % rowsR) % 2) * 0.22) * lw + (out ? p.dx * (u - uo) * 600 : Math.sin(t * 2 + p.p1) * 1.2);
+      if (p.t === winner && u > 1) { const k = Math.min(1, (u - 1) / 0.05), e2 = 1 - Math.pow(1 - k, 3); a = 1 + 0.1 * e2; x = x + (g.L + w / 2 - x) * e2; } return { p, a, out, x, y: yRow(p, Math.max(-0.05, a)) }; });
     const alive = P.filter(q => !q.out && (phase === 'pre' || true)).sort((a, b) => b.a - a.a), lead = alive[0];
-    for (const q of P) { if (q.y > S.ch + 40 || (q.out && q.y > geo().bot + 6)) continue; const p = q.p, uo = outU(p), fall = q.out, ang = fall ? (u - uo) * p.spin * 6 : 0, burning = !fall && phase !== 'pre', isW = phase === 'end' && p.t === winner;
+    for (const q of P) { if (q.y > S.ch + 40 || (q.out && q.y > g.bot + 6 + rowGap * (rowsR - 1))) continue; const p = q.p, uo = outU(p), fall = q.out, ang = fall ? (u - uo) * p.spin * 6 : 0, burning = !fall && phase !== 'pre', isW = phase === 'end' && p.t === winner;
       if (!fall && phase !== 'pre' && q.a > 0.02) { const tg = c.createLinearGradient(0, q.y, 0, Math.min(g.bot, q.y + 140)); tg.addColorStop(0, 'rgba(255,200,80,.35)'); tg.addColorStop(1, 'rgba(255,120,40,0)'); c.strokeStyle = tg; c.lineWidth = sz * 0.5; c.beginPath(); c.moveTo(q.x, q.y + sz); c.lineTo(q.x, Math.min(g.bot, q.y + 140)); c.stroke(); }
       if (fall && frame % 3 === 0 && q.y < g.bot) parts.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 20, vy: -10, l: 1, L: 1, c: 'rgba(170,170,190,.5)', s: sz * 0.5 });
       drawRocket(q.x, q.y, sz, p.color, ang, burning, t, isW ? 'rgba(255,216,77,.5)' : S.mine.has(p.t) ? 'rgba(34,211,107,.45)' : null);
-      if (fall && !p._boom && q.y >= g.bot) { p._boom = 1; puff(q.x, g.bot, 10, ['#ff6a00', '#ffd84d', '#888'], 90, 0.6, 3); }
+      if (fall && !p._boom && q.y >= botR + (p.lane % rowsR) * rowGap) { p._boom = 1; puff(q.x, q.y, 10, ['#ff6a00', '#ffd84d', '#888'], 90, 0.6, 3); }
       // labels: ticket + name under the rocket
       const showName = !fall && (labelsAll || q === lead || alive.indexOf(q) < 5 || S.mine.has(p.t));
       if (showName && phase !== 'end' || (phase === 'end' && isW)) { const fs = Math.max(11, Math.min(14, sz * 0.8)); c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `900 ${fs}px Inter`; const ty = q.y + sz * 1.05 + (burning ? sz * 1.2 : 2);
@@ -1093,9 +1093,9 @@ function LmsShow(el, opts = {}) {
       const { R, msg, ctrl, admin } = ctx;
       const grid = R.querySelector('.lm-grid');
       if (!st) { grid.innerHTML = ''; R.querySelector('.lm-prize').innerHTML = ''; msg.innerHTML = admin ? 'Every ticket goes on the board. Each round knocks names out at random until one is left standing.' : 'Last Man Standing starts soon…'; ctrl.innerHTML = admin ? '<button class="btn lg gold" data-act="start">☠️ Start Last Man Standing</button>' : ''; return; }
-      const out = new Set(st.out), n = st.field.length, size = n <= 30 ? 'l' : n <= 120 ? 'm' : 's';
+      const out = new Set(st.out), n = st.field.length, size = n <= 40 ? 'l' : n <= 150 ? 'm' : 's';
       grid.className = 'lm-grid sz-' + size;
-      grid.innerHTML = st.field.map(([t, nm, tw]) => `<div class="lm-chip ${out.has(t) ? 'out' : ''} ${st.winner === t ? 'win' : ''} ${ctx.mine.has(t) ? 'me' : ''}" data-t="${t}" title="${esc(nm)} · ${esc(tw)}"><b>#${t}</b>${size !== 's' ? `<span>${esc(short(nm))}</span>` : ''}</div>`).join('');
+      grid.innerHTML = st.field.map(([t, nm, tw]) => `<div class="lm-chip ${out.has(t) ? 'out' : ''} ${st.winner === t ? 'win' : ''} ${ctx.mine.has(t) ? 'me' : ''}" data-t="${t}" title="${esc(nm)} · ${esc(tw)}"><b>#${t}</b><span>${esc(short(nm))}</span></div>`).join('');
       R.querySelector('.lm-prize').innerHTML = `<small>PLAYING FOR</small><b>${esc(st.prize || '')}</b>`;
       R.querySelector('.lm-count b').textContent = st.remaining;
       if (st.phase === 'won') { const w = st.field.find(f => f[0] === st.winner) || []; msg.innerHTML = `🏆 <b>#${st.winner} ${esc(w[1] || '')}</b> is the last one standing!`; ctrl.innerHTML = admin ? '<button class="btn lg gold" data-act="start">☠️ Play for the next prize</button>' : ''; stopAuto(); }
@@ -1121,14 +1121,17 @@ function LmsShow(el, opts = {}) {
           R.classList.add('shake'); setTimeout(() => R.classList.remove('shake'), 500);
           target && target.classList.add('out', 'zap'); cnt.textContent = e.remaining; await wait(2300); ov.innerHTML = '';
         } else {
-          const list = e.tickets.map(who);
-          ov.innerHTML = `<div class="bk2-dim red"></div><div class="lm-multi"><div class="lm-mhead"><i>☠</i><small>ROUND ${e.round}</small><b>${list.length} ELIMINATED</b></div><div class="lm-mlist ${list.length > 6 ? 'two' : ''}"></div><em>${e.remaining} still standing</em></div>`;
-          Sound.buzz(); await wait(500);
-          const box = ov.querySelector('.lm-mlist');
-          for (let i = 0; i < list.length; i++) { const [t, nm, tw] = list[i];
-            box.insertAdjacentHTML('beforeend', `<div class="lm-mrow"><b>#${t}</b><span>${esc(nm)}</span>${tw ? `<small>${esc(tw)}</small>` : ''}</div>`);
-            if (chips[i]) chips[i].classList.add('out', 'zap'); cnt.textContent = start - i - 1; Sound.tick(); await wait(list.length > 6 ? 170 : 300); }
-          await wait(1900); ov.innerHTML = '';
+          const list = e.tickets.map(who), fast = list.length > 6;
+          ov.innerHTML = `<div class="lm-mtop"><i>☠</i><small>ROUND ${e.round}</small><b>${list.length} ELIMINATED</b></div><div class="lm-lower"></div>`;
+          Sound.buzz(); await wait(900);
+          const low = ov.querySelector('.lm-lower');
+          for (let i = 0; i < list.length; i++) { const [t, nm, tw] = list[i], chip = chips[i];
+            low.innerHTML = `<div class="lm-lr"><i>☠</i><b>#${t}</b><span>${esc(nm)}</span>${tw ? `<small>${esc(tw)}</small>` : ''}<em>${start - i - 1} still standing</em></div>`;
+            if (chip) { chip.classList.add('hunt'); try { chip.scrollIntoView({ block: 'nearest' }); } catch { } }
+            Sound.tick(); await wait(fast ? 330 : 520);
+            if (chip) { chip.classList.remove('hunt'); chip.classList.add('out', 'zap'); }
+            R.classList.add('shake'); setTimeout(() => R.classList.remove('shake'), 300); Sound.buzz(); cnt.textContent = start - i - 1; await wait(fast ? 260 : 420); }
+          await wait(1200); ov.innerHTML = '';
         }
         return;
       }
