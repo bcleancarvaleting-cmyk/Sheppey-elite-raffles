@@ -216,7 +216,7 @@ async function vOrders() {
         ${bits.length ? `<small class="muted">${bits.join(' · ')}</small>` : ''}${o.card?.problem ? `<div style="color:var(--red,#ff4d6d);font-weight:700">⚠️ ${esc(o.card.problem)}</div>` : ''}${o.card?.reported && !o.card.verified ? '<div style="color:var(--blue2);font-weight:700">💳 card reported – check payment provider</div>' : ''}
         <div class="od-act">${o.status === 'pending' ? `<button class="btn sm" data-confirm="${o.id}">Confirm order</button> <button class="btn ghost sm" data-cancel="${o.id}">Cancel</button>
         ${o.source === 'online' && !o.cardOnly ? `<div class="chase">${waLink(o) ? `<a class="btn sm wa" href="${waLink(o)}" target="_blank" rel="noopener" data-wa="${o.id}">💬 WhatsApp</a>` : ''}${o.user?.email ? `<button class="btn ghost sm" data-chase="${o.id}">✉️ Email reminder</button>` : ''}</div>${o.reminders?.length ? `<small class="muted">Chased ${o.reminders.length}× · last ${o.reminders[o.reminders.length - 1].via} ${dt(o.reminders[o.reminders.length - 1].at)}</small>` : ''}` : ''}`
-        : o.status === 'expired' || o.status === 'cancelled' ? `<button class="btn ghost sm" data-reopen="${o.id}">Reopen</button> <button class="btn sm" data-confirm="${o.id}">Confirm anyway</button>` : ''}</div></div></td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">No orders match.</td></tr>';
+        : o.status === 'expired' || o.status === 'cancelled' ? `<button class="btn ghost sm" data-reopen="${o.id}">Reopen</button> <button class="btn sm" data-confirm="${o.id}">Confirm anyway</button>` : ''}${o.viaCashflows && o.status !== 'confirmed' ? ` <button class="btn gold sm" data-cfcheck="${o.id}">🔄 Check card payment</button>` : ''}</div></div></td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">No orders match.</td></tr>';
   };
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Orders</h1><div class="row"><button class="btn ghost" id="stmtBtn">🏦 Match bank statement</button><button class="btn" data-postal>+ Add postal entry</button></div></div>
     <div class="filters">${FILTERS.filter(([f]) => f !== 'confirmed-other' || counts(f) || ordFilter === f).map(([f, l]) => `<button class="chipf ${ordFilter === f ? 'on' : ''}" data-of="${f}">${l}<span class="n">${counts(f)}</span></button>`).join('')}
@@ -1455,6 +1455,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.confirm) { if (!cache.orders || !cache.orders.some(o => o.id === t.dataset.confirm)) cache.orders = await api('/api/admin/orders'); orderAction(t.dataset.confirm, 'confirm'); }
   if (t.dataset.cancel) orderAction(t.dataset.cancel, 'cancel');
   if (t.dataset.reopen) orderAction(t.dataset.reopen, 'reopen');
+  if (t.dataset.cfcheck) { t.disabled = true; try { const r = await api(`/api/admin/orders/${t.dataset.cfcheck}/cfcheck`, {}); toast(r.state === 'paid' ? '✅ Payment found – order confirmed' : r.state === 'pending' ? 'Cashflows shows no completed payment yet' : r.state === 'failed' ? 'Cashflows shows the payment failed' : r.state === 'problem' ? '⚠️ ' + (r.order?.card?.problem || 'Problem – check Cashflows') : 'Could not reach Cashflows – try again'); } catch (e) { toast(e.message); } route(); }
   if (t.dataset.of) { ordFilter = t.dataset.of; vOrders(); }
   if (t.hasAttribute('data-postal')) postalDialog();
   if (t.dataset.don) donationDialog(t.dataset.don);

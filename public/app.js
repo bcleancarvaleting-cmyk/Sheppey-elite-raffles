@@ -1524,6 +1524,7 @@ async function payByCard(orderId) {
   try {
     const r = await api('/api/pay/card', { orderId });
     if (r.demo) return demoCard(r);
+    if (r.paid) { location.hash = '#paid-' + r.ref; return; }
     if (r.redirect) { location.href = r.redirect; return; }
     await new Promise((res, rej) => { if (window.DNAPayments) return res(); const sc = document.createElement('script'); sc.src = r.script; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
     window.DNAPayments.openPaymentPage(r.paymentData);

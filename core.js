@@ -1318,7 +1318,10 @@ ${name} ${phone || ''} ${town || ''}
         if (o.cardOnly || o.cardIntent) o.expiresAt = iso(Math.max(Date.parse(o.expiresAt) || 0, now() + CARD_HOLD));
         if (o.bankDisc) { undoBankDisc(o); o.cardNoDisc = true; } // the bank-transfer saving doesn't apply to card payments
         if (cardProvider(s) === 'cashflows') {
-          try { const r = await h.cfStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await cfConfig(db) }); o.cf = { jobRef: r.jobRef, payRef: r.payRef, at: iso(now()) }; return ok({ redirect: r.redirect }, { dirty: true }); }
+          // retrying: first make sure an earlier attempt didn't already go through
+          const prevCf = o.cf && !(o.cfJobs && o.cfJobs.length) ? o.cf : null;
+          if (o.cf || (o.cfJobs && o.cfJobs.length)) { const pr = await cfApply(db, o); if (pr.state === 'paid') return ok({ paid: true, ref: o.ref }, { dirty: true }); }
+          try { const r = await h.cfStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await cfConfig(db) }); o.cf = { jobRef: r.jobRef, payRef: r.payRef, at: iso(now()) }; o.cfJobs = [...(o.cfJobs || (prevCf ? [prevCf] : [])), o.cf].slice(-8); return ok({ redirect: r.redirect }, { dirty: true }); }
           catch (e) { console.warn('Cashflows start failed:', e.message); return err(502, 'Card payment couldn\u2019t start – please try again or pay by bank transfer.'); }
         }
         try { return ok(await h.dnaStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await dnaConfig(db) }), { dirty: true }); }
@@ -1334,27 +1337,34 @@ ${name} ${phone || ''} ${town || ''}
       // ---- Cashflows: result is always confirmed by a signed lookup with Cashflows itself, never from what the browser or webhook says
       const CF_FAIL = /^(failed|cancel|declin|reject|expire|error|refus)/i;
       async function cfApply(db, o) {
-        if (!o || !o.cf) return { state: 'unknown' };
+        const jobs = o ? (o.cfJobs && o.cfJobs.length ? o.cfJobs : o.cf ? [o.cf] : []) : [];
+        if (!jobs.length) return { state: 'unknown' };
         if (o.status === 'confirmed' && o.card && o.card.verified) return { state: 'paid' };
         const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
-        let r; try { r = await h.cfRetrieve(cfg, o.cf.jobRef, o.cf.payRef); } catch (e) { console.warn('Cashflows lookup failed:', e.message); return { state: 'unknown' }; }
-        o.cf.status = r.status; o.cf.checkedAt = iso(now());
+        // every payment attempt is checked – a customer who retried may have paid on an earlier attempt
+        let paid = null, paidN = 0, anyPending = false, anyFail = false, unknown = false, last = null;
+        for (const j of jobs) {
+          let r; try { r = await h.cfRetrieve(cfg, j.jobRef, j.payRef); } catch (e) { console.warn('Cashflows lookup failed:', e.message); unknown = true; continue; }
+          j.status = r.status; j.checkedAt = iso(now()); last = r;
+          if (/^paid$/i.test(r.status)) { paidN++; if (!paid) paid = r; } else if (CF_FAIL.test(r.status)) anyFail = true; else anyPending = true;
+        }
+        const r = paid || last; if (!r) return { state: 'unknown' };
         const mark = extra => { o.card = { ...(o.card || {}), at: iso(now()), provider: 'cashflows', status: r.status, ...extra }; };
-        if (/^paid$/i.test(r.status)) {
+        if (paid) {
           const due = (o.due ?? o.total) / 100; mark({ reported: true });
           if (Math.abs(Number(r.amount) - due) > 0.001) { o.card.problem = `Cashflows says paid but the amount (${r.amount}) doesn\u2019t match the order (${due.toFixed(2)})`; return { state: 'problem' }; }
           if (o.status === 'cancelled' && /^card-/.test(o.cancelReason || '')) o.status = 'expired';
           if (!['pending', 'expired'].includes(o.status)) { o.card.problem = `Payment arrived but the order is ${o.status} – check in Cashflows and refund or reopen`; return { state: 'problem' }; }
           if (o.status === 'expired') { const e = reallocate(db, o); if (e) { o.card.problem = e; return { state: 'problem' }; } }
           clearStrike(db, o); o.status = 'confirmed'; o.confirmedAt = iso(now()); o.confirmedBy = 'Cashflows'; const cu = db.users.find(x => x.id === o.userId); if (cu) emailConfirmed(db, cu, o); settleInstant(db); jackpotSweep(db);
-          o.card.reported = true; o.card.verified = true; return { state: 'paid' };
+          o.card.reported = true; o.card.verified = true; if (paidN > 1) o.card.problem = `Paid ${paidN} times through Cashflows – refund the extra payment(s) in the Cashflows portal`; return { state: 'paid' };
         }
-        if (CF_FAIL.test(r.status)) { mark({ reported: false }); if (o.status === 'pending' && o.cardOnly) failOrder(db, o, 'card-declined'); return { state: 'failed' }; }
+        if (anyFail && !anyPending && !unknown) { mark({ reported: false }); if (o.status === 'pending' && o.cardOnly) failOrder(db, o, 'card-declined'); return { state: 'failed' }; }
         return { state: 'pending' };
       }
       if (p === '/api/pay/cashflows/callback' && M === 'POST') {
-        const jr = str(b.paymentJobReference, 40), o = jr && db.orders.find(x => x.cf && x.cf.jobRef === jr);
-        if (o) { if (b.paymentReference && !o.cf.payRef) o.cf.payRef = str(b.paymentReference, 40); await cfApply(db, o); }
+        const jr = str(b.paymentJobReference, 40), o = jr && db.orders.find(x => (x.cfJobs || (x.cf ? [x.cf] : [])).some(j => j.jobRef === jr));
+        if (o) { const jb = (o.cfJobs || [o.cf]).find(j => j.jobRef === jr); if (b.paymentReference && jb && !jb.payRef) jb.payRef = str(b.paymentReference, 40); await cfApply(db, o); }
         return ok({ paymentJobReference: jr, paymentReference: str(b.paymentReference, 40) }, { dirty: true });
       }
       if (p === '/api/pay/check' && M === 'POST') {
@@ -1679,6 +1689,12 @@ ${name} ${phone || ''} ${town || ''}
         }
         for (const it of o.items) { const c = db.comps.find(x => x.id === it.compId); if (c) refreshComp(db, c); }
         return ok(orderView(o));
+      }
+      if ((m = /^\/api\/admin\/orders\/([a-f0-9]{16})\/cfcheck$/.exec(p)) && M === 'POST') {
+        const o = db.orders.find(x => x.id === m[1]); if (!o) return err(404, 'Order not found.');
+        if (!o.cf && !(o.cfJobs && o.cfJobs.length)) return err(400, 'This order has no Cashflows payment on record.');
+        const r = await cfApply(db, o); log('re-checked card payment', `${o.ref} → ${r.state}`);
+        return ok({ state: r.state, order: orderView(o) }, { dirty: true });
       }
       if (p === '/api/admin/postal' && M === 'POST') {
         const c = db.comps.find(x => x.id === b.compId);
