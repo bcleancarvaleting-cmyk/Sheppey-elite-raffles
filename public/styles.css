@@ -2372,3 +2372,16 @@ body.fs-lock{overflow:hidden}
 .ps-list2{margin-top:14px;text-align:left}.ps-comp b{display:block;font-size:14px;margin-bottom:6px}
 .ps-tix{display:flex;flex-wrap:wrap;gap:5px}.ps-tix span{background:rgba(255,255,255,.08);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700}
 .payfail .pbadge{margin-bottom:0}
+
+/* My tickets: one line per competition, tap to open */
+.tgroup2{background:var(--panel);border:1.5px solid rgba(255,255,255,.12);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.tgroup2>summary{list-style:none;display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 12px;cursor:pointer}
+.tgroup2>summary::-webkit-details-marker{display:none}
+.tgroup2>summary::after{content:'›';position:absolute;display:none}
+.tgroup2 .tg-img{width:38px;height:38px;border-radius:8px;background-size:cover;background-position:center}
+.tgroup2 .tg-t{font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tgroup2 .tg-n{font-weight:800;color:var(--muted);font-size:13px}
+.tgroup2 .st{font-size:10px;padding:2px 8px;white-space:nowrap}
+.tgroup2[open]>summary{border-bottom:1px solid rgba(255,255,255,.08)}
+.tgroup2 .tg-body{padding:10px 12px 12px}.tgroup2 .oc-body{padding:0}
+.tgroup2.done{opacity:.85}
