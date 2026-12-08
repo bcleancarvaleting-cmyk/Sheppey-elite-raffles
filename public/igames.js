@@ -323,7 +323,8 @@
     }
     const hub = host.querySelector('.igw-hub'); if (hub) { hub.classList.add('igw-go'); hub.addEventListener('click', () => { if (spinning) return; Snd.lever(); root.dispatchEvent(new CustomEvent('igaction', { bubbles: true })); }); }
     return { mode: 'spin', labels: { one: '🎡 Spin', all: '⚡ Auto spin' },
-      async play(R) { if (R.length === 1) { await celebrate(root, t, await spin(R[0], 5200), o.prizes); return; }
+      async play(R, fast) { if (fast) { for (const r of R) { const x = await spin(r, 2100); if (x.win) { Snd.coin(); buzz(20); await sleep(900); } } return; }
+        if (R.length === 1) { await celebrate(root, t, await spin(R[0], 5200), o.prizes); return; }
         for (const r of R.slice(0, 12)) { const x = await spin(r, 1500); if (x.win) { Snd.coin(); buzz(20); await sleep(500); } else await sleep(120); } await summary(root, t, R); },
       destroy() { ro.disconnect(); vis.stop(); cancelAnimationFrame(raf); } };
   }

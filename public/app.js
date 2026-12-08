@@ -522,8 +522,8 @@ async function viewPlay(compId, waitRef) {
     $('#plSum').innerHTML = wins.length ? `<div class="play-sum">🏆 <b>You've won ${wins.length} instant prize${wins.length > 1 ? 's' : ''}</b> in this competition<div class="ps-list">${[...m].map(([p, n]) => `<span>${n} × ${esc(p)}</span>`).join('')}</div></div>` : '';
     $('#plLeft').textContent = left.length; const isScr = playGame.mode === 'scratch';
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
-    all.textContent = isScr ? playGame.labels.all : `${playGame.labels.all} (${left.length})`; all.disabled = busy || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !left.length); };
-  let sessPlays = 0;
+    all.textContent = autoRun ? '⏹ Stop auto spins' : isScr ? playGame.labels.all : `${playGame.labels.all} (${left.length})`; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
+  let sessPlays = 0, autoRun = false;
   const rev = () => { const el = $('#plRev'); if (!el) return; if (!sessPlays) { el.innerHTML = ''; return; }
     const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
     el.innerHTML = `<div class="play-rev"><b>📊 Your review</b><div class="pr-grid"><div><i>${sessPlays}</i><small>play${sessPlays > 1 ? 's' : ''}</small></div><div class="${wins.length ? 'g' : ''}"><i>${wins.length}</i><small>${wins.length === 1 ? 'win' : 'wins'}</small></div><div><i>${sessPlays - wins.length}</i><small>no win</small></div></div><div class="pr-total ${wins.reduce((a, w) => a + (w.cash || 0), 0) ? 'g' : ''}"><small>Total wins</small><b>${gbp2(wins.reduce((a, w) => a + (w.cash || 0), 0))}</b></div>
@@ -532,10 +532,14 @@ async function viewPlay(compId, waitRef) {
     sessPlays += r.results.length; const got = new Set(r.results.map(x => x.ticket)); left = left.filter(t => !got.has(t)); r.results.filter(x => x.win).forEach(x => wins.push({ ticket: x.ticket, i: x.win.i, prize: x.win.prize, cash: x.win.cash || 0 })); return r.results; };
   const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); };
   one.onclick = () => run(async () => { const R = await take(playGame.mode === 'scratch' ? 21 : 1); await playGame.play(R); });
-  all.onclick = () => run(async () => {
-    if (playGame.mode === 'scratch') { if (!(playGame.unrevealed && playGame.unrevealed())) { const R = await take(21); playGame.deal(R); await new Promise(r => setTimeout(r, 300)); } await playGame.scratchAll(); return; }
-    const R = await take('all'); await playGame.play(R);
-    const w = R.filter(x => x.win).length; toast(w ? `🎉 ${w} instant win${w > 1 ? 's' : ''} from ${R.length} plays!` : `${R.length} plays revealed – no wins this time`); });
+  all.onclick = () => { if (autoRun) { autoRun = false; all.textContent = 'Stopping…'; all.disabled = true; return; }
+    run(async () => {
+      if (playGame.mode === 'scratch') { if (!(playGame.unrevealed && playGame.unrevealed())) { const R = await take(21); playGame.deal(R); await new Promise(r => setTimeout(r, 300)); } await playGame.scratchAll(); return; }
+      // auto spin: one play at a time so the player can stop part-way through
+      autoRun = true; let n = 0, w0 = wins.length; sum();
+      while (autoRun && left.length && location.hash.startsWith('#play')) { const R = await take(1); n++; await playGame.play(R, true); sum(); await new Promise(r => setTimeout(r, 250)); }
+      const stopped = !autoRun && left.length; autoRun = false;
+      const w = wins.length - w0; toast(stopped ? `⏹ Auto spin stopped – ${left.length} play${left.length === 1 ? '' : 's'} still waiting` : w ? `🎉 ${w} instant win${w > 1 ? 's' : ''} from ${n} plays!` : `${n} plays revealed – no wins this time`); }); };
   sum();
 }
 async function playsCta() {
