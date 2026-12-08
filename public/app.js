@@ -2086,6 +2086,7 @@ async function loadChat(full) {
     lv.classList.toggle('hidden', !(chatRoom === 'live'));
     lv.innerHTML = d.live.on ? `<span class="rec"></span> LIVE NOW${d.live.title ? ` – drawing <a href="#comp-${d.live.compId}">${esc(d.live.title)}</a>` : ''}` : 'No live draw right now – chat here during our next one!';
     lv.classList.toggle('is-live', d.live.on);
+    const cp = $('#chatPin'); if (cp) { const pn = chatRoom === 'live' && d.pin; cp.classList.toggle('hidden', !pn); cp.innerHTML = pn ? `<span>📌</span><div><small>PINNED BY ${esc(d.pin.name)}</small><b>${esc(d.pin.text)}</b></div>` : ''; }
     const key = d.messages.map(m => m.id).join();
     if (key === chatIds && !full) return; chatIds = key;
     const box = $('#chatMsgs'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;

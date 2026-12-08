@@ -919,7 +919,7 @@ ${name} ${phone || ''} ${town || ''}
         const u = await currentUser(db, req.userToken);
         for (const m of list) { m.mine = !!u && m.uid === u.id; delete m.uid; }
         const lv = db.live || {}; const lc = lv.on && lv.compId ? db.comps.find(c => c.id === lv.compId) : null;
-        return ok({ messages: list, live: { on: !!lv.on, title: lc ? lc.title : '', compId: lc ? lc.id : null }, ids: db.chat.filter(m => m.room === room).slice(-80).map(m => m.id) });
+        return ok({ messages: list, live: { on: !!lv.on, title: lc ? lc.title : '', compId: lc ? lc.id : null }, pin: room === 'live' ? (db.livePin || null) : null, ids: db.chat.filter(m => m.room === room).slice(-80).map(m => m.id) });
       }
       if (p === '/api/chat' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Log in to join the chat.');
@@ -2100,7 +2100,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/chat' && M === 'GET') {
         const room = req.query?.get?.('room') === 'live' ? 'live' : 'community';
-        return ok({ messages: db.chat.filter(m => m.room === room).slice(-150), mutes: db.mutes || [], live: db.live || { on: false }, nextLive: db.nextLive || null });
+        return ok({ messages: db.chat.filter(m => m.room === room).slice(-150), mutes: db.mutes || [], live: db.live || { on: false }, nextLive: db.nextLive || null, pin: db.livePin || null });
       }
       if (p === '/api/admin/chat' && M === 'POST') {
         const t = str(b.text, 300); if (!t) return err(400, 'Type a message.');
@@ -2111,8 +2111,15 @@ ${name} ${phone || ''} ${town || ''}
         const msg = db.chat.find(x => x.id === m[1]); db.chat = db.chat.filter(x => x.id !== m[1]);
         if (msg) log('deleted chat message', `${msg.name}: ${msg.text.slice(0, 80)}`); return ok({ ok: true });
       }
+      if (p === '/api/admin/chat/pin' && M === 'POST') {
+        if (b.clear) { db.livePin = null; log('unpinned live chat message', ''); return ok({ ok: true, pin: null }); }
+        let text = str(b.text, 300), name = s.siteName;
+        if (!text && b.msgId) { const m = db.chat.find(x => x.id === str(b.msgId, 20)); if (!m) return err(404, 'Message not found.'); text = m.text; name = m.staff ? s.siteName : m.name; }
+        if (!text) return err(400, 'Type something to pin.');
+        db.livePin = { id: newId(), name, text, at: iso(now()) }; log('pinned live chat message', text.slice(0, 80)); return ok({ ok: true, pin: db.livePin });
+      }
       if (p === '/api/admin/chat/reset' && M === 'POST') {
-        const room = b.room === 'live' ? 'live' : 'community', n = db.chat.filter(x => x.room === room).length; db.chat = db.chat.filter(x => x.room !== room);
+        const room = b.room === 'live' ? 'live' : 'community', n = db.chat.filter(x => x.room === room).length; db.chat = db.chat.filter(x => x.room !== room); if (room === 'live') db.livePin = null;
         log('reset ' + room + ' chat', n + ' messages cleared'); return ok({ ok: true, cleared: n });
       }
       if (p === '/api/admin/chat/mute' && M === 'POST') {

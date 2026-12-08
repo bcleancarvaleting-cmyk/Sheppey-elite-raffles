@@ -371,3 +371,10 @@ body.stream .neon-bg{display:none}
 .lv .nb-dots i{width:6px;height:6px}.lv .nb-grid{opacity:.28}.lv-side,.lv-chat{background:rgba(0,0,0,.14)!important}
 
 .lv-reset{margin-left:auto;margin-right:8px;padding:3px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:800 11px Inter;cursor:pointer}.lv-reset:hover{background:#e0102a}
+
+.lv-pin{display:flex;gap:10px;align-items:flex-start;margin:0 8px 6px;padding:9px 10px;border-radius:12px;background:linear-gradient(90deg,rgba(255,196,0,.25),rgba(255,120,0,.12));border:1px solid rgba(255,196,0,.6);flex:none}.lv-pin.hidden{display:none}
+.lv-pin span{font-size:18px}.lv-pin div{flex:1;min-width:0}.lv-pin small{display:block;font:900 10px Inter;letter-spacing:.12em;color:#ffd84d}.lv-pin b{display:block;font-size:14px;line-height:1.3;word-break:break-word}
+.lv-pin button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:8px;font:800 11px Inter;padding:4px 8px;cursor:pointer;flex:none}
+.lv-m [data-pinm]{margin-left:auto;margin-right:2px;border:0;background:none;color:#ffd84d;cursor:pointer;opacity:.6}.lv-m [data-pinm]:hover{opacity:1}
+.lv-pinf{margin-top:6px}
+.lv-mh [data-pinm]+button{margin-left:0}
