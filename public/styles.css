@@ -2457,3 +2457,7 @@ button.iw-line{min-height:44px;padding:9px 14px;border-radius:14px;font-size:13p
 .iwp-h i{height:4px;border-radius:0 4px 4px 0;background:linear-gradient(90deg,#2f6bff,#ff2846,#ffc400);box-shadow:0 0 10px rgba(255,40,70,.5)}
 .iwt{border-color:rgba(255,196,0,.45);background:rgba(255,196,0,.08)}
 .crumbbar .wrap{overflow:hidden}.crumbs{min-width:0;max-width:100%}.crumbs a,.crumbs .sep{flex:none}.crumbs .cur{min-width:0;max-width:none;flex:1 1 auto;white-space:nowrap}
+/* centre instant-win top bar + crumbs */
+button.iw-line{position:relative;justify-content:center;gap:12px;padding-left:34px;padding-right:34px}
+button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0;padding:0}
+.crumbbar .wrap{justify-content:center}.crumbs{justify-content:center}
