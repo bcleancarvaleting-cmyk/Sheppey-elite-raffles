@@ -1513,7 +1513,7 @@ async function viewPayProcessing(ref) {
   const tix = o.items.filter(i => (i.tickets || []).length).map(i => `<div class="ps-comp"><b>${esc(i.title)}</b><div class="ps-tix">${i.tickets.slice(0, 60).map(t => `<span>#${esc(t)}</span>`).join('')}${i.tickets.length > 60 ? `<span>+${i.tickets.length - 60} more</span>` : ''}</div></div>`).join('');
   draw('ok', ['ENTRIES', 'COMPLETE'], ['You\u2019re in – good luck! 🍀', `Order ${esc(ref)}`], `<div class="ps-list2">${tix}</div>${iw ? '<button class="btn lg block ring-glow" id="psPlay" style="margin-top:14px">🎮 Play your instant wins</button>' : '<a class="btn lg block ring-glow" href="#account-tickets" style="margin-top:14px">🎟️ View my tickets in my account</a><small class="muted" style="display:block;margin-top:8px">Taking you to your account in a few seconds…</small>'}`);
   if (!iw && stay()) setTimeout(() => { if (stay()) location.hash = 'account-tickets'; }, 6000);
-  if (iw && stay()) { const go = () => { history.replaceState(null, '', '#play-' + iw.id); viewPlay(iw.id); }; const b = $('#psPlay'); if (b) b.onclick = go; setTimeout(() => { if (stay()) go(); }, 3500); }
+  if (iw && stay()) { const go = () => { history.replaceState(null, '', '#play-' + iw.id); viewPlay(iw.id, ref); }; const b = $('#psPlay'); if (b) b.onclick = go; setTimeout(() => { if (stay()) go(); }, 700); }
 }
 // card payment didn't go through: tickets go straight back on sale, customer can try again
 async function viewPayFail(ref, fromProc) {
