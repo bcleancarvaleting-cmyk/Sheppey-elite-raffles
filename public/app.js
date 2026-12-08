@@ -1371,7 +1371,7 @@ async function renderBasket(requote = true) {
     ${rows.length ? `<footer>${qa}
       <div class="bx-sum"><div class="bx-sum-l"><span>${count} ticket${count > 1 ? 's' : ''} · ${gbp2(total)}</span>${disc ? `<span class="g">🏷️ −${gbp2(disc)}</span>` : ''}${bankOff ? `<span class="g bk">🏦 ${bPct}% off −${gbp2(bankOff)}</span>` : ''}${site.jackpot && site.jackpot.pct && Math.floor((due + cashUse) * site.jackpot.pct / 100) > 0 ? `<span class="jp-add">💰 +${gbp2(Math.floor((due + cashUse) * site.jackpot.pct / 100))} to the jackpot</span>` : ''}${(crd > 0 || csh > 0) && afterDisc > 0 ? `<div class="bal-chips">${crd > 0 ? `<label class="cr-chip ${useCredit ? 'on' : ''}"><input type="checkbox" id="useCr" ${useCredit ? 'checked' : ''}><i></i>Credit <b>${useCredit ? '−' + gbp2(crUse) : gbp2(crd)}</b></label>` : ''}${csh > 0 ? `<label class="cr-chip cash ${useCash ? 'on' : ''}"><input type="checkbox" id="useCash" ${useCash ? 'checked' : ''}><i></i>Cash <b>${useCash ? '−' + gbp2(cashUse) : gbp2(csh)}</b></label>` : ''}</div>` : ''}</div>
         <div class="bx-sum-r"><small>${disc || crUse || cashUse || bankOff ? 'To pay' : 'Total'}</small><b>${gbp2(due)}</b></div></div>
-      <button class="btn lg block ring-glow" id="checkoutBtn">${total > 0 && due === 0 ? 'Confirm entries' : 'Checkout'}</button><p class="bx-note">${total > 0 && due === 0 ? '🎟️ Nothing to pay – entries are confirmed straight away.' : (iwB ? `💳 <b>Card payment</b> – your basket has instant wins, so you'll pay by card and can play straight away once it's confirmed.` : (bankOff ? `🏦 <b>${bPct}% off for paying by bank transfer.</b> We don’t pay card fees on bank transfers, so we pass that saving back to you – that’s why your amount isn’t a round number. It also means more prizes and more donated to local charitable causes ❤️` : '🏦 Pay by bank transfer – you\'ll get our details and your own reference next.'))}</p></footer>` : ''}`;
+      ${site.cardPayments && !iwB && due > 0 ? `<button class="btn lg block ring-glow" id="checkoutCard">💳 Pay by card · ${gbp2(due0)}</button><button class="btn lg block ghost" id="checkoutBtn" style="margin-top:8px">🏦 Pay by bank${bPct ? ` · ${bPct}% off · ${gbp2(due)}` : ` · ${gbp2(due)}`}</button>` : `<button class="btn lg block ring-glow" id="checkoutBtn">${total > 0 && due === 0 ? 'Confirm entries' : 'Checkout'}</button>`}<p class="bx-note">${total > 0 && due === 0 ? '🎟️ Nothing to pay – entries are confirmed straight away.' : (iwB ? `💳 <b>Card payment</b> – your basket has instant wins, so you'll pay by card and can play straight away once it's confirmed.` : (bankOff ? `🏦 <b>${bPct}% off for paying by bank transfer.</b> We don’t pay card fees on bank transfers, so we pass that saving back to you – that’s why your amount isn’t a round number. It also means more prizes and more donated to local charitable causes ❤️` : '🏦 Pay by bank transfer – you\'ll get our details and your own reference next.'))}</p></footer>` : ''}`;
   const uc = $('#useCr'); if (uc) uc.onchange = () => { useCredit = uc.checked; try { localStorage.setItem('ser_usecr', useCredit ? '1' : '0'); } catch { } renderBasket(false); };
   const uh = $('#useCash'); if (uh) uh.onchange = () => { useCash = uh.checked; try { localStorage.setItem('ser_usecash', useCash ? '1' : '0'); } catch { } renderBasket(false); };
   const pp = $('#promoPill'); if (pp) pp.onclick = () => { const d = $('#promoDrop'); d.classList.toggle('open'); pp.setAttribute('aria-expanded', d.classList.contains('open')); if (d.classList.contains('open')) setTimeout(() => $('#promoIn').focus(), 50); };
@@ -1383,17 +1383,18 @@ async function renderBasket(requote = true) {
   $$('[data-promo-clear]').forEach(x => x.onclick = () => { promoCode = ''; promoQ = null; promoErr = ''; try { localStorage.removeItem('ser_promo'); } catch { } renderBasket(false); });
   $$('[data-addone]').forEach(x => x.onclick = () => { const sc = $('.qa-row') ? $('.qa-row').scrollLeft : 0; const cur = basket.find(y => y.compId === x.dataset.addone); addToBasket(x.dataset.addone, (cur && !cur.tickets ? cur.qty : 0) + (+x.dataset.n || 1)); renderBasket().then(() => { const r = $('.qa-row'); if (r) r.scrollLeft = sc; }); toast(`+${x.dataset.n || 1} added ✓`); });
   $$('[data-bqset]').forEach(x => x.onclick = () => { const it = basket.find(y => y.compId === x.dataset.bqset); if (it) { it.qty = +x.dataset.n; saveBasket(); } renderBasket(); });
-  const cb = $('#checkoutBtn'); if (cb) cb.onclick = checkout;
+  const cb = $('#checkoutBtn'); if (cb) cb.onclick = () => checkout();
+  const cc = $('#checkoutCard'); if (cc) cc.onclick = () => checkout('card');
 }
 let BOARD = null; (async () => { try { const d = await api('/api/board'); if (d.board && d.board.status === 'live') BOARD = d.board; } catch { } })();
-async function checkout() {
+async function checkout(method) {
   if (!me) { closeDrawers(); pendingAction = checkout; return authDialog('register', 'Register or log in to check out'); }
-  const btn = $('#checkoutBtn'); if (btn) btn.disabled = true;
+  const btn = $('#checkoutBtn'), btn2 = $('#checkoutCard'); if (btn) btn.disabled = true; if (btn2) btn2.disabled = true;
   try {
     const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined }); trackOrder(r);
-    basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout';
+    basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout'; if (method === 'card' && r.pending) payByCard(r.pending.id);
   } catch (e) {
-    toast(e.message, true); if (btn) btn.disabled = false;
+    toast(e.message, true); if (btn) btn.disabled = false; if (btn2) btn2.disabled = false;
     if (e.data?.appOnly) { closeDrawers(); installDialog('This competition is app-exclusive. Download the app to enter it.'); }
     if (e.data?.excluded || e.data?.limit) { closeDrawers(); location.hash = 'account-safe'; }
     if (e.data?.taken) { const b = basket.find(x => x.compId === e.data.compId); if (b && b.tickets) { b.tickets = b.tickets.filter(t => !e.data.taken.includes(t)); b.qty = b.tickets.length; if (!b.qty) basket = basket.filter(x => x !== b); saveBasket(); } }
@@ -1467,16 +1468,18 @@ async function viewPayProcessing(ref) {
   const stay = () => location.hash === '#paid-' + ref;
   const draw = (st, head, sub, extra) => { if (stay()) $('#view').innerHTML = `<div class="wrap narrow">${bigHead(head[0], head[1], 'clamp(28px,7vw,48px)')}<div class="paystate ${st}">${payBadge(st)}<b>${sub[0]}</b><small>${sub[1] || ''}</small>${extra || ''}</div></div>`; };
   draw('wait', ['ENTRIES', 'PROCESSING'], ['Processing your entries…', 'Please keep this page open – it only takes a few seconds.']);
-  const t0 = Date.now(); let o = null;
-  while (stay() && Date.now() - t0 < 180000) {
-    try { await loadMe(); o = (me.orders || []).find(x => x.ref === ref) || null; } catch { }
-    if (o && (o.status === 'confirmed' || ['cancelled', 'expired'].includes(o.status))) break;
+  const t0 = Date.now(); let o = null, errs = 0, failed = false;
+  const isFail = x => !!x && (['cancelled', 'expired'].includes(x.status) || (x.status === 'pending' && x.card && x.card.at && !x.card.reported));
+  while (stay() && Date.now() - t0 < 120000) {
+    try { await loadMe(); o = (me.orders || []).find(x => x.ref === ref) || null; errs = 0; } catch { errs++; }
+    if (errs >= 4 || (o && (o.status === 'confirmed' || isFail(o)))) break;
     await new Promise(r => setTimeout(r, 2500));
   }
   if (!stay()) return;
-  if (!o || !(o.status === 'confirmed')) {
-    if (o && ['cancelled', 'expired'].includes(o.status)) { draw('bad', ['ENTRIES', 'FAILED'], ['Your entries didn\u2019t go through', 'Nothing has been taken. You can try again below.']); return viewPayFail(ref, true); }
-    return draw('wait', ['ENTRIES', 'PROCESSING'], ['Still confirming your payment…', 'We\u2019ll email you the moment it\u2019s done – your tickets will appear in My tickets.'], '<a class="btn lg block" href="#account-tickets" style="margin-top:14px">My tickets</a>');
+  failed = errs >= 4 || isFail(o);
+  if (failed) return viewPayFail(ref); // never leave the customer on the spinner
+  if (!o || o.status !== 'confirmed') {
+    return draw('wait', ['ENTRIES', 'PROCESSING'], ['Still confirming your payment…', 'No need to wait here – we\u2019ll email you the moment it\u2019s done and your tickets will appear in My tickets.'], '<a class="btn lg block" href="#account-tickets" style="margin-top:14px">My tickets</a><a class="btn lg block ghost" href="#home" style="margin-top:8px">Back to home</a>');
   }
   const iw = o.items.map(i => comps.find(c => c.id === i.compId)).find(c => c && c.iwGame && c.iwGame !== 'none');
   const tix = o.items.filter(i => (i.tickets || []).length).map(i => `<div class="ps-comp"><b>${esc(i.title)}</b><div class="ps-tix">${i.tickets.slice(0, 60).map(t => `<span>#${esc(t)}</span>`).join('')}${i.tickets.length > 60 ? `<span>+${i.tickets.length - 60} more</span>` : ''}</div></div>`).join('');
@@ -1491,7 +1494,8 @@ async function viewPayFail(ref, fromProc) {
   $('#view').innerHTML = `<div class="wrap narrow">${bigHead('ENTRIES', 'FAILED', 'clamp(28px,7vw,48px)')}
     <div class="payfail">${payBadge('bad')}<b>Your card payment didn't go through</b>
       <p>${r && r.released ? `Nothing has been taken, and the tickets from order <b>${esc(ref)}</b> have gone back on sale.${me && (me.wallet?.balance || me.wallet?.credit) ? ' Any credit or cash you used has been returned to your account.' : ''}` : r && !r.cardOnly ? `Your tickets are still reserved – you can pay by bank transfer instead, or try your card again from My tickets.` : 'Nothing has been taken.'}</p>
-      ${r && r.released && r.items && r.items.length ? '<button class="btn lg block ring-glow" id="pfRetry">Try again</button>' : ''}<a class="btn lg block ghost" href="#account-tickets" style="margin-top:8px">My tickets</a></div></div>`;
+      ${r && r.released && r.items && r.items.length ? '<button class="btn lg block ring-glow" id="pfRetry">Try again</button>' : ''}<a class="btn lg block ghost" href="#account-tickets" style="margin-top:8px">My tickets</a><a class="btn lg block ghost" href="#home" style="margin-top:8px">Back to home</a><small class="muted" id="pfCd" style="display:block;margin-top:10px"></small></div></div>`;
+  { let n = 20; const cd = $('#pfCd'), stop = () => clearInterval(tk), tk = setInterval(() => { if (!cd || !cd.isConnected || location.hash !== '#paid-' + ref && location.hash !== '#payfail-' + ref) return stop(); if (--n <= 0) { stop(); location.hash = 'home'; } else cd.textContent = `Taking you back to the homepage in ${n}s…`; }, 1000); $$('#view a, #view button').forEach(x => x.addEventListener('click', stop)); }
   if ($('#pfRetry')) $('#pfRetry').onclick = () => { r.items.forEach(i => addToBasket(i.compId, i.qty)); openDrawer('basket'); };
   loadMe().catch(() => { });
 }

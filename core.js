@@ -26,7 +26,7 @@
     facebookUrl: '',
     dcmsCode: true,
     gameSeason: 'standard', gameThemes: null, // instant-win game styles (Game Centre); null = built-in defaults
-    bankDiscount: 1.25, // % off whatever is paid by bank transfer (0 = off)
+    bankDiscount: 2, // % off whatever is paid by bank transfer (0 = off)
     strikesOn: true, strikeLimit: 5, strikeBanDays: 7, strikeExpiryDays: 90, // unpaid-order strikes
     quickAddTarget: 750, // quick add starts at about this much per prize (pence)
     birthdayOn: false, birthdayCredit: 100, remindersOn: true, uniquePence: false,
