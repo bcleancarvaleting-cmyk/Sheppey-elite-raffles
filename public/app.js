@@ -129,9 +129,19 @@ async function loadSite() {
   } catch {}
 }
 async function loadComps() { comps = await api('/api/comps'); }
-async function loadMe() { try { const r = await api('/api/me'); me = r.user ? r : null; } catch { me = null; } renderTop(); jpWinCheck(); setTimeout(claimCheck, 1500); }
+async function loadMe() { try { const r = await api('/api/me'); me = r.user ? r : null; } catch { me = null; } renderTop(); jpWinCheck(); setTimeout(() => { claimCheck(); winsCheck(); }, 1500); }
 // pop-up for a prize the player still has to claim (e.g. choose cash or tickets)
 function claimBtns(w) { return `<div class="pc-choose"><button class="btn block" data-choose="cash" data-comp="${w.compId}" data-tk="${w.ticket}">💷 Take ${gbp2(w.choice.cash)} cash</button><button class="btn block ghost" data-choose="tickets" data-comp="${w.compId}" data-tk="${w.ticket}">🎟️ Take ${w.choice.qty} tickets${w.choice.ticketsIn ? ' in ' + esc(w.choice.ticketsIn) : ''}</button></div>`; }
+function winsCheck() {
+  try { if (!me || !me.user || !me.wins || !me.wins.length || dlg().open || /^#(play|stream|watch|checkout|paid|payfail|account-wins)/.test(location.hash)) return;
+    const k = 'ser_wins_seen_' + me.user.id, seen = localStorage.getItem(k);
+    const newest = me.wins.reduce((m, w) => String(w.at) > m ? String(w.at) : m, '');
+    if (seen === null) { localStorage.setItem(k, newest); return; }
+    const fresh = me.wins.filter(w => String(w.at) > seen && !(w.choice && w.choice.state === 'pending')); if (newest > seen) localStorage.setItem(k, newest);
+    if (!fresh.length) return;
+    openDlg(`<div class="notify-pop"><div class="np-bell">🏆</div><h3 class="d">Congratulations!</h3><p>You've won:</p>${fresh.slice(0, 5).map(w => `<p><b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b><br><small class="muted">${esc(w.title)} · ticket #${w.ticket}</small></p>`).join('')}<a class="btn block" href="#account-wins" data-close>See my wins</a><button class="btn ghost block" style="margin-top:8px" data-close>Close</button></div>`);
+  } catch { }
+}
 function claimCheck() {
   try { if (!me || !me.wins || dlg().open || /^#(play|stream|watch|checkout|paid|payfail|account-wins)/.test(location.hash)) return;
     const w = me.wins.find(x => x.choice && x.choice.state === 'pending' && sessionStorage.getItem('ser_claim_' + x.compId + '_' + x.ticket) !== '1'); if (!w) return;
@@ -446,7 +456,7 @@ async function viewWinners() {
     ${bigHead('OUR', 'WINNERS', 'clamp(34px,9vw,64px)')}
     <p class="sec-sub">Every prize drawn live – here's everyone who's won with Sheppey Elite</p>
     <div class="wpills">${pill(0, 'Prizes won', winTotals.prizes)}${pill(1, 'Value won', winTotals.value, true)}${pill(2, 'Instant wins', winTotals.instant || 0, false, !site.cardPayments)}</div>
-    ${site.cardPayments && winInstant.length ? `<div class="iw-strip"><div class="iws-head"><b>⚡ Instant winners</b><small>won the moment their payment was confirmed</small></div><div class="iws-row">${winInstant.map(w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-img" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(w.prize)}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''}</span><small>#${w.ticket} · ${timeAgo(w.at)}</small></span></a>`).join('')}</div></div>` : ''}
+    ${winInstant.length ? `<div class="iw-strip"><div class="iws-head"><b>⚡ Instant winners</b><small>real winners, paid out instantly</small></div><div class="iws-row ${winInstant.length > 2 ? 'iws-tick' : ''}"><div class="iws-track">${(winInstant.length > 2 ? [...winInstant, ...winInstant] : winInstant).map(w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-img" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(w.prize)}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''}</span><small>#${w.ticket} · ${timeAgo(w.at)}</small></span></a>`).join('')}</div></div></div>` : ''}
     ${winners.length ? `<div class="wgrid">${winners.map(winCard).join('')}</div>` : '<div class="empty" style="margin-top:20px">Our first winners will appear here.</div>'}
     ${winMap.length ? `<section id="winners-map"><h2 class="d win-big sec-big shine"><span class="chrome">WINNERS</span><span class="rb">ACROSS KENT</span></h2><p class="sec-sub">Every pin is a town where someone has won – the number shows how many</p><div id="kentMap"></div></section>` : ''}
   </div>`;

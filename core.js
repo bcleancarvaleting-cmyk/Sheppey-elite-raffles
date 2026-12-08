@@ -1876,6 +1876,14 @@ ${name} ${phone || ''} ${town || ''}
         refreshComp(db, c);
         return ok(publicComp(db, c));
       }
+      if (p === '/api/admin/choices' && M === 'GET') {
+        const out = [];
+        for (const c of db.comps) for (const x of c.iwTickets || []) { if (!x.won || !x.won.choice || x.won.pending) continue;
+          const P = c.instant[x.i], u = x.won.userId && db.users.find(z => z.id === x.won.userId);
+          out.push({ state: x.won.choice, comp: c.title, compId: c.id, prize: P.prize, ticket: x.ticket, cash: P.cash || 0, qty: P.choose ? P.choose.qty : 0, name: u ? fullName(u) : x.won.name, email: u ? u.email : '', at: x.won.at }); }
+        out.sort((a, z) => (a.state === 'pending' ? 0 : 1) - (z.state === 'pending' ? 0 : 1) || String(z.at).localeCompare(String(a.at)));
+        return ok(out.slice(0, 200));
+      }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/holders$/.exec(p)) && M === 'GET') {
         const out = new Map();
         for (const o of db.orders) {

@@ -53,7 +53,7 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['choices', '🎁', 'Prize choices'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
 const NAV_NEED = { import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
@@ -101,6 +101,7 @@ async function route() {
     if ((m = /^customer-([a-f0-9]{16})$/.exec(h))) return await vCustomer(m[1]);
     if (h === 'emails') return await vEmails();
     if (h === 'payouts') return await vPayouts();
+    if (h === 'choices') return await vChoices();
     if (h === 'board') return await vBoard();
     if (h === 'games') return await vGames();
     if (h === 'jackpot') return await vJackpot();
@@ -693,7 +694,7 @@ function liveShell(title) {
     <div class="lv-gogrid"><div><label>Live at</label><input id="lvGoAt" type="datetime-local"></div><div><label>Send to</label><select id="lvGoWho"><option value="all">Everyone with notifications on</option><option value="entrants">Only entrants of the draw above</option></select></div></div>
     <label>Link people tap to watch (e.g. your Facebook Live link)</label><input id="lvGoLink" type="url" placeholder="https://www.facebook.com/…  (leave blank to open the Live chat)"><label>Title</label><input id="lvGoT1" maxlength="60" value="🔴 We're LIVE!"><label>Message</label><input id="lvGoB1" maxlength="160" value="Our live draw is starting – tap to watch and join the chat!">
     <label class="lv-gochk"><input type="checkbox" id="lvGoRem" checked> Also send a reminder automatically when the time arrives</label>
-    <div class="lv-gorow"><button class="btn gold lg" id="lvGoHome">🏠 Show countdown on homepage</button><button class="btn ghost lg" id="lvGoHide">Hide it</button></div><div class="lv-gorow"><button class="btn lg" id="lvGoSend">📣 Send phone notification too</button></div><div class="lv-gomsg" id="lvGoMsg"></div><small class="muted" id="lvGoSubs"></small></div></div>`);
+    <div class="lv-gorow"><button class="btn lg" id="lvGoSend">📣 Send phone notification too</button></div><div class="lv-gomsg" id="lvGoMsg"></div><small class="muted" id="lvGoSubs"></small></div></div>`);
   const goSt = (on, comp) => { const b = $('#lvLiveBtn'); if (!b) return; b.classList.toggle('off', !on); b.querySelector('em').textContent = on ? 'LIVE' : 'OFF AIR'; const s = $('#lvGoSt'); if (s) { s.className = 'lv-gost ' + (on ? 'on' : ''); s.textContent = on ? '🔴 You are LIVE – chat and the live banner are on for everyone.' : '⚪ You are not live yet. Nobody is notified until you press Go live.'; } };
   lvSetState = goSt;
   const goComps = async () => { const L = await api('/api/admin/comps').catch(() => []); const sel = $('#lvGoComp'); if (!sel) return; const cur = sel.value; sel.innerHTML = '<option value="">Live draws (no specific one)</option>' + L.filter(c => ['soldout', 'ended', 'drawing'].includes(c.status)).map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join(''); sel.value = cur; };
@@ -701,8 +702,6 @@ function liveShell(title) {
   $('#lvGoT').onclick = goOpen; $('#lvLiveBtn').onclick = goOpen; $('#lvGoX').onclick = () => $('#lvGo').classList.add('hidden');
   $('#lvGoOn').onclick = async () => { const m = $('#lvGoMsg'); try { await api('/api/admin/live', { on: true, compId: $('#lvGoComp').value || null, notify: $('#lvGoPush').checked }); goSt(true); m.className = 'lv-gomsg ok'; m.textContent = '✅ You are live' + ($('#lvGoPush').checked ? ' – everyone has been notified.' : '.'); } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
   $('#lvGoOff').onclick = async () => { const m = $('#lvGoMsg'); try { await api('/api/admin/live', { on: false }); goSt(false); m.className = 'lv-gomsg ok'; m.textContent = 'Live ended.'; } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
-  $('#lvGoHome').onclick = async () => { const m = $('#lvGoMsg'), at = $('#lvGoAt').value; if (!at) { m.className = 'lv-gomsg bad'; m.textContent = 'Enter the time of the draw.'; return; } try { await api('/api/admin/nextlive', { at: new Date(at).toISOString(), title: $('#lvGoT1').value.replace(/^[^A-Za-z0-9]+/, '') || 'Live draw', link: $('#lvGoLink').value.trim(), compId: $('#lvGoComp').value || null }); m.className = 'lv-gomsg ok'; m.textContent = '✅ The countdown is now showing at the top of your homepage.'; } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
-  $('#lvGoHide').onclick = async () => { const m = $('#lvGoMsg'); try { await api('/api/admin/nextlive', { clear: true }); m.className = 'lv-gomsg ok'; m.textContent = 'Homepage countdown removed.'; } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
   $('#lvGoSend').onclick = async () => { const m = $('#lvGoMsg'), at = $('#lvGoAt').value; if (!at) { m.className = 'lv-gomsg bad'; m.textContent = 'Pick the live time.'; return; } const who = $('#lvGoWho').value, compId = $('#lvGoComp').value; if (who === 'entrants' && !compId) { m.className = 'lv-gomsg bad'; m.textContent = 'Choose a draw above to notify its entrants.'; return; }
     try { const r = await api('/api/admin/push', { title: $('#lvGoT1').value, body: $('#lvGoB1').value, url: '/', audience: who, compId: compId || undefined, liveAt: new Date(at).toISOString(), liveTitle: $('#lvGoT1').value.replace(/^[^A-Za-z0-9]+/, ''), remind: $('#lvGoRem').checked }); m.className = 'lv-gomsg ok'; m.textContent = `✅ Sent to ${r.sent} device${r.sent === 1 ? '' : 's'}.`; if ($('#lvGoLink').value.trim()) await api('/api/admin/nextlive', { at: new Date(at).toISOString(), title: $('#lvGoT1').value.replace(/^[^A-Za-z0-9]+/, '') || 'Live draw', link: $('#lvGoLink').value.trim(), compId: compId || null }).catch(() => { }); } catch (e) { m.className = 'lv-gomsg bad'; m.textContent = e.message; } };
   api('/api/admin/chat?room=live').then(d => goSt(!!d.live.on)).catch(() => { });
@@ -1045,6 +1044,11 @@ async function vBoard() {
 }
 
 // ================= PAYOUTS & ID =================
+async function vChoices() {
+  const L = await api('/api/admin/choices'), pend = L.filter(x => x.state === 'pending');
+  const row = x => `<div class="row" style="gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><div><b>${esc(x.name)}</b> <small class="muted">${esc(x.email)}</small><br>${esc(x.prize)} · ${esc(x.comp)} #${x.ticket}<br><small class="muted">${new Date(x.at).toLocaleString('en-GB')}</small></div><div style="text-align:right">${x.state === 'pending' ? '<span class="pill warn">⏳ Not chosen yet</span>' : x.state === 'cash' ? '<span class="pill ok">💷 Took cash</span>' : '<span class="pill ok">🎟️ Took tickets</span>'}</div></div>`;
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">Prize choices</h1></div><div class="card"><h3>⏳ Waiting for the winner to choose <span class="muted" style="font-size:13px">${pend.length}</span></h3>${pend.length ? pend.map(row).join('') : '<p class="muted">Nobody is waiting – every winner has chosen.</p>'}</div><div class="card" style="margin-top:14px"><h3>Chosen</h3>${L.filter(x => x.state !== 'pending').map(row).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
+}
 async function vPayouts() {
   const [ws, users] = await Promise.all([api('/api/admin/withdrawals'), api('/api/admin/users')]);
   const pend = ws.filter(w => w.status === 'pending'), done = ws.filter(w => w.status !== 'pending').slice(0, 50), ids = users.filter(u => u.idStatus === 'pending');

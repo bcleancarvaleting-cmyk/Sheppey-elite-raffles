@@ -2461,3 +2461,10 @@ button.iw-line{min-height:44px;padding:9px 14px;border-radius:14px;font-size:13p
 button.iw-line{position:relative;justify-content:center;gap:12px;padding-left:34px;padding-right:34px}
 button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0;padding:0}
 .crumbbar .wrap{justify-content:center}.crumbs{justify-content:center}
+/* instant winners ticker */
+.iw-strip{border:1px solid transparent;background:linear-gradient(135deg,#0d1226,#150d1c) padding-box,linear-gradient(110deg,#2f6bff,#8a3dff 45%,#ff2846 75%,#ffc400) border-box;box-shadow:0 0 18px rgba(47,107,255,.15)}
+.iws-head b{font-family:"Russo One",Inter;font-weight:400;letter-spacing:.03em;color:#ffc400}
+.iws-tick{overflow:hidden;scroll-snap-type:none;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.iws-track{display:flex;gap:8px;width:max-content}.iws-tick .iws-track{animation:iwsTick 40s linear infinite}.iws-tick:hover .iws-track{animation-play-state:paused}
+@keyframes iwsTick{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.iws-track{animation:none}.iws-tick{overflow-x:auto}}
