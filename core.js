@@ -2100,7 +2100,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/chat' && M === 'GET') {
         const room = req.query?.get?.('room') === 'live' ? 'live' : 'community';
-        return ok({ messages: db.chat.filter(m => m.room === room).slice(-150), mutes: db.mutes || [], live: db.live || { on: false } });
+        return ok({ messages: db.chat.filter(m => m.room === room).slice(-150), mutes: db.mutes || [], live: db.live || { on: false }, nextLive: db.nextLive || null });
       }
       if (p === '/api/admin/chat' && M === 'POST') {
         const t = str(b.text, 300); if (!t) return err(400, 'Type a message.');
@@ -2328,6 +2328,14 @@ ${name} ${phone || ''} ${town || ''}
           }
         }
         log('sent notification', `${title} → ${n} devices (${label})${b.liveAt ? ' · live ' + b.liveAt : ''}`); return ok({ sent: n });
+      }
+      if (p === '/api/admin/nextlive' && M === 'POST') {
+        if (b.clear) { db.nextLive = null; log('removed homepage live countdown', ''); return ok({ ok: true }); }
+        const at = Date.parse(b.at); if (!Number.isFinite(at)) return err(400, 'Enter the time of the draw.');
+        const lk = String(b.link || '').trim(), link = !lk ? '/' : /^https:\/\/[^\s"'<>]{4,300}$/i.test(lk) ? lk : null; if (!link) return err(400, 'The link must start with https://');
+        const c = b.compId ? db.comps.find(x => x.id === b.compId) : null;
+        db.nextLive = { at: iso(at), title: str(b.title, 80) || (c ? c.title : 'Live draw'), link, compId: c ? c.id : null };
+        log('set homepage live countdown', db.nextLive.title + ' · ' + db.nextLive.at); return ok({ ok: true });
       }
       if (p === '/api/admin/live' && M === 'POST') {
         const c = b.compId ? db.comps.find(x => x.id === b.compId) : null;
