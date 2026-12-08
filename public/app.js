@@ -129,7 +129,16 @@ async function loadSite() {
   } catch {}
 }
 async function loadComps() { comps = await api('/api/comps'); }
-async function loadMe() { try { const r = await api('/api/me'); me = r.user ? r : null; } catch { me = null; } renderTop(); jpWinCheck(); }
+async function loadMe() { try { const r = await api('/api/me'); me = r.user ? r : null; } catch { me = null; } renderTop(); jpWinCheck(); setTimeout(claimCheck, 1500); }
+// pop-up for a prize the player still has to claim (e.g. choose cash or tickets)
+function claimBtns(w) { return `<div class="pc-choose"><button class="btn block" data-choose="cash" data-comp="${w.compId}" data-tk="${w.ticket}">💷 Take ${gbp2(w.choice.cash)} cash</button><button class="btn block ghost" data-choose="tickets" data-comp="${w.compId}" data-tk="${w.ticket}">🎟️ Take ${w.choice.qty} tickets${w.choice.ticketsIn ? ' in ' + esc(w.choice.ticketsIn) : ''}</button></div>`; }
+function claimCheck() {
+  try { if (!me || !me.wins || dlg().open || /^#(play|stream|watch|checkout|paid|payfail|account-wins)/.test(location.hash)) return;
+    const w = me.wins.find(x => x.choice && x.choice.state === 'pending' && sessionStorage.getItem('ser_claim_' + x.compId + '_' + x.ticket) !== '1'); if (!w) return;
+    sessionStorage.setItem('ser_claim_' + w.compId + '_' + w.ticket, '1');
+    openDlg(`<div class="notify-pop"><div class="np-bell">🎉</div><h3 class="d">Claim your prize!</h3><p>You won <b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b> in <b>${esc(w.title)}</b> (ticket #${w.ticket}). Choose how you’d like to take it:</p>${claimBtns(w)}<button class="btn ghost block" style="margin-top:8px" data-close>Decide later</button><small class="muted">It stays in My account → Wins until you choose.</small></div>`);
+  } catch { }
+}
 async function loadWinners() { try { const r = await api('/api/winners'); winners = Array.isArray(r) ? r : r.list || []; winTotals = r.totals || winTotals; winMap = r.map || winners; winInstant = r.instant || []; } catch { winners = []; } }
 
 // ---------- cards ----------
@@ -503,7 +512,7 @@ async function viewPlay(compId, waitRef) {
     <div id="igHost"></div>
     <div class="play-bar"><button class="btn ring" id="plOne"></button><button class="btn" id="plAll"></button></div>
     <div class="play-stat"><span>Prizes still to be won</span><span>${C.prizes.map(p => `${IGames.iconHTML(p.icon)} <b>${p.left}</b>/${p.count}`).join(' · ')}</span></div>
-    <div id="plSum"></div>
+    <div id="plSum"></div><div id="plRev"></div>
     <p class="muted" style="font-size:12px;text-align:center;margin-top:14px">Results were locked when this competition opened – the game just reveals them. Prizes are paid as soon as they're revealed, and anything you don't play is revealed for you after 24 hours.</p></div>`;
   const host = $('#igHost'); playGame = IGames.create(C.game, host, { theme: T, prizes: C.prizes, logo: 'logo-sm.jpg' }); fsButton(host.parentElement === $('#view') ? host : host.parentElement);
   const sb = document.createElement('button'); sb.className = 'ig-snd'; sb.textContent = IGames.Snd.on ? '🔊' : '🔇'; sb.onclick = () => { sb.textContent = IGames.Snd.toggle() ? '🔊' : '🔇'; }; host.appendChild(sb);
@@ -514,9 +523,14 @@ async function viewPlay(compId, waitRef) {
     $('#plLeft').textContent = left.length; const isScr = playGame.mode === 'scratch';
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
     all.textContent = isScr ? playGame.labels.all : `${playGame.labels.all} (${left.length})`; all.disabled = busy || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !left.length); };
+  let sessPlays = 0;
+  const rev = () => { const el = $('#plRev'); if (!el) return; if (!sessPlays) { el.innerHTML = ''; return; }
+    const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
+    el.innerHTML = `<div class="play-rev"><b>📊 Your review</b><div class="pr-grid"><div><i>${sessPlays}</i><small>play${sessPlays > 1 ? 's' : ''}</small></div><div class="${wins.length ? 'g' : ''}"><i>${wins.length}</i><small>${wins.length === 1 ? 'win' : 'wins'}</small></div><div><i>${sessPlays - wins.length}</i><small>no win</small></div></div>
+      <small class="muted">${wins.length ? '🎉 Congratulations!' : 'No wins this time – better luck next time!'} · ${tot} win${tot === 1 ? '' : 's'} in total in this competition</small>${pend.map(w => `<div class="pr-claim"><b>🎁 Claim: ${esc(w.prize.replace(/^⚡\s*/, ''))} (#${w.ticket})</b>${claimBtns(w)}</div>`).join('')}</div>`; };
   const take = async (n) => { const pick = n === 'all' ? null : left.slice(0, n); const r = await api('/api/me/play', pick ? { compId: C.compId, tickets: pick } : { compId: C.compId, all: true });
-    const got = new Set(r.results.map(x => x.ticket)); left = left.filter(t => !got.has(t)); r.results.filter(x => x.win).forEach(x => wins.push({ ticket: x.ticket, i: x.win.i, prize: x.win.prize })); return r.results; };
-  const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); loadMe(); };
+    sessPlays += r.results.length; const got = new Set(r.results.map(x => x.ticket)); left = left.filter(t => !got.has(t)); r.results.filter(x => x.win).forEach(x => wins.push({ ticket: x.ticket, i: x.win.i, prize: x.win.prize })); return r.results; };
+  const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); };
   one.onclick = () => run(async () => { const R = await take(playGame.mode === 'scratch' ? 21 : 1); await playGame.play(R); });
   all.onclick = () => run(async () => {
     if (playGame.mode === 'scratch') { if (!(playGame.unrevealed && playGame.unrevealed())) { const R = await take(21); playGame.deal(R); await new Promise(r => setTimeout(r, 300)); } await playGame.scratchAll(); return; }
@@ -2041,7 +2055,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.dot) { car.i = +t.dataset.dot; layoutCarousel(); startAuto(); }
   if (t.dataset.cat) { catFilter = t.dataset.cat; $$('#cats button').forEach(b => b.classList.toggle('on', b.dataset.cat === catFilter)); renderGrid(); }
   if (t.dataset.cptab) { $$('#cpTabs button').forEach(b => b.classList.toggle('on', b === t)); $('#tabOnline').classList.toggle('hidden', t.dataset.cptab !== 'online'); $('#tabPostal').classList.toggle('hidden', t.dataset.cptab !== 'postal'); }
-  if (t.dataset.choose) { e.preventDefault(); t.disabled = true; try { const r = await api('/api/me/choose-prize', { compId: t.dataset.comp, ticket: +t.dataset.tk, take: t.dataset.choose }); toast(r.took === 'cash' ? `💷 ${gbp2(r.amount)} added to your cash balance` : `🎟️ ${r.qty} tickets added in ${r.title}`); await loadMe(); route(); } catch (er) { toast(er.message, true); t.disabled = false; } return; }
+  if (t.dataset.choose) { e.preventDefault(); t.disabled = true; try { const r = await api('/api/me/choose-prize', { compId: t.dataset.comp, ticket: +t.dataset.tk, take: t.dataset.choose }); toast(r.took === 'cash' ? `💷 ${gbp2(r.amount)} added to your cash balance` : `🎟️ ${r.qty} tickets added in ${r.title}`); try { if (dlg().open) dlg().close(); } catch { } await loadMe(); route(); } catch (er) { toast(er.message, true); t.disabled = false; } return; }
   if (t.hasAttribute('data-openchat')) { e.preventDefault(); closeDrawers(); openChat(); }
   if (t.hasAttribute('data-forgot')) { e.preventDefault(); forgotDialog($('#aE')?.value); }
   if (false && t.hasAttribute('data-resend')) { try { const r = await api('/api/auth/resend-verify', {}); if (r.devVerify) lastDevVerify = r.devVerify; if (r.already) { await loadMe(); renderVerifyBar(); return toast('Your email is already confirmed'); } renderVerifyBar(); toast('Sent – check your inbox (and spam)'); } catch (er) { toast(er.message, true); } }
