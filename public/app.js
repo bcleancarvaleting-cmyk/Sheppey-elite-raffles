@@ -551,16 +551,10 @@ async function homeExtras() {
   const nb = $('#numbers .wrap'); if (nb && st.board && !$('.lb-teaser')) nb.insertAdjacentHTML('beforeend', `<a class="lb-teaser" href="#leaderboard"><span>🏅</span><div><small>LEADERBOARD CHALLENGE${st.board.kent ? ' · KENT ONLY' : ''}</small><b>Win ${esc(st.board.prize)}</b><em>Earn points every time you play, log in & invite friends – free</em></div><i>›</i></a>`);
   clearInterval(liveTick);
   const nl = $('#nextLive'), L = st.nextLive;
-  if (nl && st.liveEnded && !st.liveNow && !(L && Date.parse(L.at) > Date.now() + off)) nl.innerHTML = `<div class="wrap"><a class="nl-box wrap-up" href="#results"><span class="nl-dot" style="background:#ffd84d;box-shadow:0 0 12px #ffd84d"></span><div class="nl-txt"><small>THAT'S A WRAP</small><b>Live draw finished – see the winners</b></div><span class="btn sm">🏆 See winners</span></a></div>`;
-  if (nl && (L || st.liveNow)) {
+  if (nl && st.liveNow) {
     const ext = L && /^https?:/.test(L.link);
-    const upd = () => { if (!nl.isConnected) return clearInterval(liveTick); const ms = L ? Date.parse(L.at) - (Date.now() + off) : -1;
-      const join = L ? `<a class="btn sm" href="${esc(L.link)}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${ext ? 'Join on Facebook' : 'Watch'}</a>` : '<button class="btn sm" data-openchat-live>Join the live chat</button>';
-      if (ms > 0) { const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s2 = Math.floor(ms / 1e3) % 60;
-        nl.innerHTML = `<div class="wrap"><div class="nl-box"><span class="nl-dot"></span><div class="nl-txt"><small>NEXT LIVE DRAW</small><b>${esc(L.title)}</b></div><div class="nl-cd">${h ? `<span><b>${h}</b>h</span>` : ''}<span><b>${String(m).padStart(2, '0')}</b>m</span><span><b>${String(s2).padStart(2, '0')}</b>s</span></div>${join}</div></div>`; }
-      else nl.innerHTML = `<div class="wrap"><div class="nl-box now"><span class="nl-dot"></span><div class="nl-txt"><small>🔴 LIVE NOW</small><b>${esc(L ? L.title : 'Live draw')}</b></div><a class="btn sm" href="#watch">▶ Watch the draw</a>${join}</div></div>`; };
-    upd(); liveTick = setInterval(upd, 1000);
-  }
+    nl.innerHTML = `<div class="wrap"><div class="nl-box now"><span class="nl-dot"></span><div class="nl-txt"><small>🔴 WE'RE LIVE</small><b>${esc(L && L.title ? L.title : 'Live draw in progress')}</b></div><a class="btn sm" href="#watch">▶ Watch the draw</a>${ext ? `<a class="btn sm ghost" href="${esc(L.link)}" target="_blank" rel="noopener">Join on Facebook</a>` : '<button class="btn sm ghost" data-openchat-live>Live chat</button>'}</div></div>`;
+  } else if (nl && st.liveEnded) nl.innerHTML = `<div class="wrap"><a class="nl-box wrap-up" href="#results"><span class="nl-dot" style="background:#ffd84d;box-shadow:0 0 12px #ffd84d"></span><div class="nl-txt"><small>LIVE RESULTS</small><b>The live draw is finished – see who won</b></div><span class="btn sm">🏆 Live results</span></a></div>`;
 }
 // ---------- hero carousel ----------
 let car = { list: [], i: 0, timer: null };
@@ -1813,7 +1807,7 @@ let wasLive = false;
 function setLive(live) {
   const b = $('#liveBanner'); const on = !!(live && live.on);
   b.classList.toggle('hidden', !on);
-  if (on) b.innerHTML = `<span class="rec"></span><b>LIVE NOW</b><span>${live.title ? 'Drawing ' + esc(live.title) : 'Live draw in progress'}</span><a class="btn sm" href="#watch">▶ Watch the draw</a><button class="btn sm ghost" data-openchat-live>Live chat</button>`;
+  if (on) b.innerHTML = `<span class="rec"></span><b>WE'RE LIVE</b><span>${live.title ? 'Drawing ' + esc(live.title) : 'Live draw in progress'}</span><a class="btn sm" href="#watch">▶ Watch the draw</a><button class="btn sm ghost" data-openchat-live>Live chat</button>`;
   document.body.classList.toggle('is-live', on);
   if (on && !wasLive) { try { if (sessionStorage.getItem('ser_live_seen') !== String(live.since || live.compId || 1)) { sessionStorage.setItem('ser_live_seen', String(live.since || live.compId || 1)); setTimeout(() => openChat('live'), 900); } } catch {} }
   wasLive = on;
