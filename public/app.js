@@ -311,6 +311,8 @@ function waShareText(c, entered) {
   return `${head}\n\n👉 ${code ? 'Join with my link' : 'Take a look'}: ${link}${code && rw ? '\n\n(Sign up with my link and we both get rewarded 🎁)' : ''}`;
 }
 const waHref = (c, entered) => 'https://wa.me/?text=' + encodeURIComponent(waShareText(c, entered));
+const PAY_LOGOS = `<span class="pl pl-visa" aria-label="Visa"><svg viewBox="0 0 48 16"><text x="24" y="13" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-style="italic" font-size="15" fill="#1a1f71">VISA</text></svg></span><span class="pl" aria-label="Mastercard"><svg viewBox="0 0 40 24"><circle cx="15" cy="12" r="9" fill="#eb001b"/><circle cx="25" cy="12" r="9" fill="#f79e1b"/><path d="M20 4.6a9 9 0 0 1 0 14.8 9 9 0 0 1 0-14.8z" fill="#ff5f00"/></svg></span><span class="pl" aria-label="American Express"><svg viewBox="0 0 48 16"><rect width="48" height="16" rx="2" fill="#2e77bb"/><text x="24" y="12" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="9" fill="#fff">AMEX</text></svg></span><span class="pl pl-dark" aria-label="Apple Pay"><svg viewBox="0 0 52 16"><text x="26" y="12.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#fff"> Pay</text></svg></span><span class="pl" aria-label="Google Pay"><svg viewBox="0 0 52 16"><text x="26" y="12.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#5f6368"><tspan fill="#4285f4">G</tspan> Pay</text></svg></span><span class="pl" aria-label="Maestro"><svg viewBox="0 0 40 24"><circle cx="15" cy="12" r="9" fill="#0099df"/><circle cx="25" cy="12" r="9" fill="#e6212a"/><path d="M20 4.6a9 9 0 0 1 0 14.8 9 9 0 0 1 0-14.8z" fill="#6c6bbd"/></svg></span>`;
+function payStrip() { return `<div class="paystrip"><div class="wrap"><b>💳 NOW ACCEPTING CARD &amp; APPLE PAY</b><span class="pl-row">${PAY_LOGOS}</span><small>All major cards</small></div></div>`; }
 function viewHome(scrollTo) {
   clearInterval(tickTimer);
   setCrumbs([['Home', '#home']]); setNav(scrollTo || 'home');
@@ -319,7 +321,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `<div id="welcome"></div>
+  $('#view').innerHTML = `${payStrip()}<div id="welcome"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
