@@ -2456,3 +2456,4 @@ button.iw-line{min-height:44px;padding:9px 14px;border-radius:14px;font-size:13p
 .iwp-c b{font-family:"Russo One",Inter;font-weight:400;background:linear-gradient(180deg,#fff2b0,#ffc400 55%,#e08a00);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:16px}
 .iwp-h i{height:4px;border-radius:0 4px 4px 0;background:linear-gradient(90deg,#2f6bff,#ff2846,#ffc400);box-shadow:0 0 10px rgba(255,40,70,.5)}
 .iwt{border-color:rgba(255,196,0,.45);background:rgba(255,196,0,.08)}
+.crumbbar .wrap{overflow:hidden}.crumbs{min-width:0;max-width:100%}.crumbs a,.crumbs .sep{flex:none}.crumbs .cur{min-width:0;max-width:none;flex:1 1 auto;white-space:nowrap}
