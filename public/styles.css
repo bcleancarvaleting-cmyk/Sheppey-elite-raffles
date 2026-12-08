@@ -2390,3 +2390,5 @@ body.fs-lock{overflow:hidden}
 .tb-bal{display:flex;flex-direction:column;justify-content:center;gap:2px;height:42px;padding:0 4px;text-decoration:none;font:400 12px/1.15 "Russo One",Inter,sans-serif;letter-spacing:.02em;color:#fff;white-space:nowrap}
 .tb-bal span.on{color:#27e07a}
 @media (max-width:380px){.tb-bal{font-size:10px}}
+
+.chat-pin{display:flex;gap:10px;align-items:flex-start;margin:6px 10px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,196,0,.2),rgba(255,120,0,.1));border:1px solid rgba(255,196,0,.55)}.chat-pin.hidden{display:none}.chat-pin>span{font-size:18px}.chat-pin small{display:block;font:900 10px Inter;letter-spacing:.14em;color:#ffd84d}.chat-pin b{display:block;font-size:14px;line-height:1.3;word-break:break-word}

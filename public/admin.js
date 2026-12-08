@@ -671,8 +671,8 @@ function liveShell(title) {
     <div class="lv-ctl"><button class="lv-b" id="lvCam" title="Show/hide the camera space">📷</button><button class="lv-b" id="lvFs" title="Full screen">⛶</button><button class="lv-b" id="lvChatT" title="Show/hide live chat">💬</button><a class="lv-b" href="#draws" title="Leave live mode">✕</a></div></header>
     <aside class="lv-side" id="lvSide"><div class="lv-load">Loading draws…</div></aside>
     <section class="lv-stage ${liveCam ? 'cam' : ''}" id="lvStage"><div class="lv-bigbar"><button class="lv-bigbtn" id="lvBig">⛶ Full screen</button><button class="lv-finbtn" id="lvFin">✓ Finish game</button></div><div class="lv-fit" id="lvFit"></div><div class="lv-camslot"><span>📷 YOUR CAMERA</span></div></section>
-    <aside class="lv-chat" id="lvChat"><div class="lv-sh">💬 LIVE CHAT <b id="lvChatN">0</b><button class="lv-reset" id="lvReset" title="Clear the live chat">↺ Reset</button></div><div class="lv-msgs" id="lvMsgs"><div class="lv-load">Waiting for messages…</div></div>
-      <form class="lv-say" id="lvSay"><input id="lvSayIn" maxlength="300" placeholder="Reply as host…" autocomplete="off"><button class="lv-send" title="Send">➤</button></form></aside>
+    <aside class="lv-chat" id="lvChat"><div class="lv-sh">💬 LIVE CHAT <b id="lvChatN">0</b><button class="lv-reset" id="lvReset" title="Clear the live chat">↺ Reset</button></div><div class="lv-pin hidden" id="lvPin"></div><div class="lv-msgs" id="lvMsgs"><div class="lv-load">Waiting for messages…</div></div>
+      <form class="lv-say lv-pinf" id="lvPinF"><input id="lvPinIn" maxlength="300" placeholder="📌 Pin your own message…" autocomplete="off"><button class="lv-send" title="Pin it">📌</button></form><form class="lv-say" id="lvSay"><input id="lvSayIn" maxlength="300" placeholder="Reply as host…" autocomplete="off"><button class="lv-send" title="Send">➤</button></form></aside>
     <footer class="lv-foot"><span>Enter at <b>${esc((SITE_URL || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span><span>Every prize drawn live · secure random draw · supporting our local community</span></footer></div>`;
   host.appendChild(keep);
   $('#lv').insertAdjacentHTML('beforeend', `<div class="lv-go hidden" id="lvGo"><div class="lv-gocard"><button class="lv-gox" id="lvGoX" aria-label="Close">✕</button>
@@ -711,6 +711,9 @@ function liveShell(title) {
   $('#lvChatT').onclick = () => { liveChatOn = !liveChatOn; try { localStorage.setItem('ser_livechat', liveChatOn ? '1' : '0'); } catch { } lvEl.classList.toggle('nochat', !liveChatOn); camHome(); liveFit(); };
   $('#lvSay').onsubmit = async e => { e.preventDefault(); const i = $('#lvSayIn'), t = i.value.trim(); if (!t) return; i.value = ''; try { await api('/api/admin/chat', { room: 'live', text: t }); liveChat(); } catch (er) { i.value = t; toast(er.message); } };
   $('#lvReset').onclick = () => confirmDlg('Reset the live chat?', '<p>This clears <b>every message</b> from the live chat so it is empty for the next stream. It can’t be undone.</p>', 'Yes, reset chat', async () => { await api('/api/admin/chat/reset', { room: 'live' }); liveChatLast = ''; await liveChat(); }, true);
+  $('#lvPinF').onsubmit = async e => { e.preventDefault(); const i = $('#lvPinIn'), t = i.value.trim(); if (!t) return; i.value = ''; try { await api('/api/admin/chat/pin', { text: t }); liveChatLast = ''; liveChat(); } catch (er) { i.value = t; toast(er.message); } };
+  $('#lvPin').onclick = async e => { if (!e.target.closest('[data-unpin]')) return; await api('/api/admin/chat/pin', { clear: true }).catch(() => { }); liveChatLast = ''; liveChat(); };
+  $('#lvMsgs').addEventListener('click', async e => { const b = e.target.closest('[data-pinm]'); if (!b) return; try { await api('/api/admin/chat/pin', { msgId: b.dataset.pinm }); liveChatLast = ''; liveChat(); } catch (er) { toast(er.message); } });
   $('#lvMsgs').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; await api('/api/admin/chat/' + b.dataset.del, null, 'DELETE').catch(() => { }); liveChat(); };
   liveChat(); clearInterval(liveChatT); liveChatT = setInterval(() => { if (!LIVE() || !$('#lvMsgs')) return clearInterval(liveChatT); liveChat(); }, 3000);
   liveSide(); clearInterval(liveSideT); liveSideT = setInterval(() => { if (!LIVE() || !$('#lvSide')) return clearInterval(liveSideT); liveSide(); }, 5000); return $('#lvFit');
@@ -720,9 +723,10 @@ let lvSetState = null, lvKeys = null; window.addEventListener('keydown', e => lv
 let liveChatOn = (() => { try { return localStorage.getItem('ser_livechat') !== '0'; } catch { return true; } })(), liveChatT = null, liveChatLast = '';
 async function liveChat() {
   const box = $('#lvMsgs'); if (!box) return; const d = await api('/api/admin/chat?room=live').catch(() => null); if (!d || !$('#lvMsgs')) return; try { d.live && lvSetState && lvSetState(!!d.live.on); } catch { }
-  const ms = d.messages.slice(-60), key = ms.map(m => m.id).join(); if (key === liveChatLast) return; liveChatLast = key;
+  const ms = d.messages.slice(-60), key = ms.map(m => m.id).join() + '|' + (d.pin ? d.pin.id : ''); if (key === liveChatLast) return; liveChatLast = key;
+  const pb = $('#lvPin'); if (pb) { pb.classList.toggle('hidden', !d.pin); pb.innerHTML = d.pin ? `<span>📌</span><div><small>PINNED – everyone can see this</small><b>${esc(d.pin.text)}</b></div><button data-unpin title="Unpin">✕ Unpin</button>` : ''; }
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60; $('#lvChatN').textContent = d.messages.length;
-  box.innerHTML = ms.length ? ms.map(m => `<div class="lv-m ${m.staff ? 'host' : ''}"><div class="lv-mh"><b>${esc(m.staff ? '⭐ ' + m.name : m.name)}</b>${m.town ? `<i>${esc(m.town)}</i>` : ''}<button data-del="${m.id}" title="Delete">✕</button></div><p>${esc(m.text)}</p></div>`).join('') : '<div class="lv-load">No messages yet – players can chat from the Live page on the site.</div>';
+  box.innerHTML = ms.length ? ms.map(m => `<div class="lv-m ${m.staff ? 'host' : ''}"><div class="lv-mh"><b>${esc(m.staff ? '⭐ ' + m.name : m.name)}</b>${m.town ? `<i>${esc(m.town)}</i>` : ''}<button data-pinm="${m.id}" title="Pin this message">📌</button><button data-del="${m.id}" title="Delete">✕</button></div><p>${esc(m.text)}</p></div>`).join('') : '<div class="lv-load">No messages yet – players can chat from the Live page on the site.</div>';
   if (atEnd || ms.length < 8) box.scrollTop = box.scrollHeight;
 }
 function liveFit() {
