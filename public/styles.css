@@ -2427,3 +2427,5 @@ body.stream.watchmode .chat{display:flex!important;z-index:400}
 .lm-lower{position:absolute;left:0;right:0;margin:0 auto;bottom:12px;z-index:6;width:min(92%,640px)}
 .lm-lr{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:2px solid #ff1f3d;background:rgba(18,4,11,.94);box-shadow:0 0 26px rgba(255,31,61,.55);animation:lmRow .25s both}
 .lm-lr i{font-style:normal;font-size:22px}.lm-lr b{font:400 24px "Russo One",Inter;color:#ff6a80}.lm-lr span{flex:1;font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lm-lr small{color:#ffb3bf;font-weight:700}.lm-lr em{font:800 11px Inter;font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:rgba(255,31,61,.2);color:#ffd1d8;white-space:nowrap}
+
+.pc-choose{display:flex;flex-direction:column;gap:8px;margin-top:10px}.pc-choose small{text-align:center}

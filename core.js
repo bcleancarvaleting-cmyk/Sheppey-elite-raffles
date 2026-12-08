@@ -1123,7 +1123,8 @@ ${name} ${phone || ''} ${town || ''}
         const orders = db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(orderView);
         const wins = [];
         for (const c of db.comps) for (const w of shownWinners(c)) if (w.userId === u.id) wins.push({ compId: c.id, title: c.title, image: c.image, prize: w.prize, ticket: w.ticket, at: w.at });
-        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + c.instant[x.i].prize, ticket: x.ticket, at: x.won.at, instant: true });
+        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = c.instant[x.i], tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true,
+          choice: x.won.choice ? { state: x.won.choice, cash: P.cash || 0, qty: P.choose ? P.choose.qty : 0, ticketsIn: tc ? tc.title : '' } : null }); }
         wins.sort((a, z) => String(z.at).localeCompare(String(a.at)));
         const sf = applyPendingLimits(u); ensureWallet(u);
         const dk = dayKey(now()); let seen = false; if (!Array.isArray(u.days)) u.days = []; if (!u.days.includes(dk)) { u.days.push(dk); if (u.days.length > 120) u.days.splice(0, u.days.length - 120); seen = true; }
@@ -1227,6 +1228,23 @@ ${name} ${phone || ''} ${town || ''}
           if (!x) return { ticket: t, win: null }; if (x.won.pending) { payInstant(db, c, x, false, quiet); got.push(x); } const P = c.instant[x.i]; return { ticket: t, win: { i: x.i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit } }; });
         if (quiet) iwSummary(db, c, u, got, false);
         return ok({ results, left: [...mine].filter(t => !c.iwPlayed.includes(t)).length }, { dirty: true });
+      }
+      if (p === '/api/me/choose-prize' && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const cp = db.comps.find(x => x.id === str(b.compId, 20)); const x = cp && (cp.iwTickets || []).find(z => z.ticket === int(b.ticket) && z.won && z.won.userId === u.id);
+        if (!x || x.won.choice !== 'pending') return err(400, 'There\u2019s nothing to choose for that win (it may already have been chosen).');
+        const P = cp.instant[x.i]; if (!P.choose) return err(400, 'That prize has no choice.');
+        if (b.take === 'cash') { if (!(P.cash > 0)) return err(400, 'No cash option on this prize.'); (P.credit ? addCredit : credit)(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${cp.title} #${x.ticket}`); x.won.choice = 'cash'; log('player chose cash', `${u.email} ${cp.title} #${x.ticket}`); return ok({ ok: true, took: 'cash', amount: P.cash }, { dirty: true }); }
+        if (b.take === 'tickets') {
+          const tc = db.comps.find(z => z.id === P.choose.compId), want = P.choose.qty;
+          if (!tc || tc.status !== 'live') return err(409, 'Those tickets aren\u2019t available right now – please take the cash, or contact us.');
+          const av = stats(db, tc).available, qty = av === null ? want : Math.min(want, av); if (!qty) return err(409, `${tc.title} has sold out – please take the cash instead.`);
+          const tickets = allocate(db, tc, qty);
+          const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'prize', status: 'confirmed', total: 0, createdAt: iso(now()), confirmedAt: iso(now()), confirmedBy: `Instant win – ${cp.title}`, items: [{ compId: tc.id, title: tc.title, qty, unit: 0, amount: 0, tickets }], prizeOf: { compId: cp.id, title: cp.title, ticket: x.ticket } };
+          db.orders.push(o); refreshComp(db, tc); jackpotSweep(db); x.won.choice = 'tickets'; x.won.ticketsRef = o.ref; log('player chose tickets', `${u.email} ${cp.title} #${x.ticket} → ${qty} in ${tc.title}`);
+          return ok({ ok: true, took: 'tickets', qty, title: tc.title }, { dirty: true });
+        }
+        return err(400, 'Choose cash or tickets.');
       }
       if (p === '/api/me/password' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
@@ -2739,9 +2757,9 @@ ${name} ${phone || ''} ${town || ''}
     // ---------- instant wins ----------
     // Winning ticket numbers are chosen when the prizes are set, sealed (SHA-256 of the list + a secret salt is shown publicly) and revealed once the competition ends.
     async function setInstant(db, c, rows) {
-      const list = rows.slice(0, 20).map(r => ({ prize: str(r.prize, 80), cash: Math.max(0, Math.min(10000000, int(r.cash) || 0)), count: Math.max(0, Math.min(500, int(r.count) || 0)), value: Math.max(0, Math.min(10000000, int(r.value) || 0)), icon: iwIcon(r.icon), credit: !!r.credit })).filter(r => r.prize && r.count);
+      const list = rows.slice(0, 20).map(r => ({ prize: str(r.prize, 80), cash: Math.max(0, Math.min(10000000, int(r.cash) || 0)), count: Math.max(0, Math.min(500, int(r.count) || 0)), value: Math.max(0, Math.min(10000000, int(r.value) || 0)), icon: iwIcon(r.icon), credit: !!r.credit, choose: r.choose && r.choose.compId && int(r.choose.qty) > 0 ? { compId: str(r.choose.compId, 20), qty: Math.min(1000, int(r.choose.qty)) } : null })).filter(r => r.prize && r.count);
       const key = L => JSON.stringify(L.map(r => [r.prize, r.cash, r.count]));
-      if (key(list) === key(c.instant || [])) { list.forEach((r, i) => { c.instant[i].value = r.cash ? 0 : r.value; c.instant[i].icon = r.icon; c.instant[i].credit = r.credit; }); return null; } // only the shown value changed
+      if (key(list) === key(c.instant || [])) { list.forEach((r, i) => { c.instant[i].value = r.cash ? 0 : r.value; c.instant[i].icon = r.icon; c.instant[i].credit = r.credit; c.instant[i].choose = r.choose; }); return null; } // only the shown value changed
       list.forEach(r => { if (r.cash) r.value = 0; });
       if ((c.iwTickets || []).some(x => x.won)) return 'Instant wins have already been won in this competition – they can’t be changed now.';
       if (list.length && (unl(c) || !c.totalTickets)) return 'Instant wins need a fixed number of tickets.';
@@ -2796,14 +2814,15 @@ ${name} ${phone || ''} ${town || ''}
     function payInstant(db, c, x, auto, quiet) {
       const P = c.instant[x.i], u = x.won.userId && db.users.find(z => z.id === x.won.userId), t = x.ticket;
       x.won.pending = false; x.won.revealedAt = iso(now()); if (auto) x.won.autoRevealed = true;
-      if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
+      if (P.choose && u) x.won.choice = 'pending'; // winner picks cash or tickets in My account
+      else if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
       if (u && !quiet) { pushTo(db, sub => sub.userId === u.id, { title: '⚡ INSTANT WIN!', body: `Ticket #${t} won ${P.prize} in ${c.title}!`, url: '/#account-wins' });
-        queueEmail(db, u.email, `⚡ You’ve won ${P.prize} instantly!`, 'instant', wrapEmail(db, '⚡ Instant win!', `<p>Hi ${esc(u.first)}, your ticket <b>#${t}</b> in <b>${esc(c.title)}</b> is an instant winner – you’ve won <b>${esc(P.prize)}</b>!${P.cash ? ` We’ve added it to your ${P.credit ? 'credit' : 'cash'} balance.` : ' We’ll be in touch to arrange your prize.'}${auto ? ' (We revealed it for you as it hadn’t been played after 24 hours.)' : ''}</p>`)); }
+        queueEmail(db, u.email, `⚡ You’ve won ${P.prize} instantly!`, 'instant', wrapEmail(db, '⚡ Instant win!', `<p>Hi ${esc(u.first)}, your ticket <b>#${t}</b> in <b>${esc(c.title)}</b> is an instant winner – you’ve won <b>${esc(P.prize)}</b>!${P.choose && u ? ' Log in to <b>My account → Wins</b> and choose your prize.' : P.cash ? ` We’ve added it to your ${P.credit ? 'credit' : 'cash'} balance.` : ' We’ll be in touch to arrange your prize.'}${auto ? ' (We revealed it for you as it hadn’t been played after 24 hours.)' : ''}</p>`)); }
     }
     // one round-up message for many wins at once (play all / automatic reveal)
     function iwSummary(db, c, u, wins, auto) {
       if (!u || !wins.length) return; const L = new Map(); for (const x of wins) { const P = c.instant[x.i]; L.set(P.prize, (L.get(P.prize) || 0) + 1); }
-      const txt = [...L].map(([p, n]) => `${n} × ${p}`).join(', '), cash = wins.reduce((a, x) => a + (c.instant[x.i].credit ? 0 : c.instant[x.i].cash || 0), 0), cr = wins.reduce((a, x) => a + (c.instant[x.i].credit ? c.instant[x.i].cash || 0 : 0), 0);
+      const txt = [...L].map(([p, n]) => `${n} × ${p}`).join(', '), cash = wins.reduce((a, x) => a + (c.instant[x.i].choose || c.instant[x.i].credit ? 0 : c.instant[x.i].cash || 0), 0), cr = wins.reduce((a, x) => a + (!c.instant[x.i].choose && c.instant[x.i].credit ? c.instant[x.i].cash || 0 : 0), 0);
       pushTo(db, sub => sub.userId === u.id, { title: `⚡ ${wins.length} instant win${wins.length > 1 ? 's' : ''}!`, body: `${txt} in ${c.title}`, url: '/#account-wins' });
       queueEmail(db, u.email, `⚡ You’ve won ${wins.length} instant prize${wins.length > 1 ? 's' : ''}!`, 'instant', wrapEmail(db, '⚡ Instant wins!', `<p>Hi ${esc(u.first)}, ${auto ? 'we revealed your unplayed tickets' : 'you played your tickets'} in <b>${esc(c.title)}</b> and won <b>${esc(txt)}</b>.</p>${cash ? `<p>${gbp(cash)} has been added to your cash balance.</p>` : ''}${cr ? `<p>${gbp(cr)} has been added to your credit balance.</p>` : ''}`));
     }
@@ -2817,9 +2836,10 @@ ${name} ${phone || ''} ${town || ''}
           for (const t of it.tickets) { if (game) plays++; const w = c.iwTickets.find(x => x.ticket === t && !x.won); if (!w) continue; const P = c.instant[w.i];
             w.won = { userId: o.userId || null, name: who.name, town: who.town, at: iso(now()), orderRef: o.ref };
             if (game) { w.won.pending = true; w.won.revealBy = iso(now() + DAY); continue; } // revealed by playing the game (or automatically after 24 h)
-            if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
+            if (P.choose && u) w.won.choice = 'pending';
+            else if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
             if (u) { pushTo(db, sub => sub.userId === u.id, { title: '⚡ INSTANT WIN!', body: `Ticket #${t} won ${P.prize} in ${c.title}!`, url: '/#account-wins' });
-              queueEmail(db, u.email, `⚡ You’ve won ${P.prize} instantly!`, 'instant', wrapEmail(db, '⚡ Instant win!', `<p>Hi ${esc(u.first)}, your ticket <b>#${t}</b> in <b>${esc(c.title)}</b> is an instant winner – you’ve won <b>${esc(P.prize)}</b>!</p><p>${P.cash ? 'It’s been added to your cash balance – withdraw it or spend it on more entries.' : 'We’ll be in touch to arrange your prize.'}</p>`)); }
+              queueEmail(db, u.email, `⚡ You’ve won ${P.prize} instantly!`, 'instant', wrapEmail(db, '⚡ Instant win!', `<p>Hi ${esc(u.first)}, your ticket <b>#${t}</b> in <b>${esc(c.title)}</b> is an instant winner – you’ve won <b>${esc(P.prize)}</b>!</p><p>${P.choose ? 'Log in to My account → Wins and choose your prize.' : P.cash ? 'It’s been added to your cash balance – withdraw it or spend it on more entries.' : 'We’ll be in touch to arrange your prize.'}</p>`)); }
             }
           if (game && plays) pushTo(db, sub => sub.userId === u.id, { title: `🎮 ${plays} instant-win play${plays > 1 ? 's' : ''} ready!`, body: `Your entries in ${c.title} are confirmed – play now to see if you've won.`, url: '/#play-' + c.id });
         } }
