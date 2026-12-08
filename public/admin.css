@@ -190,7 +190,10 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
   .ord-t td{display:block;padding:0!important;border:0!important;min-width:0}
   .ord-t .o-pt .pl{display:none}.ord-t .o-pt{font-size:18px}
   .ord-t .o-u b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .ord-t .o-a{font-size:14px}.ord-t .o-s .st{font-size:11px;padding:3px 8px}
+  .ord-t .o-a{font-size:14px}.ord-t .o-s .st{font-size:10px;padding:2px 8px;letter-spacing:.3px}
+  .ord-t .od-in a{color:var(--text);text-decoration:none;font-weight:700}
+  .ord-t .od-act{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ord-t .od-act .chase{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+  .ord-t .od-act .btn{width:100%;min-height:40px;padding:8px 6px;font-size:12px}
   .ord-t tr.od td{display:block}
   .ord-t .od-act .btn{flex:1;min-height:42px}
 }
