@@ -74,7 +74,7 @@ async function route() {
   if (!ME) return;
   const h = (location.hash || '#dashboard').slice(1);
   let m, key = h.split('-')[0];
-  if (h.startsWith('comp-edit') || h === 'comps') key = 'comps';
+  if (h.startsWith('comp-edit') || h.startsWith('comp-dup') || h === 'comps') key = 'comps';
   if (h.startsWith('draw')) key = 'draws';
   if (h.startsWith('customer')) key = 'customers';
   if (h.startsWith('payouts')) key = 'payouts';
@@ -92,6 +92,7 @@ async function route() {
     if (h === 'orders') { ordFilter = 'all'; ordQ = ''; return await vOrders(); } // always opens on All
     if (h === 'comps') return await vComps();
     if ((m = /^comp-edit-(new|[a-f0-9]{16})$/.exec(h))) return await vCompEdit(m[1]);
+    if ((m = /^comp-dup-([a-f0-9]{16})$/.exec(h))) return await vCompEdit('new', m[1]);
     if (h === 'draws') return await vDraws();
     if ((m = /^draw-([a-f0-9]{16})$/.exec(h))) return await vDrawStudio(m[1]);
     if (h === 'live') return await vLive();
@@ -505,7 +506,7 @@ async function vComps() {
     <b>${esc(c.title)}</b><div style="margin:4px 0"><span class="badge2 b-${c.status}">${c.status}</span> ${c.type === 'free' ? '<span class="badge2 b-free">free</span>' : ''} ${c.featured ? '<span class="badge2 b-drawing">featured</span>' : ''} ${c.eligibility === 'kent' ? '<span class="badge2 b-closed">Kent only</span>' : ''} ${c.appOnly ? '<span class="badge2 b-drawing">📱 app only</span>' : ''} ${c.gameMode && c.gameMode !== 'standard' ? `<span class="badge2 b-free">${{ duck: '🦆 duck race', race: '🏁 race', banker: '💼 banker', hilo: '🃏 higher or lower' }[c.gameMode]}</span>` : ''}</div>
     <small class="muted">${esc(c.category)} · ${c.type === 'free' ? (c.maxPerPerson ? c.maxPerPerson + ' free each' : 'free, no limit') : gbp(c.price)} · ${c.ticketMode === 'pick' ? 'pick numbers' : 'random numbers'} · ${c.endsAt ? 'ends ' + dt(c.endsAt) : 'until sold out'}</small>
     <div class="prog" style="margin-top:8px"><i style="width:${c.pct}%"></i></div><small class="muted">${c.unlimited ? `${c.confirmed} entries · open-ended` : `${c.confirmed} confirmed · ${c.pending} pending · ${c.available} left of ${c.totalTickets}`}</small></div></div>
-    <div class="act"><a class="btn ghost sm" href="#comp-edit-${c.id}">Edit</a>${['soldout', 'ended', 'drawing'].includes(c.status) ? `<a class="btn sm" href="#draw-${c.id}">🎡 Draw</a>` : c.status === 'drawn' ? `<a class="btn ghost sm" href="#draw-${c.id}">Winners</a>` : ''}<a class="btn ghost sm" href="./#comp-${c.id}" target="_blank" rel="noopener">View ↗</a><button class="btn ghost sm" data-ogshare="${c.id}">🔗 Share link</button>${c.membersOnly && c.status === 'live' ? `<button class="btn ghost sm" data-mementer="${c.id}">👑 Enter all members</button>` : ''}</div></div>`).join('')}</div>`
+    <div class="act"><a class="btn ghost sm" href="#comp-edit-${c.id}">Edit</a><a class="btn ghost sm" href="#comp-dup-${c.id}" title="Copy this competition – instant wins are re-randomised">⧉ Duplicate</a>${['soldout', 'ended', 'drawing'].includes(c.status) ? `<a class="btn sm" href="#draw-${c.id}">🎡 Draw</a>` : c.status === 'drawn' ? `<a class="btn ghost sm" href="#draw-${c.id}">Winners</a>` : ''}<a class="btn ghost sm" href="./#comp-${c.id}" target="_blank" rel="noopener">View ↗</a><button class="btn ghost sm" data-ogshare="${c.id}">🔗 Share link</button>${c.membersOnly && c.status === 'live' ? `<button class="btn ghost sm" data-mementer="${c.id}">👑 Enter all members</button>` : ''}</div></div>`).join('')}</div>`
     : '<div class="empty">No competitions yet. <a href="#comp-edit-new">Create your first one</a>.</div>'}`;
 }
 // stats bar shown at the top of every competition's admin pages
@@ -521,9 +522,10 @@ async function compStats(id) {
       ${d.top.length > 1 ? `<details><summary>Top ${d.top.length} · ${d.players} players · avg ${d.avg}</summary><ol>${d.top.map(x => `<li>${x.userId ? `<a href="#customer-${x.userId}">${esc(x.name)}</a>` : esc(x.name)} <em>${x.tickets}</em></li>`).join('')}</ol></details>` : ''}</div>
   </div>`;
 }
-async function vCompEdit(id) {
+async function vCompEdit(id, dupOf) {
   const [list, settings] = await Promise.all([api('/api/admin/comps'), api('/api/admin/settings')]);
-  const c = id === 'new' ? { type: 'paid', quickAdd: [1, 5, 10, 25, 50], prizes: [], category: settings.categories[0], status: 'live' } : list.find(x => x.id === id);
+  const src = dupOf && list.find(x => x.id === dupOf); if (dupOf && !src) throw new Error('Competition not found.');
+  const c = src ? { ...src, id: undefined, title: src.title + ' (copy)', status: 'live', winners: [], confirmed: 0, pending: 0, sold: 0, endsAt: '', goLiveAt: '', winnerPhoto: '', winnerQuote: '', videoUrl: '', instant: (src.instant || []).map(x => ({ ...x })) } : id === 'new' ? { type: 'paid', quickAdd: [1, 5, 10, 25, 50], prizes: [], category: settings.categories[0], status: 'live' } : list.find(x => x.id === id);
   if (!c) throw new Error('Competition not found.');
   const stdOpt = (v, l, soon) => `<option value="std:${v}" ${soon ? 'disabled' : ''} ${(!c.gameMode || c.gameMode === 'standard') && (c.drawMethod || (c.type === 'free' ? 'wheel' : 'number')) === v ? 'selected' : ''}>${l}</option>`;
   const drawn = (c.winners || []).length;
@@ -531,7 +533,7 @@ async function vCompEdit(id) {
   let prizes = c.prizes.length ? c.prizes.slice() : [''];
   let CH = { charities: [], used: [] }; try { CH = await api('/api/admin/charity'); } catch { }
   const bund = (c.bundles || []).concat([{}, {}, {}]).slice(0, 3);
-  $('#main').innerHTML = `<div class="ph"><h1 class="d">${id === 'new' ? 'Create competition' : 'Edit competition'}</h1><a class="btn ghost" href="#comps">← Back</a></div>
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">${src ? 'Duplicate competition' : id === 'new' ? 'Create competition' : 'Edit competition'}</h1><a class="btn ghost" href="#comps">← Back</a></div>
   ${id === 'new' ? '' : '<div id="cStats" style="max-width:980px"></div>'}
   <form class="card" id="cf" style="max-width:980px"><div class="formgrid">
     <div class="full"><label>Competition name</label><input id="fTitle" value="${esc(c.title)}" required maxlength="120" placeholder="e.g. TAG Heuer Aquaracer"></div>
