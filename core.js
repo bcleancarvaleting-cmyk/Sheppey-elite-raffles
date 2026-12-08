@@ -2382,12 +2382,12 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/cashflows' && M === 'POST') {
         if (roleOf(admin) !== 'owner') return err(403, 'Only an owner can change payment details.');
-        const d = { ...(s.cashflows || {}) };
+        const d = { ...(s.cashflows || {}) }, before = [d.configId, d.test !== false, d.secretEnc].join('|');
         if (b.clear) { delete s.cashflows; log('removed Cashflows details', ''); return ok({ ok: true }); }
         if ('configId' in b) d.configId = str(b.configId, 120); if ('notes' in b) d.notes = str(b.notes, 500); if ('test' in b) d.test = b.test !== false;
         if (b.secret) { const sec = String(b.secret).trim().slice(0, 400); d.secretEnc = await h.encrypt(sec); d.secretHint = '••••' + sec.slice(-4); }
         if ('provider' in b) { s.cardProvider = b.provider === 'cashflows' ? 'cashflows' : 'dna'; if (!keysSet(s)) s.cardPayments = false; }
-        d.savedAt = iso(now()); d.testOk = null; s.cashflows = d;
+        d.savedAt = iso(now()); if ([d.configId, d.test !== false, d.secretEnc].join('|') !== before) { d.testOk = null; d.testWhy = ''; } s.cashflows = d;
         if (b.cardPayments && cardProvider(s) === 'cashflows' && !(s.cashflows && s.cashflows.testOk) && !b.provider) return err(400, 'Press Test connection first – card payments can only be switched on once Cashflows has accepted your details.');
         if ('cardPayments' in b) { s.cardPayments = !!b.cardPayments && keysSet(s); log('card payments ' + (s.cardPayments ? 'ON' : 'off'), 'provider ' + cardProvider(s)); }
         log('updated Cashflows details', `${d.test !== false ? 'TEST' : 'LIVE'} config ${d.configId || '—'}${'provider' in b ? ' · card provider ' + cardProvider(s) : ''}`);
