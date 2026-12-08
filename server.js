@@ -120,7 +120,38 @@ async function dnaVerify(b, order, cfg) {
 // ---------- Cashflows Gateway: request signing (per developer.cashflows.com "Authentication") ----------
 // Hash = SHA-512 (hex) of the exact request body string followed by the API key; sent with the ConfigurationId header.
 const CF_BASE = { live: 'https://gateway.cashflows.com/api/gateway', test: 'https://gateway-int.cashflows.com/api/gateway' };
-const cfHash = (bodyStr, apiKey) => crypto.createHash('sha512').update(String(bodyStr) + String(apiKey), 'utf8').digest('hex');
+// Per the docs' worked example the string hashed is API key + body (key first). An empty body is just the key.
+const cfHash = (bodyStr, apiKey) => crypto.createHash('sha512').update(String(apiKey) + String(bodyStr || ''), 'utf8').digest('hex');
+async function cfCall(cfg, method, path, bodyObj) {
+  const body = bodyObj ? JSON.stringify(bodyObj) : '';
+  const headers = { ConfigurationId: cfg.id, Hash: cfHash(body, cfg.key), RequestOrigin: 'API', PaymentDataOrigin: 'HostedPaymentPage' };
+  if (body) headers['Content-Type'] = 'application/json';
+  const r = await fetch((cfg.test ? CF_BASE.test : CF_BASE.live) + path, { method, headers, body: body || undefined, signal: AbortSignal.timeout(10000) });
+  let j = null; try { j = await r.json(); } catch { }
+  if (!r.ok) { const e = new Error('Cashflows ' + r.status + (j && (j.message || j.error) ? ': ' + String(j.message || j.error).slice(0, 120) : '')); e.status = r.status; throw e; }
+  return j;
+}
+// Create a payment job and return where to send the customer (links.action.url – the Cashflows hosted checkout page)
+async function cfStart({ order, user, origin, cfg }) {
+  if (!cfg) throw new Error('Cashflows details missing');
+  const amount = ((order.due ?? order.total) / 100).toFixed(2);
+  const j = await cfCall(cfg, 'POST', '/payment-jobs', {
+    amountToCollect: amount, currency: 'GBP', locale: 'en_GB',
+    order: { orderNumber: order.ref, billingAddress: { firstName: user.first, lastName: user.last }, billingIdentity: { emailAddress: user.email } },
+    parameters: { returnUrlSuccess: origin + '/#paid-' + order.ref, returnUrlFailed: origin + '/#payfail-' + order.ref, returnUrlCancelled: origin + '/#payfail-' + order.ref, webhookUrl: origin + '/api/pay/cashflows/callback' }
+  });
+  const d = j && j.data, url = j && j.links && j.links.action && j.links.action.url;
+  if (!d || !d.reference || !url) throw new Error('Cashflows gave no payment page');
+  return { redirect: url, jobRef: String(d.reference), payRef: String(((d.payments || [])[0] || {}).reference || '') };
+}
+// Look a payment up with a signed server-to-server call – this (not any browser or webhook message) is what we trust
+async function cfRetrieve(cfg, jobRef, payRef) {
+  const j = await cfCall(cfg, 'GET', `/payment-jobs/${encodeURIComponent(jobRef)}` + (payRef ? `/payments/${encodeURIComponent(payRef)}` : ''));
+  const d = (j && j.data) || j || {};
+  return { status: String(d.status || d.paymentStatus || ''), amount: d.amountToCollect };
+}
+const cfTest = async cfg => { await cfCall(cfg, 'GET', '/supported-payment-methods'); return true; };
+
 
 // ---------- crypto helpers ----------
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1 }, (e, k) => e ? rej(e) : res(k)));
@@ -198,6 +229,7 @@ const helpers = {
   dnaStart, dnaEnv: !!DNA_ENV, dnaSigned: async (b, cfg) => dnaSignatureOk(b, cfg),
   dnaTest: async cfg => { const t = await dnaToken(cfg || DNA_ENV, { ref: 'TEST-' + Date.now(), due: 100 }); return !!(t && t.access_token); },
   dnaVerify,
+  cfStart, cfRetrieve, cfTest,
 
   kent: new Set(TOWNS.KENT || [])
 };
@@ -410,7 +442,7 @@ async function handle(req, res) {
 
   if (p.startsWith('/api/')) {
     // CSRF defence: state-changing calls must come from our own pages
-    if (M !== 'GET' && p !== '/api/pay/dna/callback') {
+    if (M !== 'GET' && p !== '/api/pay/dna/callback' && p !== '/api/pay/cashflows/callback') {
       if (req.headers['x-requested-with'] !== 'SER') return json(req, res, 403, { error: 'Blocked request.' });
       const origin = req.headers.origin;
       if (origin && new URL(origin).host !== req.headers.host) return json(req, res, 403, { error: 'Blocked cross-site request.' });

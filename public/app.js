@@ -1420,7 +1420,7 @@ function viewCheckout() {
   $('#view').innerHTML = `<div class="wrap narrow">
     ${p ? `${bigHead('NEARLY THERE,', esc(me.user.first.toUpperCase()) + '!', 'clamp(28px,7vw,52px)')}
       ${p.cardOnly ? `<p class="lead-c">Your tickets are reserved for <b>30 minutes</b>. Pay by card and your instant wins are ready to play the moment the payment's confirmed.</p>${payTimer(p.expiresAt, true)}
-      <div class="card-pay"><div class="cp-in"><span>💳</span><b>${gbp2(p.due)}</b><small>to pay by card</small><button class="btn lg block ring-glow" data-card="${p.id}">Pay by card</button><em>Secure card payment by DNA Payments</em></div></div>
+      <div class="card-pay"><div class="cp-in"><span>💳</span><b>${gbp2(p.due)}</b><small>to pay by card</small><button class="btn lg block ring-glow" data-card="${p.id}">Pay by card</button><em>Secure card payment</em></div></div>
       <h2 class="d sub-head">Your reserved tickets</h2>${itemCards(p.items, 'pending')}` : `
       <p class="lead-c">Your tickets are reserved and <span class="st pending">Pending</span>. Send the payment by bank transfer and <b>make sure you use the reference below</b> so we can match it.</p>
       ${r.offer && Date.parse(r.offer.until) > Date.now() ? `<div class="offer-box" data-ob-until="${esc(r.offer.until)}"><div class="ob-tag">⚡ ONE-TIME OFFER</div>
@@ -1471,6 +1471,7 @@ async function viewPayProcessing(ref) {
   const t0 = Date.now(); let o = null, errs = 0, failed = false;
   const isFail = x => !!x && (['cancelled', 'expired'].includes(x.status) || (x.status === 'pending' && x.card && x.card.at && !x.card.reported));
   while (stay() && Date.now() - t0 < 120000) {
+    try { await api('/api/pay/check', { ref }); } catch { }
     try { await loadMe(); o = (me.orders || []).find(x => x.ref === ref) || null; errs = 0; } catch { errs++; }
     if (errs >= 4 || (o && (o.status === 'confirmed' || isFail(o)))) break;
     await new Promise(r => setTimeout(r, 2500));
@@ -1513,6 +1514,7 @@ async function payByCard(orderId) {
   try {
     const r = await api('/api/pay/card', { orderId });
     if (r.demo) return demoCard(r);
+    if (r.redirect) { location.href = r.redirect; return; }
     await new Promise((res, rej) => { if (window.DNAPayments) return res(); const sc = document.createElement('script'); sc.src = r.script; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
     window.DNAPayments.openPaymentPage(r.paymentData);
   } catch (e) { toast(e.message || 'Card payment couldn\u2019t start', true); }
