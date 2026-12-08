@@ -629,13 +629,13 @@ function runRocket(el, race, winner, opts = {}) {
     const mb = c.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr); mb.addColorStop(0, '#ffffff'); mb.addColorStop(1, '#bfc3d6'); c.fillStyle = mb; c.beginPath(); c.arc(mx, my, mr, 0, 7); c.fill(); c.fillStyle = 'rgba(120,125,150,.35)'; [[-0.3, -0.1, 0.18], [0.25, 0.3, 0.14], [0.1, -0.4, 0.1], [-0.2, 0.45, 0.08]].forEach(([a, b, r2]) => { c.beginPath(); c.arc(mx + a * mr, my + b * mr, r2 * mr, 0, 7); c.fill(); });
     // finish line
     c.setLineDash([14, 10]); c.lineDashOffset = -t * 40; c.strokeStyle = '#ffd84d'; c.lineWidth = 3; c.beginPath(); c.moveTo(g.L + 10, g.top); c.lineTo(g.R - 10, g.top); c.stroke(); c.setLineDash([]);
-    c.font = `400 ${Math.max(14, S.cw * 0.012)}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd84d'; c.fillText('🌙 FIRST TO THE MOON WINS', g.L + 16, g.top - 6);
+    c.font = `400 ${Math.max(14, S.cw * 0.012)}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd84d'; c.textBaseline = 'top'; c.fillText('🌙 FIRST TO THE MOON WINS', g.L + 16, g.top + 8); c.textBaseline = 'bottom';
     // altitude markers
     c.textAlign = 'right'; c.fillStyle = 'rgba(207,224,255,.45)'; c.font = `800 11px Inter`; for (const q of [0.25, 0.5, 0.75]) { const y = yOf(q); c.fillRect(g.R - 50, y, 40, 1); c.fillText(Math.round(q * 384) + 'k km', g.R - 12, y - 3); }
     // ground + pad
     const gg = c.createLinearGradient(0, g.bot, 0, S.ch); gg.addColorStop(0, '#2a3358'); gg.addColorStop(1, '#0c1230'); c.fillStyle = gg; c.fillRect(g.L, g.bot + 14, w, S.ch); c.fillStyle = '#ffd84d'; c.fillRect(g.L, g.bot + 12, w, 3);
     // rockets
-    const rowsR = n <= 24 ? 1 : n <= 60 ? 2 : n <= 110 ? 3 : 4, colsR = Math.ceil(n / rowsR), lw = w / colsR, sz = Math.max(7, Math.min(28, lw * 0.5)), rowGap = rowsR > 1 ? sz * 1.7 : 0, labelsAll = n <= 30, botR = g.bot - (rowsR - 1) * rowGap, yRow = (p, a) => botR + (p.lane % rowsR) * rowGap - a * (botR - g.top);
+    const rowsR = n <= 24 ? 1 : n <= 60 ? 2 : n <= 110 ? 3 : 4, colsR = Math.ceil(n / rowsR), lw = w / colsR, sz = Math.max(7, Math.min(28, lw * 0.5)), rowGap = rowsR > 1 ? sz * 1.7 : 0, labelsAll = n <= (S.cw < 700 ? 6 : 30), botR = g.bot - (rowsR - 1) * rowGap, yRow = (p, a) => botR + (p.lane % rowsR) * rowGap - a * (botR - g.top);
     const P = ps.map(p => { let a = alt(p, u); const uo = outU(p), out = u >= uo; let x = g.L + (Math.floor(p.lane / rowsR) + 0.5 + ((p.lane % rowsR) % 2) * 0.22) * lw + (out ? p.dx * (u - uo) * 600 : Math.sin(t * 2 + p.p1) * 1.2);
       if (p.t === winner && u > 1) { const k = Math.min(1, (u - 1) / 0.05), e2 = 1 - Math.pow(1 - k, 3); a = 1 + 0.1 * e2; x = x + (g.L + w / 2 - x) * e2; } return { p, a, out, x, y: yRow(p, Math.max(-0.05, a)) }; });
     const alive = P.filter(q => !q.out && (phase === 'pre' || true)).sort((a, b) => b.a - a.a), lead = alive[0];
@@ -645,7 +645,7 @@ function runRocket(el, race, winner, opts = {}) {
       drawRocket(q.x, q.y, sz, p.color, ang, burning, t, isW ? 'rgba(255,216,77,.5)' : S.mine.has(p.t) ? 'rgba(34,211,107,.45)' : null);
       if (fall && !p._boom && q.y >= botR + (p.lane % rowsR) * rowGap) { p._boom = 1; puff(q.x, q.y, 10, ['#ff6a00', '#ffd84d', '#888'], 90, 0.6, 3); }
       // labels: ticket + name under the rocket
-      const showName = !fall && (labelsAll || q === lead || alive.indexOf(q) < 5 || S.mine.has(p.t));
+      const showName = !fall && (labelsAll || q === lead || alive.indexOf(q) < (S.cw < 700 ? 2 : 5) || S.mine.has(p.t));
       if (showName && phase !== 'end' || (phase === 'end' && isW)) { const fs = Math.max(11, Math.min(14, sz * 0.8)); c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `900 ${fs}px Inter`; const ty = q.y + sz * 1.05 + (burning ? sz * 1.2 : 2);
         const txt = `#${p.t} ${S.short(p.t)}`, tw = c.measureText(txt).width + 10; c.fillStyle = q === lead ? 'rgba(255,216,77,.95)' : 'rgba(4,8,24,.85)'; c.beginPath(); c.roundRect(q.x - tw / 2, ty, tw, fs + 6, 6); c.fill(); c.fillStyle = q === lead ? '#1a1000' : '#fff'; c.fillText(txt, q.x, ty + 3); }
       else if (!fall && sz >= 9) { c.fillStyle = '#111'; c.font = `900 ${sz * 0.42}px Inter`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.t, q.x, q.y + sz * 0.15); } }
@@ -714,7 +714,7 @@ function runTower(el, race, winner, opts = {}) {
     // WIN LINE at the top – glowing, labelled, with the crown platform
     const wy = g.winY; c.save(); c.shadowColor = '#ffd84d'; c.shadowBlur = 20; c.setLineDash([18, 10]); c.lineDashOffset = -t * 50; c.strokeStyle = '#ffd84d'; c.lineWidth = 4; c.beginPath(); c.moveTo(g.L + 20, wy); c.lineTo(g.L + g.w - 20, wy); c.stroke(); c.restore(); c.setLineDash([]);
     const plw = Math.max(g.bw * 1.6, 120); c.fillStyle = '#c8961e'; c.beginPath(); c.roundRect(g.cx - plw / 2, wy - 8, plw, 14, 6); c.fill(); c.fillStyle = '#ffd84d'; c.fillRect(g.cx - plw / 2, wy - 8, plw, 4);
-    c.font = `400 ${Math.max(15, S.cw * 0.013)}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd84d'; c.fillText('🏆 WIN LINE', g.L + 24, wy - 10); c.textAlign = 'right'; c.font = `800 ${Math.max(11, S.cw * 0.009)}px Inter`; c.fillStyle = 'rgba(255,216,77,.85)'; c.fillText('LAST BLOCK STANDING RISES TO THE TOP', g.L + g.w - 24, wy - 12);
+    c.font = `400 ${Math.max(15, S.cw * 0.013)}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd84d'; c.fillText('🏆 WIN LINE', g.L + 24, wy - 10); if (S.cw >= 700) { c.textAlign = 'right'; c.font = `800 ${Math.max(11, S.cw * 0.009)}px Inter`; c.fillStyle = 'rgba(255,216,77,.85)'; c.fillText('LAST BLOCK STANDING RISES TO THE TOP', g.L + g.w - 24, wy - 12); }
     if (!doneShown) { c.font = `${Math.max(26, g.bh * 0.7)}px serif`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.globalAlpha = 0.5 + 0.3 * Math.sin(t * 3); c.fillText('👑', g.cx, wy - 10); c.globalAlpha = 1; }
     // arrows pointing up to the win line
     c.fillStyle = `rgba(255,216,77,${0.25 + 0.2 * Math.sin(t * 4)})`; for (const ax of [g.L + g.w * 0.12, g.L + g.w * 0.88]) for (let k = 0; k < 3; k++) { const ay = wy + 40 + k * 26 - ((t * 30) % 26); c.beginPath(); c.moveTo(ax - 10, ay + 10); c.lineTo(ax, ay); c.lineTo(ax + 10, ay + 10); c.fill(); }

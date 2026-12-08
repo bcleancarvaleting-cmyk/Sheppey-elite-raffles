@@ -2468,3 +2468,20 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .iws-track{display:flex;gap:8px;width:max-content}.iws-tick .iws-track{animation:iwsTick 40s linear infinite}.iws-tick:hover .iws-track{animation-play-state:paused}
 @keyframes iwsTick{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.iws-track{animation:none}.iws-tick{overflow-x:auto}}
+
+/* ===== Games — brand polish ===== */
+.gx{background:#060b20;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 34px rgba(47,107,255,.22),0 0 34px rgba(255,40,70,.14)}
+.gx::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;background:radial-gradient(120% 90% at 50% 40%,transparent 55%,rgba(2,5,18,.55)),linear-gradient(180deg,rgba(255,255,255,.07),transparent 18%)}
+.gx-top{padding:12px 14px;background:linear-gradient(180deg,rgba(4,8,26,.92),rgba(4,8,26,.55) 60%,transparent)}
+.gx-title{font-size:15px;letter-spacing:.02em;color:#fff;text-shadow:0 0 14px rgba(120,150,255,.55),0 2px 6px #000}
+.gx-lap{font-family:"Russo One",Inter;font-weight:400;letter-spacing:.1em;border:1px solid rgba(255,255,255,.35);box-shadow:0 0 16px rgba(255,40,70,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.gx-snd,.bk2 .gx-snd{border-color:rgba(255,196,0,.55);background:rgba(8,12,34,.75);box-shadow:0 0 12px rgba(255,196,0,.2)}
+.gx-board div{background:linear-gradient(90deg,rgba(8,12,34,.88),rgba(18,12,40,.78));border-color:rgba(138,61,255,.4);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.gx-board div:first-child{border-color:rgba(255,196,0,.7);box-shadow:0 0 14px rgba(255,196,0,.35),0 4px 12px rgba(0,0,0,.35)}
+.gx-board b{border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.gx-mini{border:2px solid transparent;background:linear-gradient(#060b20,#060b20) padding-box,linear-gradient(135deg,#2f6bff,#ff2846,#ffc400) border-box}
+.gx-ticker{padding:11px 16px;font:400 13.5px "Russo One",Inter;letter-spacing:.03em;background:linear-gradient(90deg,rgba(224,16,42,.94),rgba(90,40,200,.92) 55%,rgba(31,91,255,.94));border-top:2px solid rgba(255,196,0,.85);text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.gx-win{background:radial-gradient(circle at 50% 25%,rgba(255,196,0,.4),rgba(6,10,30,.94) 70%);border:2px solid transparent;background-clip:padding-box;outline:2px solid #ffc400;outline-offset:-2px;box-shadow:0 0 60px rgba(255,196,0,.6),inset 0 0 30px rgba(255,196,0,.15)}
+.gx-win b{background:linear-gradient(180deg,#fff2b0,#ffc400 55%,#e08a00);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px rgba(255,196,0,.7))}
+.gx-win small{font-family:"Russo One",Inter;font-weight:400}
+.bk2{border:2px solid transparent;background:linear-gradient(160deg,#0a1030,#120a24) padding-box,linear-gradient(110deg,#2f6bff,#8a3dff 45%,#ff2846 75%,#ffc400) border-box;box-shadow:0 0 34px rgba(47,107,255,.2),0 0 30px rgba(255,40,70,.12)}
