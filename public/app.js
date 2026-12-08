@@ -1391,7 +1391,7 @@ async function checkout(method) {
   if (!me) { closeDrawers(); pendingAction = checkout; return authDialog('register', 'Register or log in to check out'); }
   const btn = $('#checkoutBtn'), btn2 = $('#checkoutCard'); if (btn) btn.disabled = true; if (btn2) btn2.disabled = true;
   try {
-    const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined }); trackOrder(r);
+    const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined, method: method === 'card' ? 'card' : undefined }); trackOrder(r);
     basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } if (method === 'card') r.payMode = 'card'; lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout'; if (method === 'card' && r.pending && !(r.offer && !r.pending.cardOnly)) payByCard(r.pending.id);
   } catch (e) {
     toast(e.message, true); if (btn) btn.disabled = false; if (btn2) btn2.disabled = false;

@@ -647,9 +647,10 @@ ${name} ${phone || ''} ${town || ''}
       return { ...o.offer, title: c.title, image: c.image, pct, orderId: o.id };
     }
     function emailPending(db, u, o, updated) {
+      if (o.cardIntent) return; // paying by card – no bank-transfer email
       if (!o.cardOnly && !updated) notifyAdmin(db, 'new', o, u);
       queueEmail(db, u.email, updated === 'bank' ? `⚠️ New bank details for order ${o.ref}` : updated ? `Order ${o.ref} updated – new amount to pay` : `Order ${o.ref} – payment needed`, 'pending', wrapEmail(db, updated === 'bank' ? `Our bank details have changed` : updated ? `Order updated – ${o.ref}` : `Order received – ${o.ref}`, `
-        ${statusBanner('pending')}<p>Thanks ${esc(u.first)}! Your tickets are reserved – they turn <b style="color:#22d36b">confirmed</b> as soon as we receive your payment.</p>
+        ${statusBanner('pending')}<div style="margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#0d2a1c;border:1px solid #25d366;color:#fff;font-weight:800;text-align:center;font-size:15px">🏦 Payment method: Bank Transfer</div><p>Thanks ${esc(u.first)}! Your tickets are reserved – they turn <b style="color:#22d36b">confirmed</b> as soon as we receive your payment.</p>
         <p><b>Please pay by bank transfer and make sure you use the correct reference</b>, or we can't match your payment:</p>
         ${bankHtml(db, o.ref, o.due ?? o.total)}${o.bankDisc ? `<p style="color:#22d36b">🏦 You've saved ${gbp(o.bankDisc)} by paying by bank transfer – we don't pay card fees on transfers, so we pass that back to you – and it means more prizes and more donated to local charitable causes. Please send the exact amount shown.</p>` : ''}${o.credit || o.cash ? `<p>${[o.credit ? `£${(o.credit / 100).toFixed(2)} credit` : '', o.cash ? `£${(o.cash / 100).toFixed(2)} cash balance` : ''].filter(Boolean).join(' and ')} was used – the amount above is what's left to pay.</p>` : ''}
         ${ticketsBlock(db, o.items, 'pending')}
@@ -661,13 +662,22 @@ ${name} ${phone || ''} ${town || ''}
       const msg = `${c ? `🏆 I've just entered *${c.title}* on ${db.settings.siteName}!\n🎟️ ${c.type === 'free' ? 'It’s FREE to enter' : 'Tickets only ' + gbp(c.price)} – drawn live on Facebook 🔴` : `👋 Have you tried ${db.settings.siteName}?`}\n\n👉 Join with my link: ${link}`;
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;background:#0d2a1c;border:1px solid #25d366;border-radius:14px"><tr><td align="center" style="padding:16px"><div style="font-size:17px;font-weight:800;color:#fff">💬 Tell your mates!</div><div style="color:#b8e8c9;font-size:13px;margin:4px 0 0">Share on WhatsApp – your invite code is built into the link${db.settings.refReward ? ` and you earn ${gbp(db.settings.refReward)} when a friend joins and plays` : ''}.</div>${emailBtn('https://wa.me/?text=' + encodeURIComponent(msg), 'SHARE ON WHATSAPP', '#25d366')}</td></tr></table>`;
     }
+    // how an order was paid – shown in emails so card / Apple Pay and bank transfer are clearly different
+    function payMethodBanner(o) {
+      if (o.source === 'free') return '';
+      const box = (bg, bd, txt) => `<div style="margin:0 0 14px;padding:10px 14px;border-radius:12px;background:${bg};border:1px solid ${bd};color:#fff;font-weight:800;text-align:center;font-size:15px">${txt}</div>`;
+      const by = String(o.confirmedBy || '');
+      if (o.card && o.card.verified || /^(DNA Payments|Cashflows)$/.test(by)) return box('#102a52', '#4f8cff', '💳 Paid by Card / Apple Pay');
+      if (by === 'credit' || ((o.due ?? o.total) === 0 && (o.credit || o.cash))) return box('#2a1f52', '#9b7bff', '🎟️ Paid from your account balance');
+      return box('#0d2a1c', '#25d366', '🏦 Paid by Bank Transfer');
+    }
     function emailConfirmed(db, u, o) {
       notifyAdmin(db, o.source === 'free' ? 'free' : /@/.test(o.confirmedBy || '') ? 'manual' : 'paid', o, u);
       queueEmail(db, u.email, o.source === 'free' ? 'Your free entries are confirmed' : `Entries confirmed – ${o.ref}`, 'confirmed', wrapEmail(db, o.source === 'free' ? 'Free entries confirmed ✅' : 'Entries confirmed ✅', `
-        ${statusBanner('confirmed')}<p>Good luck ${esc(u.first)}! ${o.source === 'free' ? 'Your free entries have been added.' : `We've received your payment for order <b>${o.ref}</b>.`} Your entries are now <b style="color:#22d36b">confirmed</b>:</p>
+        ${statusBanner('confirmed')}${payMethodBanner(o)}<p>Good luck ${esc(u.first)}! ${o.source === 'free' ? 'Your free entries have been added.' : `We've received your payment for order <b>${o.ref}</b>.`} Your entries are now <b style="color:#22d36b">confirmed</b>:</p>
         ${ticketsBlock(db, o.items, 'confirmed')}
         <p style="text-align:center">Draws happen live as soon as each competition sells out – watch on our Facebook group.</p>${shareBlock(db, u, o.items[0] && db.comps.find(x => x.id === o.items[0].compId))}`, { pre: 'Your entries are confirmed – good luck!' }),
-        `Entries confirmed for ${o.ref}: ` + o.items.map(i => `${i.title} #${i.tickets.join(', #')}`).join('; '));
+        `Entries confirmed for ${o.ref}` + (o.source === 'free' ? '' : (o.card && o.card.verified ? ' (paid by card / Apple Pay)' : ' (paid by bank transfer)')) + ': ' + o.items.map(i => `${i.title} #${i.tickets.join(', #')}`).join('; '));
     }
     function emailWinner(db, email, first, c, w) {
       queueEmail(db, email, `You've won ${w.prize}! 🎉`, 'winner', wrapEmail(db, `Congratulations ${first}! 🏆`, `
@@ -1419,6 +1429,7 @@ ${name} ${phone || ''} ${town || ''}
           const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'online', status: 'pending', items: [], total: 0, createdAt: iso(now()),
             expiresAt: iso(now() + (cardOnly ? CARD_HOLD : (Number(s.reservationHours) || 48) * HOUR)) };
           if (cardOnly) o.cardOnly = true;
+          if (b.method === 'card' && !cardOnly && s.cardPayments) o.cardIntent = true; // chose to pay by card: no bank-transfer email
           db.orders.push(o); // push first so allocation sees earlier items of this order
           for (const x of PR.lines) { const [it] = mk([x]); o.items.push(it); }
           o.total = o.items.reduce((a, i) => a + i.amount, 0); o.due = o.total; ensureWallet(u);
