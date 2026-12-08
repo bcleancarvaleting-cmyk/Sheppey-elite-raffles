@@ -227,7 +227,7 @@
         for (const u of db.users) if ((u.favs || []).includes(c.id)) pushTo(db, x => x.userId === u.id, { title: '❤️ It’s live!', body: `${c.title} has just launched – get your tickets.`, url: '/#comp-' + c.id });
         if (c.launchPush) pushTo(db, () => true, { title: '🚀 New competition live!', body: `${c.title} – ${c.type === 'free' ? 'FREE to enter' : gbp(c.price) + ' a ticket'}. Get in early!`, url: '/#comp-' + c.id }); }
       for (const c of db.comps) if (c.auto && syncElite(db, c)) dirty = true;
-      for (const o of db.orders) if (o.status === 'pending' && Date.parse(o.expiresAt) < t) { if (o.cardOnly) { failOrder(db, o, 'card-timeout'); dirty = true; continue; } o.status = 'expired'; releaseCredit(db, o, 'expired'); dirty = true; if (o.userId && o.source === 'online' && !o.cardOnly && (o.due ?? o.total) > 0) addStrike(db, db.users.find(x => x.id === o.userId), o); }
+      for (const o of db.orders) if (o.status === 'pending' && Date.parse(o.expiresAt) < t) { if (o.cardOnly || o.cardIntent) { failOrder(db, o, 'card-timeout'); dirty = true; continue; } o.status = 'expired'; releaseCredit(db, o, 'expired'); dirty = true; if (o.userId && o.source === 'online' && !o.cardOnly && (o.due ?? o.total) > 0) addStrike(db, db.users.find(x => x.id === o.userId), o); }
       for (const c of db.comps) { const before = c.status; refreshComp(db, c); if (c.status !== before) dirty = true; }
       if (db.pushQueue && db.pushQueue.length) {
         const due = db.pushQueue.filter(q => Date.parse(q.at) <= t);
@@ -1155,7 +1155,7 @@ ${name} ${phone || ''} ${town || ''}
         it.qty += qty; it.paidQty = (it.paidQty || 0) + qty; it.gross = (it.gross || 0) + c.price * qty; it.amount += o.offer.price; it.tickets.push(...tickets);
         o.total += o.offer.price; o.due = (o.due ?? o.total - o.offer.price) + o.offer.price; o.offer.taken = iso(now());
         if (s.uniquePence && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = (o.pennyOff || 0) + pp; it.amount -= pp; break; } }
-        refreshComp(db, c); emailPending(db, u, o, true);
+        refreshComp(db, c); if (o.cardIntent) o.expiresAt = iso(now() + CARD_HOLD); emailPending(db, u, o, true);
         return ok({ pending: { ...orderView(o), bank: bankOf(s) }, added: tickets });
       }
       if ((m = /^\/api\/comps\/([a-f0-9]{16})\/waitlist$/.exec(p)) && M === 'POST') {
@@ -1303,12 +1303,13 @@ ${name} ${phone || ''} ${town || ''}
         if (!cardLive(s)) return err(400, 'Card payments aren\u2019t switched on yet – please pay by bank transfer.');
         const o = db.orders.find(x => x.id === str(b.orderId, 20) && x.userId === u.id && x.status === 'pending');
         if (!o) return err(404, 'Order not found or already paid.');
+        if (o.cardOnly || o.cardIntent) o.expiresAt = iso(Math.max(Date.parse(o.expiresAt) || 0, now() + CARD_HOLD));
         if (o.bankDisc) { undoBankDisc(o); o.cardNoDisc = true; } // the bank-transfer saving doesn't apply to card payments
         if (cardProvider(s) === 'cashflows') {
           try { const r = await h.cfStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await cfConfig(db) }); o.cf = { jobRef: r.jobRef, payRef: r.payRef, at: iso(now()) }; return ok({ redirect: r.redirect }, { dirty: true }); }
           catch (e) { console.warn('Cashflows start failed:', e.message); return err(502, 'Card payment couldn\u2019t start – please try again or pay by bank transfer.'); }
         }
-        try { return ok(await h.dnaStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await dnaConfig(db) })); }
+        try { return ok(await h.dnaStart({ order: o, user: u, origin: (s.siteUrl || req.origin || '').replace(/\/+$/, ''), cfg: await dnaConfig(db) }), { dirty: true }); }
         catch (e) { return err(502, 'Card payment couldn\u2019t start – please try again or pay by bank transfer.'); }
       }
       if (p === '/api/pay/failed' && M === 'POST') {
@@ -1427,7 +1428,7 @@ ${name} ${phone || ''} ${town || ''}
         if (paid.length) {
           const cardOnly = iwLines.length > 0;
           const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'online', status: 'pending', items: [], total: 0, createdAt: iso(now()),
-            expiresAt: iso(now() + (cardOnly ? CARD_HOLD : (Number(s.reservationHours) || 48) * HOUR)) };
+            expiresAt: iso(now() + (cardOnly || (b.method === 'card' && s.cardPayments) ? CARD_HOLD : (Number(s.reservationHours) || 48) * HOUR)) };
           if (cardOnly) o.cardOnly = true;
           if (b.method === 'card' && !cardOnly && s.cardPayments) o.cardIntent = true; // chose to pay by card: no bank-transfer email
           db.orders.push(o); // push first so allocation sees earlier items of this order
@@ -2729,7 +2730,7 @@ ${name} ${phone || ''} ${town || ''}
       return `${n} ticket${n > 1 ? 's are' : ' is'} still awaiting payment (order${P.length > 1 ? 's' : ''} ${P.slice(0, 5).map(o => o.ref).join(', ')}${P.length > 5 ? '…' : ''}). Only paid tickets can be drawn – confirm or cancel ${P.length > 1 ? 'them' : 'it'} in Orders first.`;
     }
     const hasIW = c => !!(c && (c.iwTickets || []).length);
-    const CARD_HOLD = 30 * 60 * 1000;
+    const CARD_HOLD = 10 * 60 * 1000; // card orders are held for 10 minutes, then the tickets go back on sale
     const IW_GAMES = ['none', 'plinko', 'wheel', 'scratch', 'slots', 'pinata', 'penalty', 'bingo'];
     const wonShown = x => !!(x.won && !x.won.pending);
     const iwGameOf = c => IW_GAMES.includes(c.iwGame) ? c.iwGame : 'none';
