@@ -370,7 +370,7 @@ function viewHome(scrollTo) {
     <div class="steps">
       <div class="step"><div class="n rb">1</div><h4>Register</h4><p>Create your free account with your name, phone and town.</p></div>
       <div class="step"><div class="n rb">2</div><h4>Pick your tickets</h4><p>Choose a competition, set your tickets and check out. Free draws are added instantly.</p></div>
-      <div class="step"><div class="n rb">3</div><h4>Pay by bank transfer</h4><p>Use the unique reference we give you. Your entries show <b style="color:var(--orange)">orange</b> until we confirm, then turn <b style="color:var(--green)">green</b>.</p></div>
+      <div class="step"><div class="n rb">3</div><h4>${site.cardPayments ? 'Pay by bank transfer or by card' : 'Pay by bank transfer'}</h4><p>${site.cardPayments ? 'Pay by card (including Apple Pay) and your entries are confirmed instantly, or pay by bank transfer using the unique reference we give you. ' : 'Use the unique reference we give you. '}Entries show <b style="color:var(--orange)">orange</b> until confirmed, then turn <b style="color:var(--green)">green</b>.</p></div>
       <div class="step"><div class="n rb">4</div><h4>Live draw</h4><p>The moment a competition sells out we draw it live on the wheel. Good luck!</p></div>
     </div>
   </div></section>
