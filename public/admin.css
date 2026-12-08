@@ -175,16 +175,24 @@ b.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#ffd8
 #cf .imgdrop .th{width:100%;max-width:260px;height:auto;aspect-ratio:1}
 #cf .lim{display:block;padding:0;border:0}#cf .lim input,#cf .lim select{max-width:none;width:100%}
 #cf .imgdrop .th{max-width:200px}
-/* orders as cards on phones so Confirm is always reachable */
+/* orders: one line per order (payment type · user · amount · status); tap a line for details and actions */
+.ord-t tr.om{cursor:pointer}
+.ord-t tr.om td{vertical-align:middle}
+.ord-t tr.od{display:none}.ord-t tr.od.open{display:table-row}
+.ord-t .od-in{display:grid;gap:6px;padding:4px 2px 8px}
+.ord-t .od-act{display:flex;gap:8px;flex-wrap:wrap}
+.ord-t .o-a{text-align:right;white-space:nowrap}.ord-t .o-s{text-align:right;white-space:nowrap}
 @media (max-width:700px){
   .ord-t thead{display:none}
   .ord-t,.ord-t tbody{display:block;width:100%}
-  .ord-t tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--line2,rgba(255,255,255,.1))}
+  .ord-t tr.om{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line2,rgba(255,255,255,.1))}
+  .ord-t tr.od.open{display:block;padding:0 12px 12px;border-bottom:1px solid var(--line2,rgba(255,255,255,.1));background:rgba(255,255,255,.02)}
   .ord-t td{display:block;padding:0!important;border:0!important;min-width:0}
-  .ord-t td:nth-child(1){grid-column:1}.ord-t td:nth-child(4){grid-column:2;grid-row:1;text-align:right;font-size:16px}
-  .ord-t td:nth-child(2),.ord-t td:nth-child(3),.ord-t td:nth-child(5){grid-column:1/-1}
-  .ord-t td:nth-child(6){grid-column:1}.ord-t td:last-child{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-  .ord-t td:last-child .btn{flex:1;min-height:42px}
+  .ord-t .o-pt .pl{display:none}.ord-t .o-pt{font-size:18px}
+  .ord-t .o-u b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ord-t .o-a{font-size:14px}.ord-t .o-s .st{font-size:11px;padding:3px 8px}
+  .ord-t tr.od td{display:block}
+  .ord-t .od-act .btn{flex:1;min-height:42px}
 }
 .to-pay{color:#22d36b;font-size:15px}
 .drawnow{margin:0 0 16px;padding:12px;border-radius:16px;border:1px solid rgba(255,60,90,.45);background:linear-gradient(90deg,rgba(31,91,255,.1),rgba(255,31,61,.1))}
