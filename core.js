@@ -2111,6 +2111,10 @@ ${name} ${phone || ''} ${town || ''}
         const msg = db.chat.find(x => x.id === m[1]); db.chat = db.chat.filter(x => x.id !== m[1]);
         if (msg) log('deleted chat message', `${msg.name}: ${msg.text.slice(0, 80)}`); return ok({ ok: true });
       }
+      if (p === '/api/admin/chat/reset' && M === 'POST') {
+        const room = b.room === 'live' ? 'live' : 'community', n = db.chat.filter(x => x.room === room).length; db.chat = db.chat.filter(x => x.room !== room);
+        log('reset ' + room + ' chat', n + ' messages cleared'); return ok({ ok: true, cleared: n });
+      }
       if (p === '/api/admin/chat/mute' && M === 'POST') {
         const id = str(b.userId, 20); db.mutes = (db.mutes || []).filter(x => x !== id); if (b.on) db.mutes.push(id);
         const u = db.users.find(x => x.id === id); log(b.on ? 'muted in chat' : 'unmuted in chat', u ? `${u.first} ${u.last}` : id); return ok({ ok: true });
