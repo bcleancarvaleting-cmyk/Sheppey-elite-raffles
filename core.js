@@ -414,7 +414,7 @@
     }
     function orderView(o) {
       return { id: o.id, ref: o.ref, source: o.source, status: o.status, total: o.total, credit: o.credit || 0, cash: o.cash || 0, due: o.due ?? o.total, card: o.card ? { reported: o.card.reported, verified: !!o.card.verified, at: o.card.at, problem: o.card.problem || '' } : null, createdAt: o.createdAt, confirmedAt: o.confirmedAt || null, expiresAt: o.expiresAt || null,
-        discount: o.discount || 0, cardOnly: !!o.cardOnly, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => ({ compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: i.tickets })) };
+        discount: o.discount || 0, cardOnly: !!o.cardOnly, cardIntent: !!o.cardIntent, viaCashflows: !!o.cf, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => ({ compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: i.tickets })) };
     }
     const bankChangedRecently = s => s.bankChangedAt && now() - Date.parse(s.bankChangedAt) < 21 * DAY;
     const bankOf = s => ({ bankName: s.bankName, accountName: s.accountName, sortCode: s.sortCode, accountNumber: s.accountNumber, note: s.bankNoteOn ? (s.bankNote || '') : '', changedAt: bankChangedRecently(s) ? s.bankChangedAt : null });
