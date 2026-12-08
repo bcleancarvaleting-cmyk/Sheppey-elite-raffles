@@ -322,7 +322,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `${site.cardPayments ? payStrip() : ''}<div id="welcome"></div>
+  $('#view').innerHTML = `${site.cardPayments ? payStrip() : ''}<div id="nextLive"></div><div id="welcome"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
@@ -339,7 +339,6 @@ function viewHome(scrollTo) {
   </div>
   ${jpBox(site.jackpot)}
 
-  <div id="nextLive"></div>
   <div class="ticker-band" id="statBand"></div>
   ${(() => { const L = comps.filter(c => c.status === 'live' && !c.auto);
     const almost = L.filter(c => !c.unlimited && c.pct >= 75).sort((a, b) => b.pct - a.pct);
