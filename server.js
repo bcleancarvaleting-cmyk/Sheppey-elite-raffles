@@ -494,6 +494,7 @@ async function handle(req, res) {
 bootstrapAdmin().then(() => {
   setInterval(() => { try { if (app.housekeeping(db)) save(); backup(); } catch (e) { console.error(e); } if (db.emails.some(e => e.status === 'queued') || (db.campaigns || []).some(c => c.status === 'sending')) sendQueued(); }, 60e3);
   setInterval(() => { if ((db.campaigns || []).some(c => c.status === 'sending')) sendQueued(); }, 15e3);
+  setInterval(async () => { try { if (await app.autoDraws(db)) save(); } catch (e) { console.error(e); } }, 15e3);
   setInterval(() => { const last = Date.parse(db.suppSync?.at || 0) || 0; if (db.suppSyncWanted || Date.now() - last > 6 * 3600e3) syncSuppressions(); }, 20e3);
   backup();
   const srv = http.createServer((req, res) => {

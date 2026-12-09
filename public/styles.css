@@ -2489,3 +2489,12 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .ccard .offer-bar b{font-weight:400;color:#7a0a1a}
 .ccard .has-offer .cat,.ccard .has-offer .game-tag{top:34px}
 @media (max-width:560px){.ccard .offer-bar{font-size:8.5px;padding:4px 4px;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis}.ccard .has-offer .cat,.ccard .has-offer .game-tag{top:28px}}
+/* auto draw + see result */
+.wc-see{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;border:1px solid transparent;cursor:pointer;color:#1a1000;font:400 12px "Russo One",Inter;letter-spacing:.04em;background:linear-gradient(135deg,#fff2b0,#ffc400 50%,#e08a00);box-shadow:0 0 14px rgba(255,196,0,.4)}
+.auto-note{margin:0 0 10px;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.4;text-align:center;color:#dfe6ff;border:1px solid transparent;background:linear-gradient(135deg,#0d1226,#150d1c) padding-box,linear-gradient(110deg,#2f6bff,#8a3dff 45%,#ff2846) border-box}
+.auto-note b{color:#ffc400}
+.seeres{text-align:center}.seeres h3{margin:2px 0 8px}.seeres .pk-num span{width:46px;height:58px;font-size:32px}.seeres .sd-card{margin-top:6px}
+.autoline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seeres .sd-card{padding:16px 14px;border-radius:20px;border-width:2px;transform:none;box-shadow:0 0 34px rgba(255,196,0,.4)}
+.seeres .sd-card small{font-size:12px}.seeres .sd-tk{font-size:20px;margin:6px 0}.seeres .sd-card b{font-size:34px}.seeres .sd-card span{font-size:15px;margin-top:6px}
+.seeres .pk-cv{width:min(100%,330px)}.seeres .pk-num span{width:44px}
