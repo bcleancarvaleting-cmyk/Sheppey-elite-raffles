@@ -623,7 +623,7 @@ async function vCompEdit(id, dupOf) {
   <form class="card" id="cf" style="max-width:980px"><div class="formgrid">
     <div class="full"><label>Competition name</label><input id="fTitle" value="${esc(c.title)}" required maxlength="120" placeholder="e.g. TAG Heuer Aquaracer"></div>
     <div><label>Picture</label><div class="imgdrop"><div class="th" id="imgPrev" style="${img(c.image)}">${c.image ? '' : 'No image'}</div><div><input type="file" id="fImg" accept="image/jpeg,image/png,image/webp"><div class="hint">Square images look best (at least 800×800). JPG, PNG or WebP, max 5 MB.</div><button type="button" class="btn sm" id="piBtn" style="margin-top:8px">✨ Create picture from text</button></div></div><input type="hidden" id="fImgUrl" value="${esc(c.image || '')}"></div>
-    <div><label>Description</label><textarea id="fDesc" rows="9" maxlength="5000">${esc(c.description)}</textarea></div>
+    <div><label>Description</label><textarea id="fDesc" rows="9" maxlength="5000">${esc(c.description)}</textarea><div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="descGen">✨ Write the description for me</button><select id="descTone" style="max-width:190px"><option value="hype">Exciting</option><option value="short">Short &amp; simple</option></select></div><div class="hint">Built from everything you've filled in below – prizes, price, instant wins, offers, draw type and charity. Fill those in first, then tap it, and edit the text however you like.</div></div>
     <div class="full win-n"><label>🏆 How many winners?</label><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="wnMinus">−</button><input id="fWinN" type="number" min="1" max="50" style="width:90px;text-align:center;font-weight:800"><button type="button" class="btn ghost sm" id="wnPlus">+</button>
       <input id="fWinSame" placeholder="Same prize for each new winner, e.g. £100 Cash" style="flex:1;min-width:200px"></div><div class="hint">Set the number and the prize list below updates – one line per winner. You can still type a different prize on any line.</div></div>
     <div class="full"><label>Prizes – in the order they're drawn (lowest first, top prize last)</label><div id="prizes"></div>
@@ -728,6 +728,31 @@ async function vCompEdit(id, dupOf) {
   $$('[data-iwup]').forEach(inp => inp.onchange = async e => { const f = e.target.files[0]; if (!f) return; const ic = $(`[data-iwi="${inp.dataset.iwup}"]`);
     try { const dataUrl = await shrink(f, 160); const r = await api('/api/admin/upload', { dataUrl }); ic.dataset.img = r.url; ic.value = ''; ic.style.backgroundImage = `url('${r.url}')`; toast('Icon uploaded'); } catch (er) { toast(er.message); } });
   $$('[data-iwi]').forEach(ic => ic.addEventListener('input', () => { ic.dataset.img = ''; ic.style.backgroundImage = ''; }));
+  // description writer: builds the competition text from the form
+  $('#descGen').onclick = () => {
+    const v = k => ($('#' + k) ? $('#' + k).value : ''), free = v('fType') === 'free', short = v('descTone') === 'short', title = v('fTitle').trim() || 'this prize';
+    const price = parseFloat(v('fPrice')) || 0, tk = $('#fUnl') && $('#fUnl').checked ? 0 : +v('fTotal') || 0, max = +v('fMax') || 0, gp = n => '£' + (n % 1 ? n.toFixed(2) : n.toLocaleString('en-GB'));
+    const pr = prizes.map(x => x.trim()).filter(Boolean), uniq = [...new Set(pr)], mode = $('input[name=fDm]:checked').value;
+    const gameName = $('#fDrawGame') ? $('#fDrawGame').selectedOptions[0].textContent.replace(/ [–-] .*$/, '').trim() : '', liveName = $('#fDrawLive') ? $('#fDrawLive').selectedOptions[0].textContent.replace(/^\S+\s/, '').trim() : '';
+    const iw = !$('#fIwOn').checked ? [] : $$('[data-iwp]').map(el => ({ p: el.value.trim(), n: +$(`[data-iwn="${el.dataset.iwp}"]`).value || 0, cash: parseFloat($(`[data-iwc="${el.dataset.iwp}"]`).value) || 0, cr: $(`[data-iwk="${el.dataset.iwp}"]`).value === 'credit' })).filter(x => x.p && x.n);
+    const iwTotal = iw.reduce((a, x) => a + x.n, 0), bund = $$('[data-bb]').map(e => ({ b: +e.value, f: +$(`[data-bf="${e.dataset.bb}"]`).value })).filter(x => x.b && x.f), cn = v('fCharName').trim(), ca = parseFloat(v('fCharAmt')) || 0, end = v('fEnd');
+    const L = [];
+    L.push(pr.length > 1 ? `🏆 ${pr.length} winners – up to ${uniq.length > 1 ? uniq.slice(-1)[0] : uniq[0]} up for grabs in ${title}!` : `🏆 Win ${pr[0] || title}!`);
+    L.push(free ? '🎟️ It’s completely FREE to enter – no purchase needed.' : `🎟️ Tickets are just ${gp(price)} each${tk ? ` and there are only ${tk.toLocaleString('en-GB')} available` : ''}${max ? ` (max ${max} per person)` : ''}.`);
+    if (free && max) L.push(`Limit of ${max} ${max === 1 ? 'entry' : 'entries'} per person.`);
+    if (pr.length > 1 && !short) L.push('Prizes:\n' + pr.map((x, i) => `• ${x}`).join('\n'));
+    if (iwTotal) L.push(`⚡ Instant wins! ${iwTotal.toLocaleString('en-GB')} winning tickets are hidden in the draw${short ? '' : ' – ' + iw.map(x => `${x.n} × ${x.p}`).join(', ')}. ${iw.some(x => x.cash) ? 'Cash and credit wins are paid in automatically the moment you win.' : ''}`.trim());
+    if (bund.length && !short) L.push('🎁 Offers: ' + bund.map(x => `buy ${x.b} get ${x.f} free`).join(', ') + '.');
+    if (mode === 'auto') L.push('🤖 The winner is drawn automatically as soon as the competition ' + (end ? 'sells out or ends' : 'sells out') + ' – and you can watch the reveal from the Winners page.');
+    else if (mode === 'game') L.push(`🎮 The winner is decided live on our stream in ${gameName || 'a live game'}.`);
+    else L.push(`📺 Drawn live on our stream${liveName ? ' with the ' + liveName.toLowerCase() : ''}. Every winner is picked by a provably random draw.`);
+    if (ca && cn) L.push(`❤️ ${gp(ca)} will be donated to ${cn} when it sells out.`);
+    if (end && !short) L.push('⏰ Closes ' + new Date(end).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (tk ? ' or when sold out – whichever comes first' : '') + '.');
+    if (v('fElig') === 'kent' && !short) L.push('📍 Open to Kent residents only.');
+    L.push('Good luck! 🍀');
+    const txt = L.join('\n\n'); if ($('#fDesc').value.trim() && !confirm('Replace the current description?')) return;
+    $('#fDesc').value = txt; toast('Description written – edit it however you like');
+  };
   // review: live tickets / revenue / profit & loss
   const renderPL = () => {
     const free = $('#fType').value === 'free', price = free ? 0 : Math.round((parseFloat($('#fPrice').value) || 0) * 100), tk = $('#fUnl') && $('#fUnl').checked ? 0 : +$('#fTotal').value || 0, m = v => (v < 0 ? '-' : '') + '£' + (Math.abs(v) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
