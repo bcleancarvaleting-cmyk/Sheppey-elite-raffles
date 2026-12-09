@@ -53,7 +53,7 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['choices', '🎁', 'Prize choices'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
 const NAV_NEED = { import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
@@ -102,6 +102,7 @@ async function route() {
     if (h === 'emails') return await vEmails();
     if (h === 'payouts') return await vPayouts();
     if (h === 'choices') return await vChoices();
+    if (h === 'ideas') return await vIdeas();
     if (h === 'board') return await vBoard();
     if (h === 'games') return await vGames();
     if (h === 'jackpot') return await vJackpot();
@@ -1202,6 +1203,14 @@ async function vBoard() {
 }
 
 // ================= PAYOUTS & ID =================
+async function vIdeas() {
+  const L = await api('/api/admin/ideas');
+  const row = x => `<div class="row" style="gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><b>${esc(x.title)}</b> <span class="badge2 ${x.status === 'hidden' ? 'b-closed' : x.status === 'running' ? 'b-live' : 'b-free'}">${x.status}</span>${x.desc ? `<br><small>${esc(x.desc)}</small>` : ''}<br><small class="muted">${esc(x.name)} · ${esc(x.email)} · ${new Date(x.at).toLocaleDateString('en-GB')} · <b>${x.votes} votes</b></small></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${x.status !== 'running' ? `<button class="btn sm" data-ist="running" data-id="${x.id}">🎉 We’re doing it</button>` : `<button class="btn sm ghost" data-ist="live" data-id="${x.id}">Back to poll</button>`}${x.status !== 'done' ? `<button class="btn sm ghost" data-ist="done" data-id="${x.id}">Done</button>` : ''}${x.status !== 'hidden' ? `<button class="btn sm ghost" data-ist="hidden" data-id="${x.id}">Hide</button>` : `<button class="btn sm ghost" data-ist="live" data-id="${x.id}">Show</button>`}<button class="btn sm red" data-idel="${x.id}">Delete</button></div></div>`;
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">Prize ideas</h1></div><div class="card"><h3>💡 Player ideas <span class="muted" style="font-size:13px">${L.length}</span></h3><p class="muted" style="margin-top:0">Players suggest prizes at <b>/#ideas</b> and vote. Most votes first. Hide anything inappropriate.</p>${L.length ? L.map(row).join('') : '<p class="muted">No ideas yet.</p>'}</div>`;
+  $$('[data-ist]').forEach(b => b.onclick = async () => { await api('/api/admin/ideas/' + b.dataset.id, { status: b.dataset.ist }); vIdeas(); });
+  $$('[data-idel]').forEach(b => b.onclick = async () => { if (!confirm('Delete this idea?')) return; await api('/api/admin/ideas/' + b.dataset.idel, { delete: true }); vIdeas(); });
+}
 async function vChoices() {
   const L = await api('/api/admin/choices'), pend = L.filter(x => x.state === 'pending');
   const row = x => `<div class="row" style="gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><div><b>${esc(x.name)}</b> <small class="muted">${esc(x.email)}</small><br>${esc(x.prize)} · ${esc(x.comp)} #${x.ticket}<br><small class="muted">${new Date(x.at).toLocaleString('en-GB')}</small></div><div style="text-align:right">${x.state === 'pending' ? '<span class="pill warn">⏳ Not chosen yet</span>' : x.state === 'cash' ? '<span class="pill ok">💷 Took cash</span>' : '<span class="pill ok">🎟️ Took tickets</span>'}</div></div>`;
