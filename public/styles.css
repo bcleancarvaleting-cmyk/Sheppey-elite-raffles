@@ -2687,3 +2687,13 @@ body.stream .recentbar{display:none!important}
 .ign-call button{background:linear-gradient(#10163a,#05060f) padding-box,linear-gradient(180deg,#fff0b8,#c8961e) border-box;color:#ffe9a3;box-shadow:0 4px 10px rgba(0,0,0,.5)}
 .ign-call button.on{background:linear-gradient(90deg,var(--ig-c1),var(--ig-c2)) padding-box,linear-gradient(180deg,#fff0b8,#c8961e) border-box;color:#fff}
 .ign-wrap{display:none}
+
+/* neat card tags: draw method / free / app chips sit side by side in one tidy row */
+.ctags{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.ctags .cmr{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%}
+.ct.sm{justify-content:center;padding:5px 4px;font-size:10px;letter-spacing:.03em;min-width:0;overflow:hidden}
+.ct.sm i{font-style:normal}.ct.sm i.s{display:none}
+.ct.ty-auto{background:linear-gradient(90deg,#6a2bd6,#9b5cff)}
+.ct.sm.ty{box-shadow:none;font-family:Inter;font-weight:800;letter-spacing:.03em}
+.ct.sm.app{background:rgba(122,162,255,.12)}
+@media(max-width:560px){.ct.sm{font-size:9px;padding:5px 2px;gap:2px}.ct.sm i.l{display:none}.ct.sm i.s{display:inline}}
