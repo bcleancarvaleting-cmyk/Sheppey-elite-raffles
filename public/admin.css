@@ -394,3 +394,16 @@ body.stream .neon-bg{display:none}
 .dm span{flex:1;min-width:0}
 .dm-styles .chk{flex:1 1 100%;font-weight:700}
 .dm-styles .chk input{margin:0}
+/* tidy draw mode + result style tiles */
+.drawmode{grid-template-columns:1fr 1fr!important;gap:10px}
+.dm{position:relative;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:14px 8px}
+.dm input,.dm-styles .chk input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.dm-ic{font-size:26px;line-height:1.1;margin-bottom:4px}
+.dm b{display:block;font-size:15px}.dm small{margin:0;font-size:11.5px}
+.dm.on::after{content:"✓";position:absolute;top:6px;right:8px;width:20px;height:20px;border-radius:50%;background:#2f6bff;color:#fff;font:700 12px/20px sans-serif}
+.dm-styles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dm-styles .chk{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:12px 4px;border-radius:14px;font-weight:700;font-size:12px;min-width:0;line-height:1.2}
+.dm-styles .chk b{font-size:12.5px}
+.dm-styles .tick{display:none;position:absolute;top:5px;right:6px;width:18px;height:18px;border-radius:50%;background:#2f6bff;color:#fff;font:700 11px/18px sans-serif;font-style:normal}
+.dm-styles .chk:has(input:checked){border-color:#2f6bff;box-shadow:0 0 0 2px rgba(47,107,255,.35);background:rgba(47,107,255,.1)}
+.dm-styles .chk:has(input:checked) .tick{display:block}
