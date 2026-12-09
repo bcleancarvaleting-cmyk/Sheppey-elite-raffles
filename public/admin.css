@@ -407,3 +407,7 @@ body.stream .neon-bg{display:none}
 .dm-styles .tick{display:none;position:absolute;top:5px;right:6px;width:18px;height:18px;border-radius:50%;background:#2f6bff;color:#fff;font:700 11px/18px sans-serif;font-style:normal}
 .dm-styles .chk:has(input:checked){border-color:#2f6bff;box-shadow:0 0 0 2px rgba(47,107,255,.35);background:rgba(47,107,255,.1)}
 .dm-styles .chk:has(input:checked) .tick{display:block}
+.drawmode3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.drawmode3 .dm{padding:12px 4px}.drawmode3 .dm b{font-size:13px}.drawmode3 .dm small{font-size:10.5px;line-height:1.25}
+.dmpanel.hidden,.dmpanel .hidden{display:none}
+.autoopts{margin-top:4px}
