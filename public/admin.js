@@ -262,14 +262,14 @@ const ogLeft = c => c.unlimited ? null : c.available;
 const ogSig = c => { const l = ogLeft(c), b = l == null ? 'u' : l <= 25 ? 'l' + l : 'p' + Math.round((c.pct || 0) / 10); return [c.status, c.title, c.price, c.type, c.image, c.endsAt || '', l === 0 && c.pending > 0 ? 'po' : '', b, 'v2'].join('|'); };
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 // ---- prize picture maker: type "£10 Cash" and we draw a branded image for it ----
-async function makePrizeImage(text, style) {
+async function makePrizeImage(text, style, photo) {
   const S = 1000, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
   try { await document.fonts.load('400 120px "Russo One"'); } catch { }
   const raw = String(text || '').trim() || 'Prize';
   const m = /£\s?([\d,]+(?:\.\d+)?)\s*(k)?/i.exec(raw); let amt = m ? parseFloat(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1) : 0;
-  const st = style && style !== 'auto' ? style : /credit/i.test(raw) ? 'credit' : /tickets?\b/i.test(raw) ? 'tickets' : (m && !/[a-z]{4,}/i.test(raw.replace(m[0], '').replace(/cash|credit|prize|win|bank|transfer/gi, ''))) || /cash/i.test(raw) ? 'cash' : 'gift';
+  const st = photo ? 'photo' : style && style !== 'auto' ? style : /credit/i.test(raw) ? 'credit' : /tickets?\b/i.test(raw) ? 'tickets' : (m && !/[a-z]{4,}/i.test(raw.replace(m[0], '').replace(/cash|credit|prize|win|bank|transfer/gi, ''))) || /cash/i.test(raw) ? 'cash' : 'gift';
   const tk = st === 'tickets' ? /^\s*([\d,]+)/.exec(raw) : null, big = tk ? tk[1] : m ? '£' + (amt % 1 ? amt.toFixed(2) : amt.toLocaleString('en-GB')) : raw.replace(/\s*\b(cash|credit)\b\s*/i, ' ').trim();
-  const sub = st === 'cash' ? 'CASH' : st === 'credit' ? 'SITE CREDIT' : st === 'tickets' ? (tk ? raw.replace(/^\s*[\d,]+\s*/, '').toUpperCase() || 'TICKETS' : '') : (m ? raw.replace(m[0], '').trim().toUpperCase() : '');
+  const sub = st === 'photo' ? (m ? raw.replace(m[0], '').trim().toUpperCase() : '') : st === 'cash' ? 'CASH' : st === 'credit' ? 'SITE CREDIT' : st === 'tickets' ? (tk ? raw.replace(/^\s*[\d,]+\s*/, '').toUpperCase() || 'TICKETS' : '') : (m ? raw.replace(m[0], '').trim().toUpperCase() : '');
   const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
   // backdrop
   let g = x.createLinearGradient(0, 0, S, S); g.addColorStop(0, '#0b1440'); g.addColorStop(.55, '#12082e'); g.addColorStop(1, '#2a0a1a'); x.fillStyle = g; x.fillRect(0, 0, S, S);
@@ -290,7 +290,17 @@ async function makePrizeImage(text, style) {
     const sh = x.createLinearGradient(-w / 2, 0, w / 2, 0); sh.addColorStop(.3, 'transparent'); sh.addColorStop(.5, 'rgba(255,255,255,.28)'); sh.addColorStop(.7, 'transparent'); x.fillStyle = sh; rr(-w / 2, -h / 2, w, h, 16); x.fill(); x.restore(); };
   const coin = (cx, cy, r) => { x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 20; x.shadowOffsetY = 8; const q = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); q.addColorStop(0, '#fff2b0'); q.addColorStop(.5, '#ffc400'); q.addColorStop(1, '#a86a00'); x.fillStyle = q; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(120,70,0,.6)'; x.lineWidth = 5; x.beginPath(); x.arc(cx, cy, r * .78, 0, 7); x.stroke(); x.fillStyle = '#8a5200'; x.font = `400 ${r * 1.1}px "Russo One",Impact`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('£', cx, cy + 3); x.restore(); };
   const NOTE = a => a >= 50 ? ['#e0314b', '#7a0f26', '£50'] : a >= 20 ? ['#8a4dd0', '#3a1b78', '£20'] : a >= 10 ? ['#ff9a3d', '#b2480a', '£10'] : ['#3ec7b9', '#117a78', '£5'];
-  if (st === 'cash') {
+  if (st === 'photo') {
+    const cx0 = 70, cy0 = 60, cw = 860, ch = 590, iw = photo.naturalWidth || photo.width, ih = photo.naturalHeight || photo.height;
+    x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 50; x.shadowOffsetY = 20; x.fillStyle = '#0b1230'; rr(cx0, cy0, cw, ch, 36); x.fill(); x.restore();
+    x.save(); rr(cx0, cy0, cw, ch, 36); x.clip();
+    const cs = Math.max(cw / iw, ch / ih); try { x.filter = 'blur(26px) brightness(.75)'; } catch { } x.drawImage(photo, cx0 + (cw - iw * cs) / 2, cy0 + (ch - ih * cs) / 2, iw * cs, ih * cs); x.filter = 'none';
+    x.fillStyle = 'rgba(8,10,40,.38)'; x.fillRect(cx0, cy0, cw, ch);
+    const fs = Math.min((cw - 60) / iw, (ch - 60) / ih); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 40; x.shadowOffsetY = 14; x.drawImage(photo, cx0 + (cw - iw * fs) / 2, cy0 + (ch - ih * fs) / 2, iw * fs, ih * fs); x.shadowColor = 'transparent';
+    const sh = x.createLinearGradient(cx0, cy0, cx0 + cw, cy0 + ch); sh.addColorStop(0, 'rgba(255,255,255,.14)'); sh.addColorStop(.35, 'transparent'); x.fillStyle = sh; x.fillRect(cx0, cy0, cw, ch); x.restore();
+    const bg2 = x.createLinearGradient(cx0, cy0, cx0 + cw, cy0 + ch); bg2.addColorStop(0, '#2f6bff'); bg2.addColorStop(.45, '#8a3dff'); bg2.addColorStop(.75, '#ff2846'); bg2.addColorStop(1, '#ffc400'); x.lineWidth = 8; x.strokeStyle = bg2; rr(cx0, cy0, cw, ch, 36); x.stroke();
+    x.save(); x.translate(cx0 + 40, cy0 + 20); x.rotate(-.08); x.fillStyle = '#ff2846'; rr(0, 0, 170, 62, 14); x.fill(); x.fillStyle = '#fff'; x.font = '400 38px "Russo One",Impact'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('WIN IT!', 85, 33); x.restore();
+  } else if (st === 'cash') {
     const [c1, c2, lb] = NOTE(amt || 10), n = amt >= 500 ? 5 : amt >= 100 ? 4 : 3;
     for (let i = 0; i < n; i++) { const t = i - (n - 1) / 2; note(500 + t * 120, 330 + Math.abs(t) * 22, 560, 270, t * .16, c1, c2, lb); }
     coin(220, 520, 62); coin(790, 540, 52); coin(700, 600, 40);
@@ -305,9 +315,9 @@ async function makePrizeImage(text, style) {
   // headline text
   const fit = (t, max, size) => { x.font = `400 ${size}px "Russo One",Impact`; while (x.measureText(t).width > max && size > 40) { size -= 4; x.font = `400 ${size}px "Russo One",Impact`; } return size; };
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  const size = fit(big, 860, 230), tg2 = x.createLinearGradient(0, 800 - size * .85, 0, 800); tg2.addColorStop(0, '#fff7c9'); tg2.addColorStop(.45, '#ffc400'); tg2.addColorStop(1, '#b36b00');
-  x.save(); x.font = `400 ${size}px "Russo One",Impact`; x.shadowColor = 'rgba(255,170,0,.55)'; x.shadowBlur = 40; x.lineWidth = 10; x.strokeStyle = 'rgba(60,20,0,.85)'; x.lineJoin = 'round'; x.strokeText(big, 500, 800); x.fillStyle = tg2; x.fillText(big, 500, 800); x.restore();
-  if (sub) { x.font = '400 70px "Russo One",Impact'; x.letterSpacing = '14px'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 16; const ss = fit(sub, 860, 70); x.font = `400 ${ss}px "Russo One",Impact`; x.fillText(sub, 500, 800 + ss + 22); x.shadowBlur = 0; x.letterSpacing = '0px'; }
+  const size = fit(big, 860, st === 'photo' ? 150 : 230), tg2 = x.createLinearGradient(0, (st === 'photo' ? 820 : 800) - size * .85, 0, st === 'photo' ? 820 : 800); tg2.addColorStop(0, '#fff7c9'); tg2.addColorStop(.45, '#ffc400'); tg2.addColorStop(1, '#b36b00');
+  x.save(); x.font = `400 ${size}px "Russo One",Impact`; x.shadowColor = 'rgba(255,170,0,.55)'; x.shadowBlur = 40; x.lineWidth = 10; x.strokeStyle = 'rgba(60,20,0,.85)'; x.lineJoin = 'round'; x.strokeText(big, 500, st === 'photo' ? 820 : 800); x.fillStyle = tg2; x.fillText(big, 500, st === 'photo' ? 820 : 800); x.restore();
+  if (sub) { x.font = '400 70px "Russo One",Impact'; x.letterSpacing = '14px'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 16; const ss = fit(sub, 860, 70); x.font = `400 ${ss}px "Russo One",Impact`; x.fillText(sub, 500, (st === 'photo' ? 820 : 800) + ss + 14); x.shadowBlur = 0; x.letterSpacing = '0px'; }
   // brand frame + footer
   const fg = x.createLinearGradient(0, 0, S, S); fg.addColorStop(0, '#2f6bff'); fg.addColorStop(.45, '#8a3dff'); fg.addColorStop(.75, '#ff2846'); fg.addColorStop(1, '#ffc400'); x.lineWidth = 12; x.strokeStyle = fg; rr(14, 14, S - 28, S - 28, 36); x.stroke();
   x.font = '400 26px "Russo One",Impact'; x.letterSpacing = '6px'; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('SHEPPEY ELITE RAFFLES', 500, 968); x.letterSpacing = '0px';
@@ -318,12 +328,14 @@ function prizeImageDlg() {
   openDlg(`<h3 class="d">✨ Create a prize picture</h3><p class="muted" style="margin:0 0 10px">Type the prize and we'll draw a branded picture for it – e.g. <b>£10 Cash</b>, <b>£50 Credit</b>, <b>10 Tickets</b>.</p>
   <label>Prize</label><input id="piTxt" value="${esc(seed)}" placeholder="£10 Cash" maxlength="60">
   <label style="margin-top:8px">Style</label><select id="piSt">${[['auto', 'Automatic'], ['cash', '💷 Cash notes'], ['credit', '💳 Site credit card'], ['tickets', '🎟️ Tickets'], ['gift', '🏆 Trophy / other']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+  <label style="margin-top:8px">Your own photo <small class="muted">(optional – we'll frame it)</small></label><input type="file" id="piPhoto" accept="image/jpeg,image/png,image/webp">
   <div style="margin:12px 0;text-align:center"><canvas id="piCv" style="width:100%;max-width:360px;border-radius:18px;background:#0b1230"></canvas></div>
   <div style="display:flex;gap:8px"><button class="btn ghost" id="piX" style="flex:1">Cancel</button><button class="btn" id="piUse" style="flex:2">✅ Use this picture</button></div>`);
-  let busy = 0, again = false;
-  const draw = async () => { if (busy) { again = true; return; } busy = 1; try { const cv = await makePrizeImage($('#piTxt').value, $('#piSt').value), o = $('#piCv'); o.width = o.height = 720; o.getContext('2d').drawImage(cv, 0, 0, 720, 720); } catch (e) { toast(e.message); } busy = 0; if (again) { again = false; draw(); } };
+  let busy = 0, again = false, photo = null;
+  const draw = async () => { if (busy) { again = true; return; } busy = 1; try { const cv = await makePrizeImage($('#piTxt').value, $('#piSt').value, photo), o = $('#piCv'); o.width = o.height = 720; o.getContext('2d').drawImage(cv, 0, 0, 720, 720); } catch (e) { toast(e.message); } busy = 0; if (again) { again = false; draw(); } };
+  $('#piPhoto').onchange = e => { const f = e.target.files[0]; if (!f) { photo = null; return draw(); } const im = new Image(); im.onload = () => { photo = im; draw(); }; im.onerror = () => toast('Could not read that image', 1); im.src = URL.createObjectURL(f); };
   $('#piTxt').oninput = draw; $('#piSt').onchange = draw; $('#piX').onclick = () => dlg().close(); draw();
-  $('#piUse').onclick = async () => { $('#piUse').disabled = true; try { const cv = await makePrizeImage($('#piTxt').value, $('#piSt').value), r = await api('/api/admin/upload', { dataUrl: cv.toDataURL('image/jpeg', .9) }); $('#fImgUrl').value = r.url; $('#imgPrev').style.backgroundImage = `url('${r.url}')`; $('#imgPrev').textContent = ''; dlg().close(); toast('Picture added – save the competition to keep it'); } catch (e) { toast(e.message); $('#piUse').disabled = false; } };
+  $('#piUse').onclick = async () => { $('#piUse').disabled = true; try { const cv = await makePrizeImage($('#piTxt').value, $('#piSt').value, photo), r = await api('/api/admin/upload', { dataUrl: cv.toDataURL('image/jpeg', .9) }); $('#fImgUrl').value = r.url; $('#imgPrev').style.backgroundImage = `url('${r.url}')`; $('#imgPrev').textContent = ''; dlg().close(); toast('Picture added – save the competition to keep it'); } catch (e) { toast(e.message); $('#piUse').disabled = false; } };
 }
 async function drawOg(c) {
   const W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
