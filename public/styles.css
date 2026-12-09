@@ -2633,8 +2633,8 @@ body.stream .recentbar{display:none!important}
 .ign-shell{position:absolute;inset:0;transition:transform .35s,opacity .3s}
 .ign-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.3);transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .25s}
 .ign-in .ig-ic.big{font-size:56px}.ign-in img.ig-ic.big{width:70%;height:70%;object-fit:contain}.ign-x{font-size:44px}
-.ign-it.pop .ign-shell{transform:translateY(-40%) scale(1.25) rotate(-8deg);opacity:0}.ign-it.pop .ign-in{opacity:1;transform:scale(1)}
-.ign-row.balloons .ign-it.pop .ign-shell{transform:scale(1.7);opacity:0}
+.ign-it.opn .ign-shell{transform:translateY(-40%) scale(1.25) rotate(-8deg);opacity:0}.ign-it.opn .ign-in{opacity:1;transform:scale(1)}
+.ign-row.balloons .ign-it.opn .ign-shell{transform:scale(1.7);opacity:0}
 .ign-it.dim{filter:grayscale(.6) brightness(.7)}.ign-it.won .ign-in{animation:ignpop .6s,ignglow 1s infinite alternate}
 @keyframes ignglow{to{filter:drop-shadow(0 0 16px var(--ig-acc,#ffd84d))}}
 .ign-card{position:relative;aspect-ratio:3/4.2;border:0;background:none;padding:0;cursor:pointer;perspective:700px;-webkit-tap-highlight-color:transparent}
@@ -2674,7 +2674,7 @@ body.stream .recentbar{display:none!important}
 .ign-it{filter:drop-shadow(0 12px 10px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(255,216,77,.15))}
 .ign-it::after{content:"";position:absolute;left:12%;right:12%;bottom:-6px;height:9px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.65),transparent 70%)}
 .ign-in .ig-ic.big{font-size:60px;filter:drop-shadow(0 0 12px var(--ig-acc))}
-.ign-it.pop::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(circle,rgba(255,236,160,.55),transparent 65%);animation:ignpop .5s}
+.ign-it.opn::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(circle,rgba(255,236,160,.55),transparent 65%);animation:ignpop .5s}
 .ign-card{filter:drop-shadow(0 10px 10px rgba(0,0,0,.55))}
 .ign-back{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.14) 0,transparent 55%),repeating-linear-gradient(45deg,rgba(255,255,255,.08) 0 3px,transparent 3px 8px),linear-gradient(145deg,var(--ig-c1),var(--ig-c2));border:2px solid #e8bb45;box-shadow:inset 0 0 0 3px #1a1204,inset 0 0 0 4.5px rgba(255,216,77,.5),0 8px 16px rgba(0,0,0,.5)}
 .ign-back b{font-size:44px;background:linear-gradient(180deg,#fff8d6,#ffd84d 50%,#c8961e 52%,#fff0b8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #3a2600)}
