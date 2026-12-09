@@ -2536,3 +2536,5 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .aw-btn{flex:none;border:0;border-radius:99px;padding:10px 14px;font:800 12px Inter;color:#fff;cursor:pointer;background:linear-gradient(110deg,#2f6bff,#8a3dff 55%,#ff2846);white-space:nowrap}
 @keyframes awIn{from{opacity:0;transform:translateY(-8px)}}
 @media(max-width:480px){.aw-bar{flex-wrap:wrap}.aw-btn{width:100%}}
+.iwp.open .iwp-t{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.iwt{min-width:0;padding:8px 6px}.iwt small{max-width:100%}
