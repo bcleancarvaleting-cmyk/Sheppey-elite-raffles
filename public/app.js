@@ -265,7 +265,7 @@ function card(c) {
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
   return `<a class="ccard ${gs ? 'is-game' : ''}" href="#comp-${c.id}">
     <div class="img ${(c.bundles || []).length && c.status === 'live' ? 'has-offer' : ''}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
-      ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : `<span class="cat ${free ? 'free' : ''}">${esc(free ? 'Free draw' : c.category)}</span>`}
+      ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : ''}
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="offer-bar">🎁 OFFER ON · BUY ${c.bundles[0].buy} <b>+${c.bundles[0].free} FREE</b></span>` : ''}
     </div>
     <div class="body">
