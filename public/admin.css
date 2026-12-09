@@ -421,3 +421,8 @@ h4.ftap{margin:0 0 8px}
 .ftap::after{content:"▾";font-size:18px;color:var(--muted,#8f9bc9);transition:transform .2s;transform:rotate(-90deg)}
 .ftap.fopen::after{transform:none}
 .fbar{display:flex;justify-content:flex-end;margin-bottom:-6px}
+.plbox table{width:100%;border-collapse:collapse;border:1px solid var(--line2,#26336a);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.02)}
+.plbox td{padding:9px 12px;font-size:14px;vertical-align:top}.plbox td+td{text-align:right;font-weight:700;white-space:nowrap}
+.plbox td small{display:block;font-weight:400;font-size:11px;color:var(--muted,#8f9bc9);white-space:normal;margin-top:1px}
+.plbox tr+tr td{border-top:1px solid rgba(255,255,255,.06)}.plbox .pl-top td{border-top:1px solid var(--line2,#26336a)}
+.plbox .pl-total td{font-size:17px;padding:12px}.plbox .pl-up td+td{color:#3ddc84}.plbox .pl-down td+td{color:#ff5c6c}.plbox .pl-so td{color:var(--muted,#8f9bc9);font-size:12px}

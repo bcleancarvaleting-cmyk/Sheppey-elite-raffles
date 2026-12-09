@@ -684,6 +684,10 @@ async function vCompEdit(id, dupOf) {
     ${drawn ? `<div class="full"><label>Winner photo – replaces the prize picture in Recent winners</label><div class="imgdrop"><div class="th" id="wpPrev" style="${img(c.winnerPhoto)}">${c.winnerPhoto ? '' : 'No photo'}</div><div><input type="file" id="fWp" accept="image/jpeg,image/png,image/webp"><div class="hint">A photo of the winner with their prize.</div>${c.winnerPhoto ? '<button type="button" class="btn ghost sm" id="wpRm" style="margin-top:6px">Remove photo</button>' : ''}</div></div></div>` : ''}
     ${drawn ? `<div class="full"><label>Winner's quote (optional)</label><textarea id="fWq" rows="2" maxlength="300" placeholder="e.g. Can't believe it – thank you so much!">${esc(c.winnerQuote || '')}</textarea></div>
       <div class="full"><label>Link to the live draw video (Facebook, YouTube…)</label><input id="fWv" value="${esc(c.videoUrl || '')}" placeholder="https://www.facebook.com/…"><button type="button" class="btn ghost sm" id="wsSave" style="margin-top:6px">Save winner story</button></div>` : ''}
+    <div class="full fsec"><h4>📊 Review – tickets, revenue &amp; profit/loss</h4></div>
+    <div class="paid"><label>What the main prizes cost us (£)</label><input id="fCostPrize" type="number" min="0" step="0.01" value="${c.prizeCost ? (c.prizeCost / 100).toFixed(2) : ''}" placeholder="blank = use the prize amounts"></div>
+    <div><label>Other costs (£)</label><input id="fCostOther" type="number" min="0" step="0.01" value="${c.otherCost ? (c.otherCost / 100).toFixed(2) : ''}" placeholder="postage, ads, fees…"></div>
+    <div class="full plbox" id="plBox"></div>
   </div>
   <div style="display:flex;gap:8px;justify-content:space-between;margin-top:20px;flex-wrap:wrap"><div>${id !== 'new' && !(c.confirmed + c.pending) ? '<button type="button" class="btn red" id="delC">Delete</button>' : ''}</div><div style="display:flex;gap:8px"><a class="btn ghost" href="#comps">Cancel</a><button class="btn">${id === 'new' ? 'Create competition' : 'Save changes'}</button></div></div>
   <div class="err" id="cerr"></div></form>`;
@@ -724,6 +728,29 @@ async function vCompEdit(id, dupOf) {
   $$('[data-iwup]').forEach(inp => inp.onchange = async e => { const f = e.target.files[0]; if (!f) return; const ic = $(`[data-iwi="${inp.dataset.iwup}"]`);
     try { const dataUrl = await shrink(f, 160); const r = await api('/api/admin/upload', { dataUrl }); ic.dataset.img = r.url; ic.value = ''; ic.style.backgroundImage = `url('${r.url}')`; toast('Icon uploaded'); } catch (er) { toast(er.message); } });
   $$('[data-iwi]').forEach(ic => ic.addEventListener('input', () => { ic.dataset.img = ''; ic.style.backgroundImage = ''; }));
+  // review: live tickets / revenue / profit & loss
+  const renderPL = () => {
+    const free = $('#fType').value === 'free', price = free ? 0 : Math.round((parseFloat($('#fPrice').value) || 0) * 100), tk = $('#fUnl') && $('#fUnl').checked ? 0 : +$('#fTotal').value || 0, m = v => (v < 0 ? '-' : '') + '£' + (Math.abs(v) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rev = tk * price, pn = t => { const q = /£\s?([\d,]+(?:\.\d+)?)\s*(k)?/i.exec(t || ''); return q ? Math.round(parseFloat(q[1].replace(/,/g, '')) * (q[2] ? 1000 : 1) * 100) : 0; };
+    const typed = parseFloat($('#fCostPrize').value), est = prizes.reduce((a, t) => a + (/ticket/i.test(t) ? 0 : pn(t)), 0), prizeCost = isNaN(typed) ? est : Math.round(typed * 100);
+    const iwOn = $('#fIwOn').checked, iw = !iwOn ? 0 : $$('[data-iwp]').reduce((a, el) => { const i = el.dataset.iwp, n = +$(`[data-iwn="${i}"]`).value || 0; if (!el.value.trim() || !n) return a; const cash = Math.round((parseFloat($(`[data-iwc="${i}"]`).value) || 0) * 100), val = Math.round((parseFloat($(`[data-iwv="${i}"]`).value) || 0) * 100); return a + n * (cash || val); }, 0);
+    const iwN = !iwOn ? 0 : $$('[data-iwp]').reduce((a, el) => a + (el.value.trim() ? +$(`[data-iwn="${el.dataset.iwp}"]`).value || 0 : 0), 0);
+    const ch = Math.round((parseFloat($('#fCharAmt').value) || 0) * 100), oth = Math.round((parseFloat($('#fCostOther').value) || 0) * 100), cost = prizeCost + iw + ch + oth, profit = rev - cost;
+    const row = (l, v, cls, sub) => `<tr class="${cls || ''}"><td>${l}${sub ? `<small>${sub}</small>` : ''}</td><td>${v}</td></tr>`, sold = c.confirmed || 0;
+    $('#plBox').innerHTML = `<table>
+      ${row('Tickets', tk ? tk.toLocaleString('en-GB') : free ? 'Unlimited / free' : 'unlimited')}
+      ${row('Ticket price', free ? 'Free' : m(price))}
+      ${row('Revenue when sold out', m(rev), 'pl-top', (c.bundles && c.bundles.length) || ($$('[data-bb]').some(e => +e.value)) ? 'before bundle offers &amp; promo codes, which lower this' : '')}
+      ${row('Main prizes', '-' + m(prizeCost), '', isNaN(typed) ? 'estimated from the prize amounts – enter the real cost above for physical prizes' : '')}
+      ${row('Instant wins' + (iwN ? ` (${iwN} prizes)` : ''), '-' + m(iw))}
+      ${row('Charity donation', '-' + m(ch))}
+      ${row('Other costs', '-' + m(oth))}
+      ${row('Total costs', '-' + m(cost), 'pl-top')}
+      ${row(profit >= 0 ? '✅ Profit when sold out' : '🔻 Loss when sold out', m(profit), 'pl-total ' + (profit >= 0 ? 'pl-up' : 'pl-down'), rev ? 'margin ' + Math.round(profit / rev * 100) + '%' + (price ? ` · break-even at ${Math.min(tk || Infinity, Math.ceil(cost / price)).toLocaleString('en-GB')} tickets` : '') : '')}
+      ${id !== 'new' && price ? row('Sold so far', `${sold.toLocaleString('en-GB')} tickets · ${m(sold * price)}`, 'pl-so') : ''}
+    </table><div class="hint">Payment-processor fees aren't included. Add them under Other costs if you want them counted.</div>`;
+  };
+  $('#cf').addEventListener('input', renderPL); $('#cf').addEventListener('change', renderPL); $('#prizes').addEventListener('click', () => setTimeout(renderPL, 0)); renderPL();
   // collapsible form sections: tap a heading to open / close it
   { const grid = $('#cf .formgrid'), secs = []; let cur = null;
     [...grid.children].forEach(el => { if (el.classList.contains('fsec')) { cur = { head: el, items: [] }; secs.push(cur); } else if (el.classList.contains('gamebox')) { cur = null; secs.push({ head: el.querySelector('h4'), items: [el.querySelector('.formgrid')], box: el }); } else if (cur) cur.items.push(el); });
@@ -750,7 +777,7 @@ async function vCompEdit(id, dupOf) {
         iwGame: $('#fIwOn').checked && $('#fIwGame') ? $('#fIwGame').value : 'none', iwTheme: $('#fIwTheme') ? $('#fIwTheme').value : 'auto',
         instant: !$('#fIwOn').checked ? [] : $$('[data-iwp]').map(el => { const i = el.dataset.iwp, ic = $(`[data-iwi="${i}"]`); return { icon: ic.dataset.img || ic.value.trim(), credit: $(`[data-iwk="${i}"]`).value === 'credit', choose: $(`[data-iwk="${i}"]`).value === 'choice' ? { compId: $(`[data-iwt="${i}"]`).value, qty: +$(`[data-iwq="${i}"]`).value || 0 } : null, prize: el.value.trim(), cash: Math.round((parseFloat($(`[data-iwc="${i}"]`).value) || 0) * 100), value: Math.round((parseFloat($(`[data-iwv="${i}"]`).value) || 0) * 100), count: +$(`[data-iwn="${i}"]`).value || 0 }; }).filter(x => x.prize && x.count),
         bundles: [0, 1, 2].map(i => ({ buy: +$(`[data-bb="${i}"]`).value, free: +$(`[data-bf="${i}"]`).value })).filter(x => x.buy && x.free),
-        gameMode: $('#fGame').value, appOnly: $('#fApp').checked, membersOnly: $('#fMem').checked, bankerPlayers: +$('#fBP').value, bankerMax: Math.round((parseFloat($('#fBM').value) || 0) * 100), prizePay: $('#fPay').value, prizeTicketsComp: $('#fTixComp').value, prizeTicketsQty: +$('#fTixQty').value || 0, races: +$('#fRaces').value, raceLaps: +$('#fLaps').value, drawMethod: $('#fDM').value, hiloPlayers: +$('#fHP').value, hiloMax: Math.round((parseFloat($('#fHM').value) || 0) * 100), prizeWorth: Math.round((parseFloat($('#fWorth').value) || 0) * 100), prizes: prizes.map(x => x.trim()).filter(Boolean).join('\n') };
+        gameMode: $('#fGame').value, appOnly: $('#fApp').checked, membersOnly: $('#fMem').checked, bankerPlayers: +$('#fBP').value, bankerMax: Math.round((parseFloat($('#fBM').value) || 0) * 100), prizePay: $('#fPay').value, prizeTicketsComp: $('#fTixComp').value, prizeTicketsQty: +$('#fTixQty').value || 0, races: +$('#fRaces').value, raceLaps: +$('#fLaps').value, drawMethod: $('#fDM').value, hiloPlayers: +$('#fHP').value, hiloMax: Math.round((parseFloat($('#fHM').value) || 0) * 100), prizeWorth: Math.round((parseFloat($('#fWorth').value) || 0) * 100), prizeCost: Math.round((parseFloat($('#fCostPrize').value) || 0) * 100), otherCost: Math.round((parseFloat($('#fCostOther').value) || 0) * 100), prizes: prizes.map(x => x.trim()).filter(Boolean).join('\n') };
       if (body.prizes.split('\n').length === 1 && body.prizes === body.title) body.prizes = '';
       await api('/api/admin/comps', body); toast(id === 'new' ? 'Competition created' : 'Saved'); location.hash = 'comps';
     } catch (er) { $('#cerr').textContent = er.message; }
