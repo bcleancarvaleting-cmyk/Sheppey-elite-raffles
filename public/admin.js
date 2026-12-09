@@ -573,15 +573,15 @@ async function vCompEdit(id, dupOf) {
       <div class="hint">Winning numbers are picked from unsold tickets when you save and shown on the prize page. With a game, players reveal their tickets by playing and each win is paid the moment it's revealed (or after 24 hours if they don't play); without one it's paid as soon as their payment is confirmed. Needs a fixed ticket total; tickets are always given out at random.${(c.iwTickets || []).length ? ` <b>${c.iwTickets.filter(x => x.won).length} of ${c.iwTickets.length} won so far.</b>` : ''}</div></div>
     <div class="full fsec"><h4>🎬 How is the winner drawn?</h4></div>
     <div class="full drawmode">
-      <label class="dm ${c.autoDraw ? '' : 'on'}"><input type="radio" name="fDm" id="fDmLive" ${c.autoDraw ? '' : 'checked'}><span><b>📺 Live draw</b><small>You run the draw yourself – on the stream or the draw screen.</small></span></label>
-      <label class="dm ${c.autoDraw ? 'on' : ''}"><input type="radio" name="fDm" id="fDmAuto" ${c.autoDraw ? 'checked' : ''}><span><b>🤖 Auto draw</b><small>Draws by itself when it sells out or its countdown ends. Customers watch the reveal from the Winners page.</small></span></label>
+      <label class="dm ${c.autoDraw ? '' : 'on'}"><input type="radio" name="fDm" id="fDmLive" ${c.autoDraw ? '' : 'checked'}><span class="dm-ic">📺</span><b>Live draw</b><small>You run it yourself on the stream</small></label>
+      <label class="dm ${c.autoDraw ? 'on' : ''}"><input type="radio" name="fDm" id="fDmAuto" ${c.autoDraw ? 'checked' : ''}><span class="dm-ic">🤖</span><b>Auto draw</b><small>Draws itself on sell-out or end</small></label>
     </div>
     <div class="full autoopts ${c.autoDraw ? '' : 'hidden'}" id="autoOpts">
-      <label>Reveal style <small class="muted">(tick the ones to use – if you tick several, one is picked at random for each draw)</small></label>
+      <label>🎬 Draw result style</label><div class="hint" style="margin:0 0 8px">Tick one or more. If you tick several, one is picked at random each draw. Customers watch it on the stream and from “See result” on the Winners page.</div>
       <div class="dm-styles">
-        <label class="chk"><input type="checkbox" class="fAS" value="slots" ${(c.autoDrawStyles || ['plinko']).includes('slots') ? 'checked' : ''}> 🔢 Number slots</label>
-        <label class="chk"><input type="checkbox" class="fAS" value="plinko" ${(c.autoDrawStyles || ['plinko']).includes('plinko') ? 'checked' : ''}> 🎯 Plinko drop</label>
-        <label class="chk"><input type="checkbox" class="fAS" value="lms" ${(c.autoDrawStyles || ['plinko']).includes('lms') ? 'checked' : ''}> ☠️ Animated Last Man Standing</label>
+        <label class="chk"><input type="checkbox" class="fAS" value="slots" ${(c.autoDrawStyles || ['plinko']).includes('slots') ? 'checked' : ''}><span class="dm-ic">🔢</span><b>Number slots</b><i class="tick">✓</i></label>
+        <label class="chk"><input type="checkbox" class="fAS" value="plinko" ${(c.autoDrawStyles || ['plinko']).includes('plinko') ? 'checked' : ''}><span class="dm-ic">🎯</span><b>Plinko drop</b><i class="tick">✓</i></label>
+        <label class="chk"><input type="checkbox" class="fAS" value="lms" ${(c.autoDrawStyles || ['plinko']).includes('lms') ? 'checked' : ''}><span class="dm-ic">☠️</span><b>Last Man Standing</b><i class="tick">✓</i></label>
       </div>
       <label style="margin-top:10px">Start the draw this many minutes after it closes</label><input id="fAutoMin" type="number" min="0" max="1440" value="${c.autoDrawMin ?? 15}" style="max-width:140px">
     </div>
