@@ -461,10 +461,11 @@ function csvToCustomers(text) {
 }
 function vImport() {
   let rows = [];
-  $('#main').innerHTML = `<div class="ph"><h1 class="d">📥 Import customers</h1></div><p class="muted" style="margin-top:-6px">Bring customers across from your old site. Only <b>Kent</b> customers are added (by county, ME/CT postcode or a Kent town). Anyone already registered here is skipped.</p>
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">📥 Import customers</h1></div><p class="muted" style="margin-top:-6px">Bring customers across from your old site. Kent customers are always added (county, ME/CT postcode or a Kent town) – tick the box to add people from outside Kent too. <b>No duplicates:</b> anyone already registered (same email, same mobile, or same name and postcode) is skipped, and so is a repeat inside your file.</p>
   <div class="mk-grid"><div class="card"><h3>1. Choose your export file(s)</h3><input type="file" id="imF" accept=".csv,text/csv" multiple>
     <label style="margin-top:12px">Old site name (used in the welcome email)</label><input id="imSrc" value="Kent Competitions" maxlength="60">
     <label class="switch" style="margin-top:10px"><input type="checkbox" id="imCr" checked> 💷 Carry over wallet balances as site credit</label>
+    <label class="switch"><input type="checkbox" id="imNk" checked> 🌍 Also add customers from outside Kent</label>
     <label class="switch"><input type="checkbox" id="imEm" checked> ✉️ Send everyone the welcome email with a link to set their password</label>
     <label class="switch"><input type="checkbox" id="imMk" checked> 📣 Add them to marketing emails (they can unsubscribe from any email)</label>
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn ghost" id="imPrev" disabled>👀 Check first</button><button class="btn" id="imGo" disabled>📥 Import</button></div><div class="err" id="imE"></div></div>
@@ -477,14 +478,14 @@ function vImport() {
   let pt; const prev = () => { clearTimeout(pt); pt = setTimeout(async () => { try { const r = await api('/api/admin/import-email-preview', { source: $('#imSrc').value, heading: $('#imH').value, intro: $('#imI').value }); $('#imFrame').srcdoc = r.html; if (!$('#imI').value) $('#imI').value = r.defaultIntro; } catch (er) { $('#imE').textContent = er.message; } }, 300); };
   ['#imH', '#imI', '#imSrc'].forEach(k => $(k).addEventListener('input', prev)); prev();
   $('#imF').onchange = async e => { $('#imE').textContent = ''; rows = []; try { for (const f of e.target.files) rows.push(...csvToCustomers(await f.text())); } catch (er) { $('#imE').textContent = er.message; } $('#imPrev').disabled = $('#imGo').disabled = !rows.length; if (rows.length) run(true); };
-  const run = async dry => { const body = { rows, source: $('#imSrc').value, credit: $('#imCr').checked, sendEmail: $('#imEm').checked, dryRun: dry, heading: $('#imH').value, intro: $('#imI').value, marketing: $('#imMk').checked };
+  const run = async dry => { const body = { rows, source: $('#imSrc').value, credit: $('#imCr').checked, sendEmail: $('#imEm').checked, allowNonKent: $('#imNk').checked, dryRun: dry, heading: $('#imH').value, intro: $('#imI').value, marketing: $('#imMk').checked };
     try { const r = await api('/api/admin/import-users', body);
-      $('#imOut').innerHTML = `<h3>${dry ? 'Preview' : '✅ Imported'}</h3><div class="imp-stats"><div><b>${r.added}</b><small>${dry ? 'will be added' : 'added'}</small></div><div><b>${r.notKent}</b><small>not Kent – skipped</small></div><div><b>${r.existing + r.existingPhone}</b><small>already registered – skipped</small></div><div><b>${r.invalid + r.dupPhone}</b><small>duplicates / bad emails – skipped</small></div></div>
+      $('#imOut').innerHTML = `<h3>${dry ? 'Preview' : '✅ Imported'}</h3><div class="imp-stats"><div><b>${r.added}</b><small>${dry ? 'will be added' : 'added'}</small></div><div><b>${r.outsideKent || 0}</b><small>outside Kent – ${$('#imNk').checked ? (dry ? 'will be added' : 'added') : 'skipped'}</small></div>${r.notKent ? `<div><b>${r.notKent}</b><small>not Kent – skipped</small></div>` : ''}<div><b>${r.existing + r.existingPhone + (r.dupPerson || 0)}</b><small>already registered – skipped</small></div><div><b>${r.invalid + r.dupPhone}</b><small>duplicates / bad emails – skipped</small></div></div>
         ${r.credit ? `<p>💷 <b>${gbp(r.credit)}</b> of old balances ${dry ? 'will be' : 'was'} carried over as credit.</p>` : ''}${!dry && r.emailed ? `<p>✉️ Welcome emails are sending to <b>${r.emailed}</b> customers – progress shows in Email marketing → Sent emails.</p>` : ''}
         ${dry && r.sample.length ? `<div class="tw" style="max-height:340px;overflow:auto"><table class="t"><thead><tr><th>Name</th><th>Town</th><th>Postcode</th><th>Balance</th></tr></thead>${r.sample.map(x => `<tr><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.email)}</small></td><td>${esc(x.town)}</td><td>${esc(x.postcode)}</td><td>${x.balance ? `<b style="color:${x.balance >= 2000 ? 'var(--red,#ff4d5e)' : 'inherit'}">${gbp(x.balance)}</b>` : '–'}</td></tr>`).join('')}</table></div><small class="muted">Showing the first ${r.sample.length}.</small>` : ''}`;
       if (!dry) { $('#imGo').disabled = true; $('#imF').value = ''; } } catch (er) { $('#imE').textContent = er.message; } };
   $('#imPrev').onclick = () => run(true);
-  $('#imGo').onclick = () => confirmDlg('Import these customers?', `<p>Kent customers from your file are added${$('#imCr').checked ? ', old balances carried over as credit' : ''}${$('#imEm').checked ? ' and everyone is emailed a welcome with a link to set their password' : ''}. Run “Check first” if you haven’t.</p>`, 'Import', () => run(false));
+  $('#imGo').onclick = () => confirmDlg('Import these customers?', `<p>${$('#imNk').checked ? 'Customers' : 'Kent customers'} from your file are added${$('#imCr').checked ? ', old balances carried over as credit' : ''}${$('#imEm').checked ? ' and everyone is emailed a welcome with a link to set their password' : ''}. Run “Check first” if you haven’t.</p>`, 'Import', () => run(false));
 }
 
 // ================= HAPPY HOUR FLASH SALES =================
