@@ -390,7 +390,7 @@ function viewHome(scrollTo) {
   ${(() => { const L = comps.filter(c => c.status === 'live' && (c.instant || []).length && !c.auto); if (!L.length) return '';
     const G = [...new Set(L.map(c => c.iwGame).filter(g => g && g !== 'none'))];
     return `<section id="instant-wins"><div class="wrap"><h2 class="d win-big sec-big shine"><span class="chrome">INSTANT</span><span class="rb">WINS ⚡</span></h2>
-      <p class="sec-sub">${L.some(c => c.iwFrozen) ? 'Opening soon – instant wins go live with card payments' : 'Pay by card, then play to reveal your instant wins'}</p><div id="playsCta"></div>
+      <p class="sec-sub">${L.some(c => c.iwFrozen) ? 'Opening soon – instant wins go live with card payments' : 'Enter, then play to reveal your instant wins'}</p><div id="playsCta"></div>
       ${G.length ? `<div class="iw-games-row">${G.map(g => `<span>${{ plinko: '🔴 Plinko', wheel: '🎡 Spin the Wheel', scratch: '🃏 Scratchcards', slots: '🎰 Slots', pinata: '🪅 Piñata', penalty: '⚽ Penalties' }[g] || g}</span>`).join('')}</div>` : ''}
       <div class="grid2">${L.map(card).join('')}</div></div></section>`; })()}
   ${IS_APP ? '' : `<div class="wrap"><div class="app-banner">${segBox(`<div class="ab-in"><img src="icon-192.png" alt=""><div><b>Get the Sheppey Elite app</b><span>Free draws are app-exclusive – plus live draw alerts and faster entry</span></div><button class="btn sm ring-glow" data-install>Download app</button></div>`, 'ab-box', 30)}</div></div>`}
@@ -1367,7 +1367,7 @@ function wireBuy(c, d, maxQ, qty) {
     if (c.type === 'free') {
       const go = async () => {
         $('#buyBtn').disabled = true;
-        try { const r2 = await api('/api/checkout', { items: [{ compId: c.id, qty }], useCredit, useCash }); lastCheckout = r2; trackOrder(r2); await loadMe(); location.hash = 'checkout'; }
+        try { const r2 = await api('/api/checkout', { items: [{ compId: c.id, qty }], useCredit, useCash }); lastCheckout = r2; trackOrder(r2); await loadMe(); location.hash = c.iwGame && c.iwGame !== 'none' && (c.instant || []).length && !r2.pending ? 'play-' + c.id : 'checkout'; }
         catch (e) { toast(e.message, true); $('#buyBtn').disabled = false; if (e.data?.appOnly) installDialog('This competition is app-exclusive. Download the app to enter it.'); if (e.data?.excluded || e.data?.limit) location.hash = 'account-safe'; }
       };
       if (!me) { pendingAction = go; return authDialog('register', 'Register to claim your free entries'); }
@@ -1532,6 +1532,7 @@ function viewCheckout() {
       <h2 class="d sub-head">Your reserved tickets</h2>${itemCards(p.items, 'pending')}`}` : ''}
     ${pc ? `${bigHead('PAID FROM YOUR', 'BALANCE! 🎉', 'clamp(28px,7vw,52px)')}<p class="lead-c">${[pc.credit ? gbp2(pc.credit) + ' credit' : '', pc.cash ? gbp2(pc.cash) + ' cash' : ''].filter(Boolean).join(' and ')} used and your entries are <span class="st confirmed">Confirmed</span> – good luck!</p>${itemCards(pc.items, 'confirmed')}` : ''}
     ${f ? `${p || pc ? '<h2 class="d sub-head">Free entries confirmed 🎉</h2>' : bigHead('YOU\'RE', 'IN! 🎉', 'clamp(30px,8vw,58px)') + '<p class="lead-c">Your free entries are confirmed – good luck!</p>'}${itemCards(f.items, 'confirmed')}` : ''}
+    ${(() => { const g = (f || pc || p ? [...(f ? f.items : []), ...(pc ? pc.items : [])] : []).map(it => comps.find(x => x.id === it.compId)).find(c => c && c.iwGame && c.iwGame !== 'none' && (c.instant || []).length); return g ? `<a class="plays-cta" href="#play-${g.id}"><span class="pc-ic">🎮</span><span><b>Play your instant wins now!</b><small>${esc(g.title)} – reveal your tickets</small></span></a>` : ''; })()}
     <div class="cta-row"><a class="btn lg" href="#account-tickets">View my tickets</a><a class="btn lg ghost" href="#competitions">Enter more</a></div>
     ${(() => { const it = (p || pc || f)?.items?.[0], c = it && comps.find(x => x.id === it.compId); return `<div class="share-box"><span class="sb-ico">💬</span><div><b>Tell your mates!</b><small>Share it on WhatsApp – your invite code is built into the link${me?.referral?.reward ? ` and you earn ${gbp(me.referral.reward)} when a friend joins and plays` : ''}.</small></div><a class="btn wa-btn" href="${waHref(c || null, true)}" target="_blank" rel="noopener">Share on WhatsApp</a></div>`; })()}
     ${site.facebookUrl ? `<div class="fb" style="margin-top:26px"><div class="fbi">${ICON.fb}</div><div><h3 class="d">Watch the live draw</h3><p>Join our ${esc(site.facebookGroupName)} and invite your friends.</p></div><a class="btn white" href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">Join</a></div>` : ''}
