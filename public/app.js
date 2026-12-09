@@ -1219,10 +1219,11 @@ function buyPanel(c, d, maxQ, qty, inBasket) {
     ${(c.bundles || []).length ? `<div class="qbonus hidden" id="qBonus"></div><div class="qnext" id="qNext"></div>` : ''}
     <div class="totalrow"><span class="muted" style="font-weight:700">${free ? 'Cost' : 'Total'}</span><b id="qTot">${free ? 'FREE' : gbp2(qty * c.price)}</b></div>
     <div id="odds"></div>
-    <button class="btn lg block ${free ? 'blue' : ''}" id="buyBtn">${free ? 'Claim free entries' : inBasket ? 'Update basket' : 'Add to basket'}</button>
+    <button class="btn lg block ${free ? 'blue' : ''}" id="buyBtn">${free ? 'Claim free entries' : buyLabel(c, qty, bonusFor(c, qty, d.mine))}</button>
     ${d.mine ? `<p class="notice">You already have ${d.mine} entr${d.mine > 1 ? 'ies' : 'y'} in this competition.</p>` : ''}
     ${free ? '<p class="notice">Free entries are added to your account straight away.</p>' : ''}`;
 }
+const buyLabel = (c, n, bonus) => `${basket.some(x => x.compId === c.id) ? 'Update · ' : ''}${n} ticket${n > 1 ? 's' : ''}${bonus ? ' +' + bonus + ' free' : ''} | ${gbp2(n * c.price)}`;
 function wirePick(c, d, maxQ) {
   const taken = new Set(d.entries.map(e => e.t));
   const prev = basket.find(x => x.compId === c.id);
@@ -1236,7 +1237,7 @@ function wirePick(c, d, maxQ) {
     $('#qTot').textContent = free ? 'FREE' : gbp2(n * c.price);
     const od = $('#odds'); if (od) od.innerHTML = n ? oddsHTML(c, d.mine, n + bonusFor(c, n, d.mine)) : '';
     const b = $('#buyBtn'); b.disabled = !n;
-    b.textContent = !n ? 'Pick at least one number' : free ? `Claim ${n} free entr${n > 1 ? 'ies' : 'y'}` : `Add ${n} ticket${n > 1 ? 's' : ''} to basket`;
+    b.textContent = !n ? 'Pick at least one number' : free ? `Claim ${n} free entr${n > 1 ? 'ies' : 'y'}` : buyLabel(c, n, bonusFor(c, n, d.mine));
     $$('.quick button').forEach(x => x.classList.remove('on'));
   };
   const drawPages = () => { $('#pickPages').innerHTML = pages > 1 ? Array.from({ length: pages }, (_, i) => `<button data-pg="${i}" class="${i === page ? 'on' : ''}">${i * PAGE + 1}–${Math.min(c.totalTickets, (i + 1) * PAGE)}</button>`).join('') : ''; const on = $('#pickPages .on'), box = $('#pickPages'); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2; };
@@ -1303,6 +1304,7 @@ function wireBuy(c, d, maxQ, qty) {
     const bn = bonusFor(c, qty, d.mine); const bx = $('#qBonus'); if (bx) { bx.innerHTML = bn ? `🎁 +${bn} FREE ticket${bn > 1 ? 's' : ''} – you get <b>${qty + bn}</b>` : ''; bx.classList.toggle('hidden', !bn); }
     const nb = (c.bundles || []).find(x => qty < x.buy); const nx = $('#qNext'); if (nx) nx.innerHTML = nb && nb.buy - qty <= Math.max(3, nb.buy / 2) && nb.buy <= maxQ ? `Add <b>${nb.buy - qty}</b> more to get <b>${nb.free} free</b>` : '';
     const od = $('#odds'); if (od) od.innerHTML = oddsHTML(c, d.mine, qty + bn);
+    if (c.type !== 'free') $('#buyBtn').textContent = buyLabel(c, qty, bn);
     $$('.quick button').forEach(b => b.classList.toggle('on', +b.dataset.q === qty)); $$('.offer').forEach(b => b.classList.toggle('on', +b.dataset.q === qty));
   };
   set(qty);
@@ -1319,7 +1321,7 @@ function wireBuy(c, d, maxQ, qty) {
       return go();
     }
     addToBasket(c.id, qty); toast(`${qty} ticket${qty > 1 ? 's' : ''} in your basket`); openDrawer('basket');
-    $('#buyBtn').textContent = 'Update basket';
+    $('#buyBtn').textContent = buyLabel(c, qty, bonusFor(c, qty, d.mine));
   };
 }
 function openEntries(entries, c) {
