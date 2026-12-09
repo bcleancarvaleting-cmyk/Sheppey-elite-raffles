@@ -245,7 +245,7 @@
           if (bl.step >= bl.pts.length - 1) { bl.done = true; bl.end = now; flash[bl.bin] = now; if (bins[bl.bin]) { floats.push({ txt: bins[bl.bin].cash ? '+' + gbp(bins[bl.bin].cash) : (bins[bl.bin].icon && !isImg(bins[bl.bin].icon) ? bins[bl.bin].icon : '★'), x: binX(bl.bin), y: BY() - 8, t0: now }); } bl.cb(); } } }
       balls = balls.filter(b => !b.done || now - b.end < 250); draw(now); if (busy || balls.length || floats.length || Object.values(flash).some(f => now - f < 700)) raf = requestAnimationFrame(loop); else { raf = 0; draw(now); } }
     const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
-    function drop(res, fast) { return new Promise(done => {
+    function drop(res, fast, segMs) { return new Promise(done => {
       const want = res.win ? bins.map((b, k) => b && b.i === res.win.i ? k : -1).filter(k => k >= 0) : bins.map((b, k) => b ? -1 : k).filter(k => k >= 0);
       const bin = want.length ? pick(want) : res.win ? pick(bins.map((b, k) => b ? k : -1).filter(k => k >= 0)) : Math.floor(BINS / 2);
       // a path through the pegs with exactly `bin` right-hand bounces lands in that bin
@@ -253,12 +253,12 @@
       let col = 0; const cols = [], pts = [{ x: W / 2 + rnd(-3, 3), y: dk === 'xmas' ? g.top - g.rowH * 1.2 : g.top - 30 }];
       for (let r = 0; r < ROWS; r++) { cols.push(col); pts.push({ x: W / 2 + (col - r / 2) * g.gap + rnd(-1.2, 1.2), y: g.top + r * g.rowH - 9.5 }); col += steps[r]; }
       pts.push({ x: binX(Math.max(0, Math.min(BINS - 1, bin))) + rnd(-2, 2), y: BY() + BH() * 0.35 });
-      balls.push({ pts, cols, step: 0, t0: performance.now(), seg: fast ? 70 : rnd(150, 175), hop: fast ? 6 : rnd(9, 13), x: pts[0].x, y: pts[0].y, sq: 1, trail: [], bin, fast, cb: () => done(res) }); kick(); }); }
+      balls.push({ pts, cols, step: 0, t0: performance.now(), seg: segMs ? segMs + rnd(-8, 8) : fast ? 70 : rnd(150, 175), hop: segMs ? rnd(7, 11) : fast ? 6 : rnd(9, 13), x: pts[0].x, y: pts[0].y, sq: 1, trail: [], bin, fast, cb: () => done(res) }); kick(); }); }
     draw(performance.now()); const ro = new ResizeObserver(() => { const w = host.clientWidth; if (Math.abs(w - W) < 1) return; W = fit(); H = cv.clientHeight; stat = null; draw(performance.now()); }); ro.observe(host);
     const vis = onScreen(cv), idle = setInterval(() => { if (!raf && dk === 'xmas' && vis.v && !document.hidden) draw(performance.now()); }, 120);
     return { mode: 'drop', labels: { one: '⬇ Drop 1', all: '⬇⬇ Drop all' },
       async play(R) { if (R.length === 1) { const r = await drop(R[0], false); await sleep(250); await celebrate(root, t, r, o.prizes); return; }
-        const show = R.slice(0, 80); await Promise.all(show.map(r => drop(r, true).then(x => { if (x.win) { Snd.coin(); buzz(15); } }))); await sleep(300); await summary(root, t, R); },
+        const show = R.slice(0, 120); for (let i = 0; i < show.length; i += 10) await Promise.all(show.slice(i, i + 10).map(r => drop(r, true, 175).then(x => { if (x.win) { Snd.coin(); buzz(15); } }))); await sleep(300); await summary(root, t, R); },
       destroy() { ro.disconnect(); clearInterval(idle); vis.stop(); cancelAnimationFrame(raf); } };
   }
 
