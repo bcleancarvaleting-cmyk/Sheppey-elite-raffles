@@ -1260,11 +1260,12 @@ async function slotsDigits(host, number, digits, dur) {
 
 // ================= ANIMATED LAST MAN STANDING (auto draw reveal) =================
 // A field of tickets is knocked out round by round until one is left – the winning ticket. Purely a show: the winner was drawn first.
-async function lmsAnim(host, winner, total, seed, dur) {
-  const R = prng((seed || 1) ^ 0x2f6b), n = Math.max(2, Math.min(total || 40, 42)), pool = new Set([winner]);
-  let guard = 0; while (pool.size < n && guard++ < 5000) { const t = 1 + Math.floor(R() * Math.max(n, total || n)); pool.add(t); }
-  const field = [...pool].sort((a, b) => a - b);
-  host.innerHTML = `<div class="la"><div class="la-top"><span>☠️ LAST MAN STANDING</span><b class="la-left">${field.length}</b></div><div class="la-grid">${field.map(t => `<i class="la-c" data-t="${t}">#${t}</i>`).join('')}</div><div class="la-msg">Round 1 coming up…</div></div>`;
+async function lmsAnim(host, winner, total, seed, dur, named) {
+  const R = prng((seed || 1) ^ 0x2f6b), names = new Map((named || []).map(x => [+x[0], x[1]]));
+  let field;
+  if (names.size > 1) field = [...names.keys()].sort((a, b) => a - b);
+  else { const n = Math.max(2, Math.min(total || 40, 24)), pool = new Set([winner]); let guard = 0; while (pool.size < n && guard++ < 5000) { const t = 1 + Math.floor(R() * Math.max(n, total || n)); pool.add(t); } field = [...pool].sort((a, b) => a - b); }
+  host.innerHTML = `<div class="la"><div class="la-top"><span>☠️ LAST MAN STANDING</span><b class="la-left">${field.length}</b></div><div class="la-grid">${field.map(t => `<i class="la-c" data-t="${t}">${names.has(t) ? `<b>${esc(names.get(t))}</b><small>#${t}</small>` : `<b>#${t}</b>`}</i>`).join('')}</div><div class="la-msg">Round 1 coming up…</div></div>`;
   const chips = new Map([...host.querySelectorAll('.la-c')].map(e => [+e.dataset.t, e])), msg = host.querySelector('.la-msg'), left = host.querySelector('.la-left');
   let alive = field.filter(t => t !== winner); alive.push(winner);
   const rounds = Math.max(3, Math.min(6, Math.ceil(Math.log2(field.length)))), step = Math.max(900, (dur - 2500) / rounds);
@@ -1280,7 +1281,7 @@ async function lmsAnim(host, winner, total, seed, dur) {
     alive = alive.filter(t => !victims.includes(t)); left.textContent = alive.length; Sound.chime(false);
     await wait(step * 0.55);
   }
-  chips.get(winner).classList.add('win'); msg.textContent = `🏆 Last one standing: #${winner}`; host.querySelector('.la').classList.add('done'); Sound.chime(true);
+  chips.get(winner).classList.add('win'); msg.textContent = `🏆 Last one standing: ${names.get(winner) ? names.get(winner) + ' · ' : ''}#${winner}`; host.querySelector('.la').classList.add('done'); Sound.chime(true);
   await wait(800);
 }
 

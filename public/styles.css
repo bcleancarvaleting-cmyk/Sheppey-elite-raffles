@@ -2520,3 +2520,9 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .la-c.win{background:linear-gradient(135deg,#fff2b0,#ffc400 50%,#e08a00);color:#1a1000;border-color:#fff;transform:scale(1.35);z-index:2;position:relative;box-shadow:0 0 22px rgba(255,196,0,.8)}
 @keyframes laHit{to{transform:translateX(2px) scale(1.06)}}
 .la-msg{margin-top:12px;text-align:center;font:400 14px "Russo One",Inter;color:#dfe6ff}.la.done .la-msg{color:#ffc400}
+.la-grid:has(.la-c b + small){grid-template-columns:repeat(3,1fr)}
+.la-c b{display:block;font:700 12px Inter;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.la-c small{display:block;font:600 9px Inter;opacity:.7;margin-top:1px}
+.la-c.win b{font-size:13px}
+.la-c b,.la-c small{text-align:center}
+.la-c.win{transform:scale(1.12);padding:10px 4px}.la-c.win small{opacity:.8;font-size:10px}

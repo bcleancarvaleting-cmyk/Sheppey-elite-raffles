@@ -1052,7 +1052,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/winners' && M === 'GET') {
         const list = []; let value = 0;
-        for (const c of db.comps) for (const w of shownWinners(c)) { const v = winValue(c, w); value += v; list.push({ compId: c.id, title: c.title, image: c.image, photo: c.winnerPhoto || '', quote: c.winnerQuote || '', video: c.videoUrl || '', proof: (c.proofs || []).length > 0, kind: (w.show && ['slots', 'lms', 'plinko'].includes(w.show.kind) && w.show.kind) || 'plinko', total: c.totalTickets || 0, digits: (w.show && w.show.digits) || String(c.totalTickets || w.ticket).length, seed: (w.show && w.show.seed) || (w.ticket * 7919 + 13), auto: w.by === 'Auto draw', prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, value: v }); }
+        for (const c of db.comps) for (const w of shownWinners(c)) { const v = winValue(c, w); value += v; list.push({ compId: c.id, title: c.title, image: c.image, photo: c.winnerPhoto || '', quote: c.winnerQuote || '', video: c.videoUrl || '', proof: (c.proofs || []).length > 0, kind: (w.show && ['slots', 'lms', 'plinko'].includes(w.show.kind) && w.show.kind) || 'plinko', total: c.totalTickets || 0, digits: (w.show && w.show.digits) || String(c.totalTickets || w.ticket).length, seed: (w.show && w.show.seed) || (w.ticket * 7919 + 13), field: (w.show && w.show.field) || null, auto: w.by === 'Auto draw', prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, value: v }); }
         list.sort((a, b) => b.at.localeCompare(a.at));
         return ok({ list: list.slice(0, 60), map: list.slice(0, 3000).map(w => ({ compId: w.compId, name: w.name, town: w.town, prize: w.prize })), totals: { prizes: list.length, value, instant: db.comps.reduce((n, c) => n + (c.iwTickets || []).filter(wonShown).length, 0) }, instant: db.comps.flatMap(c => (c.iwTickets || []).filter(wonShown).map(x => ({ compId: c.id, title: c.title, image: c.image, prize: c.instant[x.i].prize, ticket: x.ticket, name: x.won.name, town: x.won.town, at: x.won.at }))).sort((a, z) => z.at.localeCompare(a.at)).slice(0, 20) });
       }
@@ -2624,6 +2624,7 @@ ${name} ${phone || ''} ${town || ''}
           const startAt = now() + 1500, digits = String(unl(c) ? Math.max(1, ...pool.tickets.map(t => t[0])) : c.totalTickets).length;
           const dur = { wheel: 8000, number: 6500, reel: 7000, plinko: digits * 2600 + 2200, slots: digits * 1700 + 3000, lms: 14000, scratch: 7500 }[b.method];
           extra.show = { kind: b.method, startAt: iso(startAt), dur, number: ['number', 'plinko', 'slots', 'lms'].includes(b.method) ? pick[0] : null, digits, seed: h.randInt(1e9) };
+          if (b.method === 'lms') { const short = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[w.length - 1][0] + '.' : (w[0] || 'Player'); }; const rest = pool.tickets.filter(t => t[0] !== pick[0]).sort(() => h.randInt(1000) - 500).slice(0, 23); const pw = pool.tickets.find(t => t[0] === pick[0]); extra.show.field = [...(pw ? [pw] : []), ...rest].sort((a, b) => a[0] - b[0]).map(t => [t[0], short(pool.groups[t[1]].name)]); }
           extra.revealAt = iso(startAt + dur + 1500);
         }
         const w = recordWin(db, c, g, pick[0], extra, admin);
