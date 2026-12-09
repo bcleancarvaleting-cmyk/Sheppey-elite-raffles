@@ -571,10 +571,20 @@ async function vCompEdit(id, dupOf) {
       <div class="iw-game"><div><label>🎮 How players reveal them</label><select id="fIwGame">${[['none', 'No game – shown straight away'], ['plinko', '🔴 Plinko – drop one or drop all (great for 1p prizes)'], ['wheel', '🎡 Spin the Wheel'], ['scratch', '🃏 Scratchcards – 21 to a screen'], ['slots', '🎰 Slots – uses your prize icons'], ['pinata', '🪅 Smash the Piñata'], ['penalty', '⚽ Penalty Shoot-out'], ['bingo', '🎱 Bingo – complete a line to win']].map(([v, l]) => `<option value="${v}" ${(c.iwGame || (id === 'new' ? 'scratch' : 'none')) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div><label>Style</label><select id="fIwTheme">${[['auto', 'Current season (Game Centre)'], ['standard', 'Standard'], ['christmas', 'Christmas'], ['halloween', 'Halloween'], ['birthday', 'Birthday']].map(([v, l]) => `<option value="${v}" ${(c.iwTheme || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="hint">Winning numbers are picked from unsold tickets when you save and shown on the prize page. With a game, players reveal their tickets by playing and each win is paid the moment it's revealed (or after 24 hours if they don't play); without one it's paid as soon as their payment is confirmed. Needs a fixed ticket total; tickets are always given out at random.${(c.iwTickets || []).length ? ` <b>${c.iwTickets.filter(x => x.won).length} of ${c.iwTickets.length} won so far.</b>` : ''}</div></div>
-    <div class="full fsec"><h4>🤖 Auto draw</h4></div>
-    <div class="full"><label class="chk"><input type="checkbox" id="fAuto" ${c.autoOff ? '' : 'checked'}> Draw the winner automatically</label><div class="hint">When this competition sells out or its countdown ends, the winner is drawn by itself after the delay below with a reveal everyone can replay from the Winners page. You can also trigger it early, pause it, or draw by hand from the competitions list.</div></div>
-    <div><label>Wait this many minutes after it closes</label><input id="fAutoMin" type="number" min="0" max="1440" value="${c.autoDrawMin ?? 15}"></div>
-    <div><label>Reveal style</label><select id="fAutoM"><option value="plinko" ${(c.autoDrawMethod || 'plinko') === 'plinko' ? 'selected' : ''}>🎯 Plinko drop (digits)</option><option value="wheel" ${c.autoDrawMethod === 'wheel' ? 'selected' : ''}>🎡 Wheel</option><option value="reel" ${c.autoDrawMethod === 'reel' ? 'selected' : ''}>🎰 Name reel</option><option value="scratch" ${c.autoDrawMethod === 'scratch' ? 'selected' : ''}>🪙 Scratch card</option></select></div>
+    <div class="full fsec"><h4>🎬 How is the winner drawn?</h4></div>
+    <div class="full drawmode">
+      <label class="dm ${c.autoDraw ? '' : 'on'}"><input type="radio" name="fDm" id="fDmLive" ${c.autoDraw ? '' : 'checked'}><span><b>📺 Live draw</b><small>You run the draw yourself – on the stream or the draw screen.</small></span></label>
+      <label class="dm ${c.autoDraw ? 'on' : ''}"><input type="radio" name="fDm" id="fDmAuto" ${c.autoDraw ? 'checked' : ''}><span><b>🤖 Auto draw</b><small>Draws by itself when it sells out or its countdown ends. Customers watch the reveal from the Winners page.</small></span></label>
+    </div>
+    <div class="full autoopts ${c.autoDraw ? '' : 'hidden'}" id="autoOpts">
+      <label>Reveal style <small class="muted">(tick the ones to use – if you tick several, one is picked at random for each draw)</small></label>
+      <div class="dm-styles">
+        <label class="chk"><input type="checkbox" class="fAS" value="slots" ${(c.autoDrawStyles || ['plinko']).includes('slots') ? 'checked' : ''}> 🔢 Number slots</label>
+        <label class="chk"><input type="checkbox" class="fAS" value="plinko" ${(c.autoDrawStyles || ['plinko']).includes('plinko') ? 'checked' : ''}> 🎯 Plinko drop</label>
+        <label class="chk"><input type="checkbox" class="fAS" value="lms" ${(c.autoDrawStyles || ['plinko']).includes('lms') ? 'checked' : ''}> ☠️ Animated Last Man Standing</label>
+      </div>
+      <label style="margin-top:10px">Start the draw this many minutes after it closes</label><input id="fAutoMin" type="number" min="0" max="1440" value="${c.autoDrawMin ?? 15}" style="max-width:140px">
+    </div>
     <div class="full fsec"><h4>📅 Dates &amp; visibility</h4></div>
     <div><label>End date (optional)</label><input id="fEnd" type="datetime-local" value="${local(c.endsAt)}"><div class="hint">Leave empty to run until sold out.</div></div>
     <div><label>Visibility</label><select id="fStatus"><option value="live" ${['live', 'soldout', 'ended'].includes(c.status) ? 'selected' : ''}>Live</option><option value="hidden" ${c.status === 'hidden' ? 'selected' : ''}>Hidden (draft)</option><option value="closed" ${c.status === 'closed' ? 'selected' : ''}>Closed</option><option value="scheduled" ${c.status === 'scheduled' ? 'selected' : ''}>Scheduled launch</option></select></div>
@@ -646,7 +656,7 @@ async function vCompEdit(id, dupOf) {
     e.preventDefault(); $('#cerr').textContent = '';
     try {
       const body = { id: id === 'new' ? undefined : id, title: $('#fTitle').value, category: $('#fCat').value, type: $('#fType').value, price: Math.round(parseFloat($('#fPrice').value || '0') * 100),
-        cashAlt: $('#fCash').value, totalTickets: +$('#fTotal').value, maxPerPerson: +$('#fMax').value, refundCount: +$('#fRef').value, refundPay: $('#fRefPay').value, endsAt: $('#fEnd').value ? new Date($('#fEnd').value).toISOString() : null, autoDraw: $('#fAuto').checked, autoDrawMin: +$('#fAutoMin').value, autoDrawMethod: $('#fAutoM').value,
+        cashAlt: $('#fCash').value, totalTickets: +$('#fTotal').value, maxPerPerson: +$('#fMax').value, refundCount: +$('#fRef').value, refundPay: $('#fRefPay').value, endsAt: $('#fEnd').value ? new Date($('#fEnd').value).toISOString() : null, autoDraw: $('#fDmAuto').checked, autoDrawMin: +$('#fAutoMin').value, autoDrawStyles: $$('.fAS').filter(x => x.checked).map(x => x.value),
         status: $('#fStatus').value, goLiveAt: $('#fGoLive') && $('#fGoLive').value ? new Date($('#fGoLive').value).toISOString() : '', launchPush: $('#fLaunchPush') ? $('#fLaunchPush').checked : false, featured: $('#fFeat').checked, charityName: $('#fCharName').value, ticketMode: $('#fMode').value, eligibility: $('#fElig').value, unlimited: $('#fType').value === 'free' && $('#fUnl').checked, charityAmount: Math.round(parseFloat($('#fCharAmt').value || '0') * 100), image: $('#fImgUrl').value, description: $('#fDesc').value,
         iwGame: $('#fIwGame') ? $('#fIwGame').value : 'none', iwTheme: $('#fIwTheme') ? $('#fIwTheme').value : 'auto',
         instant: $$('[data-iwp]').map(el => { const i = el.dataset.iwp, ic = $(`[data-iwi="${i}"]`); return { icon: ic.dataset.img || ic.value.trim(), credit: $(`[data-iwk="${i}"]`).value === 'credit', choose: $(`[data-iwk="${i}"]`).value === 'choice' ? { compId: $(`[data-iwt="${i}"]`).value, qty: +$(`[data-iwq="${i}"]`).value || 0 } : null, prize: el.value.trim(), cash: Math.round((parseFloat($(`[data-iwc="${i}"]`).value) || 0) * 100), value: Math.round((parseFloat($(`[data-iwv="${i}"]`).value) || 0) * 100), count: +$(`[data-iwn="${i}"]`).value || 0 }; }).filter(x => x.prize && x.count),
@@ -658,6 +668,7 @@ async function vCompEdit(id, dupOf) {
   };
   const del = $('#delC'); if (del) del.onclick = () => confirmDlg('Delete competition?', 'This can\'t be undone.', 'Delete', async () => { await api('/api/admin/comps/' + id, null, 'DELETE'); location.hash = 'comps'; }, true);
   const fsb = $('#fStatus'); if (fsb) fsb.addEventListener('change', () => $('#schedBox').classList.toggle('hidden', fsb.value !== 'scheduled'));
+  $$('[name=fDm]').forEach(r => r.addEventListener('change', () => { const on = $('#fDmAuto').checked; $('#autoOpts').classList.toggle('hidden', !on); $$('.dm').forEach(d => d.classList.toggle('on', d.contains($('input[name=fDm]:checked')))); }));
   if (id !== 'new') compStats(id);
 }
 function shrink(file, max = 1400) {

@@ -1241,6 +1241,49 @@ async function plinkoDigits(host, number, digits, dur, seed) {
   }
 }
 
+// ================= NUMBER SLOTS (auto draw reveal) =================
+// Each digit of the winning ticket number is a reel that spins and then locks in, left to right.
+async function slotsDigits(host, number, digits, dur) {
+  const str2 = String(number).padStart(digits, '0'), per = Math.max(1100, (dur - 1500) / digits);
+  host.innerHTML = `<div class="sl"><div class="sl-top">🔢 NUMBER SLOTS</div><div class="sl-reels">${str2.split('').map(() => '<div class="sl-r spin"><b>0</b></div>').join('')}</div><div class="sl-line"></div><small class="sl-sub">The winning ticket number is being drawn…</small></div>`;
+  const reels = [...host.querySelectorAll('.sl-r')];
+  const timers = reels.map(r => setInterval(() => { if (!host.isConnected) return; r.firstElementChild.textContent = Math.floor(Math.random() * 10); }, 60));
+  for (let i = 0; i < digits; i++) {
+    await wait(per);
+    if (!host.isConnected) { timers.forEach(clearInterval); return; }
+    clearInterval(timers[i]); const r = reels[i]; r.firstElementChild.textContent = str2[i]; r.classList.remove('spin'); r.classList.add('lock'); Sound.chime(true);
+  }
+  timers.forEach(clearInterval);
+  host.querySelector('.sl-sub').textContent = `Winning number: ${number}`; host.querySelector('.sl').classList.add('done');
+  await wait(500);
+}
+
+// ================= ANIMATED LAST MAN STANDING (auto draw reveal) =================
+// A field of tickets is knocked out round by round until one is left – the winning ticket. Purely a show: the winner was drawn first.
+async function lmsAnim(host, winner, total, seed, dur) {
+  const R = prng((seed || 1) ^ 0x2f6b), n = Math.max(2, Math.min(total || 40, 42)), pool = new Set([winner]);
+  let guard = 0; while (pool.size < n && guard++ < 5000) { const t = 1 + Math.floor(R() * Math.max(n, total || n)); pool.add(t); }
+  const field = [...pool].sort((a, b) => a - b);
+  host.innerHTML = `<div class="la"><div class="la-top"><span>☠️ LAST MAN STANDING</span><b class="la-left">${field.length}</b></div><div class="la-grid">${field.map(t => `<i class="la-c" data-t="${t}">#${t}</i>`).join('')}</div><div class="la-msg">Round 1 coming up…</div></div>`;
+  const chips = new Map([...host.querySelectorAll('.la-c')].map(e => [+e.dataset.t, e])), msg = host.querySelector('.la-msg'), left = host.querySelector('.la-left');
+  let alive = field.filter(t => t !== winner); alive.push(winner);
+  const rounds = Math.max(3, Math.min(6, Math.ceil(Math.log2(field.length)))), step = Math.max(900, (dur - 2500) / rounds);
+  await wait(700);
+  for (let rd = 1; alive.length > 1; rd++) {
+    if (!host.isConnected) return;
+    const kill = rd >= rounds || alive.length <= 3 ? alive.length - 1 : Math.max(1, Math.round(alive.length * 0.45));
+    const victims = alive.filter(t => t !== winner).sort(() => R() - 0.5).slice(0, kill);
+    msg.textContent = `ROUND ${rd} · ${victims.length} out…`; Sound.tick();
+    for (const t of victims) { chips.get(t).classList.add('hit'); }
+    await wait(step * 0.45);
+    for (const t of victims) { const e = chips.get(t); e.classList.remove('hit'); e.classList.add('out'); }
+    alive = alive.filter(t => !victims.includes(t)); left.textContent = alive.length; Sound.chime(false);
+    await wait(step * 0.55);
+  }
+  chips.get(winner).classList.add('win'); msg.textContent = `🏆 Last one standing: #${winner}`; host.querySelector('.la').classList.add('done'); Sound.chime(true);
+  await wait(800);
+}
+
 // ================= SCRATCH CARD =================
 async function scratchReveal(host, w, dur) {
   host.innerHTML = `<div class="sc"><div class="sc-card"><div class="sc-top">🍀 SCRATCH TO REVEAL THE WINNER 🍀</div><div class="sc-area"><div class="sc-under"><small>${esc(w.prize || '')}</small><b>#${w.ticket}</b><span>${esc(w.name || '')}</span><em>${esc(w.town || '')}</em></div><canvas class="sc-foil"></canvas><i class="sc-coin">£</i></div></div></div>`;
@@ -1260,5 +1303,5 @@ async function scratchReveal(host, w, dur) {
   await wait(700);
 }
 
-window.SERGames = { runRace, BankerShow, LmsShow, HiloShow, plinkoDigits, scratchReveal, cardHTML, LABEL, COLORS, gbp, Sound, confetti };
+window.SERGames = { runRace, BankerShow, LmsShow, HiloShow, plinkoDigits, slotsDigits, lmsAnim, scratchReveal, cardHTML, LABEL, COLORS, gbp, Sound, confetti };
 })();
