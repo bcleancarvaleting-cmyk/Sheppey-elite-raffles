@@ -158,10 +158,11 @@
   // =====================================================================================
   // PLINKO – drop one or drop them all. Christmas turns the board into a tree with baubles and presents.
   function Plinko(host, o) {
-    const t = o.theme, dk = decoOf(t), root = o.root, ROWS = 11, BINS = ROWS + 1; host.classList.add('ig-plinko');
+    const t = o.theme, dk = decoOf(t), root = o.root, ROWS = 10, BINS = ROWS + 1; host.classList.add('ig-plinko');
     const { cv, fit } = canvasIn(host, w => Math.round(w * 1.26)); const c = cv.getContext('2d');
     const pr = (o.prizes || []).slice().sort((a, z) => valOf(z) - valOf(a) || a.count - z.count);
-    const bins = Array.from({ length: BINS }, () => null); pr.slice(0, 4).forEach((p, k) => { bins[k] = p; bins[BINS - 1 - k] = p; });
+    // bottom zones alternate win / lose: W L W L W W W L W L W – the best prizes sit on the hard-to-reach edges, the smallest in the middle
+    const bins = Array.from({ length: BINS }, () => null); const WINZ = [0, 10, 2, 8, 4, 6, 5]; if (pr.length) WINZ.forEach((z, k) => { bins[z] = pr[k % pr.length]; });
     let W = fit(), H = cv.clientHeight, balls = [], flash = {}, hits = {}, floats = [], raf = 0, stat = null;
     const geo = () => { const pad = W * 0.05, top = W * (dk === 'xmas' ? 0.17 : 0.11), gap = (W - pad * 2) / BINS, rowH = (H - top - W * 0.2) / ROWS; return { pad, top, gap, rowH }; };
     const peg = (r, k) => { const g = geo(); return { x: W / 2 + (k - (r + 2) / 2) * g.gap, y: g.top + r * g.rowH }; };
@@ -209,10 +210,10 @@
           s.fillStyle = 'rgba(255,255,255,.12)'; s.fillRect(x + 1.5, by + 6, w, 4); s.fillStyle = b ? '#ffd84d' : 'rgba(255,216,77,.35)'; s.fillRect(cx - 1.5, by + 6, 3, bh - 6); s.fillRect(x + 1.5, by + 6 + (bh - 6) * 0.42, w, 3);
           s.beginPath(); s.ellipse(cx - 4, by + 5, 4, 2.6, -0.5, 0, TAU); s.ellipse(cx + 4, by + 5, 4, 2.6, 0.5, 0, TAU); s.fill(); }
         else if (dk === 'spooky') { s.fillStyle = b ? '#1d0f2c' : '#120a1a'; s.beginPath(); s.moveTo(x + 2, by + 8); s.lineTo(x + 2 + w, by + 8); s.quadraticCurveTo(x + 2 + w, by + bh, cx, by + bh); s.quadraticCurveTo(x + 2, by + bh, x + 2, by + 8); s.fill(); s.fillStyle = b ? '#9bff4d' : 'rgba(155,255,77,.15)'; s.fillRect(x + 1, by + 6, w + 2, 3); }
-        else { const gr = s.createLinearGradient(0, by, 0, by + bh); if (b) { gr.addColorStop(0, '#fff2bd'); gr.addColorStop(0.5, '#e8bb45'); gr.addColorStop(1, '#8a6514'); } else { gr.addColorStop(0, '#1a2350'); gr.addColorStop(1, '#0a0f2a'); }
-          s.fillStyle = gr; s.beginPath(); s.roundRect(x + 1.5, by, w, bh, 7); s.fill(); s.strokeStyle = b ? 'rgba(255,255,255,.6)' : 'rgba(255,216,77,.25)'; s.lineWidth = 1; s.stroke();
+        else { const gr = s.createLinearGradient(0, by, 0, by + bh); if (b) { gr.addColorStop(0, '#fff2bd'); gr.addColorStop(0.5, '#e8bb45'); gr.addColorStop(1, '#8a6514'); } else { gr.addColorStop(0, '#3a1224'); gr.addColorStop(1, '#14060f'); }
+          s.fillStyle = gr; s.beginPath(); s.roundRect(x + 1.5, by, w, bh, 7); s.fill(); s.strokeStyle = b ? 'rgba(255,255,255,.6)' : 'rgba(255,70,100,.4)'; s.lineWidth = 1; s.stroke();
           if (dk === 'party' && b) { s.save(); s.beginPath(); s.roundRect(x + 1.5, by, w, bh, 7); s.clip(); s.fillStyle = 'rgba(255,79,163,.25)'; for (let i = -bh; i < w; i += 8) { s.beginPath(); s.moveTo(x + i, by + bh); s.lineTo(x + i + bh, by); s.lineTo(x + i + bh + 4, by); s.lineTo(x + i + 4, by + bh); s.fill(); } s.restore(); } }
-        s.textAlign = 'center'; s.textBaseline = 'middle'; const lc = dk === 'classic' || dk === 'party' ? (b ? '#3a2600' : 'rgba(255,255,255,.35)') : (b ? '#fff' : 'rgba(255,255,255,.35)');
+        s.textAlign = 'center'; s.textBaseline = 'middle'; const lc = dk === 'classic' || dk === 'party' ? (b ? '#3a2600' : '#ff5a78') : (b ? '#fff' : 'rgba(255,255,255,.35)');
         if (b) { const ic = b.icon && !isImg(b.icon) ? b.icon : ''; s.fillStyle = lc; if (ic && g.gap > 22) { s.font = `${Math.min(15, g.gap * 0.5)}px serif`; s.fillText(ic, cx, by + bh * 0.42); s.font = `900 ${Math.min(10, g.gap * 0.32)}px Inter, sans-serif`; s.fillText(short(b), cx, by + bh * 0.78); }
           else { s.font = `900 ${Math.min(12, g.gap * 0.36)}px Inter, sans-serif`; s.fillText(short(b), cx, by + bh * 0.55); } }
         else { s.fillStyle = lc; s.font = `800 ${Math.min(11, g.gap * 0.36)}px Inter`; s.fillText('✕', cx, by + bh * 0.58); } }
@@ -246,7 +247,7 @@
     const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
     function drop(res, fast) { return new Promise(done => {
       const want = res.win ? bins.map((b, k) => b && b.i === res.win.i ? k : -1).filter(k => k >= 0) : bins.map((b, k) => b ? -1 : k).filter(k => k >= 0);
-      const bin = want.length ? pick(want) : Math.floor(BINS / 2);
+      const bin = want.length ? pick(want) : res.win ? pick(bins.map((b, k) => b ? k : -1).filter(k => k >= 0)) : Math.floor(BINS / 2);
       // a path through the pegs with exactly `bin` right-hand bounces lands in that bin
       const steps = shuffle(Array.from({ length: ROWS }, (_, i) => i < bin ? 1 : 0)); const g = geo();
       let col = 0; const cols = [], pts = [{ x: W / 2 + rnd(-3, 3), y: dk === 'xmas' ? g.top - g.rowH * 1.2 : g.top - 30 }];
