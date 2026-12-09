@@ -2538,3 +2538,11 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 @media(max-width:480px){.aw-bar{flex-wrap:wrap}.aw-btn{width:100%}}
 .iwp.open .iwp-t{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
 .iwt{min-width:0;padding:8px 6px}.iwt small{max-width:100%}
+/* instant win tickets: 4 a row, brand colours, green when won */
+.iwp.open .iwp-t{grid-template-columns:repeat(4,1fr)!important;gap:6px;padding:4px 10px 12px}
+.iwp .iwt{min-width:0;padding:8px 2px;border-radius:12px;border:2px solid transparent;background:linear-gradient(160deg,#0d1640,#14092a) padding-box,linear-gradient(135deg,#2f6bff,#8a3dff 40%,#ff2846 75%,#ffc400) border-box;box-shadow:0 0 10px rgba(138,61,255,.18)}
+.iwp .iwt b{font-size:14px;background:linear-gradient(180deg,#fff7c9,#ffc400 55%,#e08a00);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.iwp .iwt small{font-size:9.5px;color:#aab3d8;max-width:100%;padding:0 2px}
+.iwp .iwt.won{background:linear-gradient(160deg,#0b3a22,#07230f) padding-box,linear-gradient(135deg,#22d36b,#9dffc4 50%,#22d36b) border-box;box-shadow:0 0 14px rgba(34,211,107,.45)}
+.iwp .iwt.won b{background:none;-webkit-text-fill-color:#4dffa0;color:#4dffa0;text-decoration:line-through;text-decoration-thickness:2px}
+.iwp .iwt.won small{color:#d9ffe8;font-weight:700}
