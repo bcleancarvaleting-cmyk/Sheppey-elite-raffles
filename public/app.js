@@ -430,7 +430,7 @@ function winCard(w) {
   return `<div class="wcard"><a class="wc-img" href="#comp-${w.compId}" style="${img(w.photo || w.image)}">${w.photo ? '<span class="wc-real">📸 Winner photo</span>' : ''}</a>
     <div class="wc-body"><span class="wc-prize">${esc(w.prize)}</span><b>${esc(w.name)}</b><small>📍 ${esc(w.town || '—')} · #${w.ticket} · ${fd(w.at)}</small>
       ${w.quote ? `<q class="wc-quote">${esc(w.quote)}</q>` : ''}
-      <span class="wc-links">${w.video ? `<a href="${esc(w.video)}" target="_blank" rel="noopener">▶ Watch the draw</a>` : ''}${w.proof ? `<a href="#proof-${w.compId}">🔐 Proof</a>` : ''}</span></div></div>`;
+      <span class="wc-links"><button type="button" class="wc-see" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}">🎯 See result</button>${w.video ? `<a href="${esc(w.video)}" target="_blank" rel="noopener">▶ Watch the draw</a>` : ''}${w.proof ? `<a href="#proof-${w.compId}">🔐 Proof</a>` : ''}</span></div></div>`;
 }
 async function viewResults() {
   clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Live results', '#results']]); setNav('winners');
@@ -463,6 +463,16 @@ async function viewWinners() {
   toTop();
   countUp();
   if ($('#kentMap') && window.KentMap) KentMap.render($('#kentMap'), winMap);
+  $$('[data-seeres]').forEach(bt => bt.onclick = () => seeResult(bt));
+}
+// replays the Plinko draw: the ball drops into the digits 0-9 one at a time to build the winning ticket number
+async function seeResult(bt) {
+  const [compId, ticket, digits, seed] = bt.dataset.seeres.split('|'), G = window.SERGames; if (!G) return;
+  const run = async () => { const host = $('#srHost'); if (!host) return; $('#srOut').innerHTML = ''; $('#srReplay').classList.add('hidden');
+    await G.plinkoDigits(host, +ticket, +digits, +digits * 2600 + 1200, +seed); if (!host.isConnected) return;
+    $('#srOut').innerHTML = `<div class="sd-card"><small>🏆 ${esc(bt.dataset.prize)}</small><div class="sd-tk">Winning ticket #${esc(ticket)}</div><b>${esc(bt.dataset.name)}</b><span>📍 ${esc(bt.dataset.town)}</span></div>`; G.Sound.fanfare(); G.confetti($('#srBox'), 120); $('#srReplay').classList.remove('hidden'); };
+  openDlg(`<div class="seeres" id="srBox"><small class="muted">THE DRAW</small><h3 class="d">Winning number</h3><div id="srHost"></div><div id="srOut"></div><button class="btn ghost block hidden" id="srReplay" style="margin-top:10px">↻ Watch again</button><div style="display:flex;gap:8px;margin-top:8px"><a class="btn ghost" style="flex:1" href="#comp-${compId}" data-close>View competition</a><button class="btn ghost" style="flex:1" data-close>Close</button></div></div>`);
+  $('#srReplay').onclick = run; run();
 }
 function countUp() {
   const els = $$('[data-count]'); if (!els.length) return;
@@ -1194,8 +1204,9 @@ function buyPanel(c, d, maxQ, qty, inBasket) {
   if (c.appOnly && !IS_APP && c.status === 'live') return `<div class="app-only">${segBox(`<div class="ao-in"><img src="icon-192.png" alt=""><b>App-exclusive competition</b><p>This prize can only be entered in the Sheppey Elite app. It's free and takes a few seconds.</p><button class="btn lg block ring-glow" data-install>📲 Download the app</button></div>`, '', 40)}</div>`;
   if (c.eligibility === 'kent' && me && !KENT.has(me.user.address.town)) return `<div class="warn" style="text-align:center">📍 <b>Kent residents only.</b><br>This competition is only open to people living in Kent – your account town is <b>${esc(me.user.address.town)}</b>.</div>`;
   if (c.winners.length) return '';
+  const autoNote = c.autoDraw && ['soldout', 'ended', 'live'].includes(c.status) ? `<div class="auto-note">🤖 <b>Automatic draw</b> – ${c.autoDraw.at && c.status !== 'live' ? `the winner is drawn automatically at <b>${fdt(c.autoDraw.at)}</b>` : `the winner is drawn automatically <b>${c.autoDraw.min} minutes</b> after it sells out or the countdown ends`}. Watch the result on the Winners page.</div>` : '';
   if (c.status === 'scheduled') return `<div class="soon-panel"><b>🚀 Launching ${fdt(c.goLiveAt)}</b><p class="muted" style="margin:0">Tap 🤍 Save and we'll tell you when it's live.</p></div>`;
-  if (c.status !== 'live') return `<div class="good" style="text-align:center">${c.status === 'soldout' ? '🎉 <b>Sold out!</b> The live draw will happen soon – join our Facebook group to watch.' : c.status === 'ended' ? '<b>Entries are closed.</b> The draw will happen soon.' : '<b>This competition has been drawn.</b> See the winners below.'}</div>`;
+  if (c.status !== 'live') return `${autoNote}<div class="good" style="text-align:center">${c.status === 'soldout' ? '🎉 <b>Sold out!</b> The live draw will happen soon – join our Facebook group to watch.' : c.status === 'ended' ? '<b>Entries are closed.</b> The draw will happen soon.' : '<b>This competition has been drawn.</b> See the winners below.'}</div>`;
   if (maxQ <= 0) return `<div class="warn" style="text-align:center">${d.mine ? `You've reached the limit of <b>${c.maxPerPerson}</b> entries for this competition. Good luck!` : `<b>All tickets are reserved – some are waiting for payment.</b><br>Unpaid tickets go back on sale when their time runs out.<button class="btn ${d.waiting ? 'ghost' : 'gold'} block" id="waitBtn" style="margin-top:12px">${d.waiting ? '✅ We’ll tell you – tap to cancel' : '🔔 Notify me if tickets come back'}</button>`}</div>`;
   if (c.ticketMode === 'pick') {
     const quickP = autoChips(c, maxQ);

@@ -111,9 +111,30 @@
     function refreshComp(db, c) {
       if (c.status === 'live') {
         const s = stats(db, c);
-        if (!unl(c) && s.confirmed >= c.totalTickets) c.status = 'soldout';
-        else if (c.endsAt && Date.parse(c.endsAt) <= now()) c.status = 'ended';
+        if (!unl(c) && s.confirmed >= c.totalTickets) { c.status = 'soldout'; c.closedAt = c.closedAt || iso(now()); }
+        else if (c.endsAt && Date.parse(c.endsAt) <= now()) { c.status = 'ended'; c.closedAt = c.closedAt || c.endsAt; }
       }
+    }
+    // ---- automatic draw: runs the reveal by itself N minutes after the competition sells out or its countdown ends ----
+    const AUTO_METHODS = ['plinko', 'wheel', 'reel', 'scratch'];
+    const autoWhen = c => { if (!c.autoDraw || c.autoDrawPaused || !['soldout', 'ended', 'drawing'].includes(c.status)) return null;
+      if (c.autoDrawAt) return Date.parse(c.autoDrawAt);
+      const base = Date.parse(c.closedAt || (c.status === 'ended' && c.endsAt) || '') || now(); return base + (c.autoDrawMin ?? 15) * 60e3; };
+    let autoBusy = false;
+    async function autoDraws(db) {
+      if (autoBusy) return false; autoBusy = true; let dirty = false;
+      try { for (const c of db.comps) {
+        if (!c.autoDraw || c.autoDrawPaused || (c.gameMode && c.gameMode !== 'standard')) continue;
+        if (!['soldout', 'ended', 'drawing'].includes(c.status)) continue;
+        if (!c.autoDrawAt) { c.autoDrawAt = iso(autoWhen(c)); dirty = true; }
+        if (Date.parse(c.autoDrawAt) > now()) continue;
+        const prizes = c.prizes.length ? c.prizes : [c.title]; if ((c.winners || []).length >= prizes.length) continue;
+        const r = await doDraw(db, c, { method: AUTO_METHODS.includes(c.autoDrawMethod) ? c.autoDrawMethod : 'plinko' }, { id: null, email: 'Auto draw' });
+        if (r.status === 200) { c.autoDrawNote = ''; audit(db, null, 'auto draw', `${c.title}: prize ${(c.winners || []).length}/${prizes.length}`, ''); }
+        else c.autoDrawNote = (r.body && r.body.error) || 'Waiting';
+        dirty = true;
+      } } catch (e) { console.error('auto draw', e); } finally { autoBusy = false; }
+      return dirty;
     }
     const weekStart = t => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * DAY; };
     function eliteQualifiers(db, c) {
@@ -252,7 +273,7 @@
       const s = stats(db, c);
       return { id: c.id, title: c.title, description: c.description, image: c.image, category: c.category, type: c.type,
         price: c.price, cashAlt: c.cashAlt, totalTickets: c.totalTickets, maxPerPerson: c.maxPerPerson, quickAdd: c.quickAdd,
-        endsAt: c.endsAt, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
+        endsAt: c.endsAt, autoDraw: c.autoDraw ? { min: c.autoDrawMin ?? 15, paused: !!c.autoDrawPaused, note: c.autoDrawNote || '', at: ['soldout', 'ended', 'drawing'].includes(c.status) && !c.autoDrawPaused ? (c.autoDrawAt || (autoWhen(c) ? iso(autoWhen(c)) : null)) : null } : null, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((P, i) => ({ prize: P.prize, icon: P.icon || '', credit: !!P.credit, count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
         appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, refundCount: c.refundCount || 0, refundPay: c.refundPay === 'cash' ? 'cash' : 'credit', refunds: (c.refunds || []).map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
@@ -733,6 +754,7 @@ ${name} ${phone || ''} ${town || ''}
         quickAdd: [...new Set(quick)].sort((a, c) => a - c).slice(0, 6), endsAt, featured: !!b.featured, prizes,
         bundles: (Array.isArray(b.bundles) ? b.bundles : []).slice(0, 4).map(x => ({ buy: Math.max(1, Math.min(1000, int(x.buy) || 0)), free: Math.max(0, Math.min(1000, int(x.free) || 0)) })).filter(x => x.buy >= 1 && x.free >= 1).sort((a, z) => a.buy - z.buy),
         charityName: str(b.charityName, 80), charityAmount: Math.max(0, int(b.charityAmount) || 0), ticketMode: b.ticketMode === 'pick' ? 'pick' : 'random', eligibility: b.eligibility === 'kent' ? 'kent' : 'all',
+        autoDraw: !!b.autoDraw, autoDrawMin: Math.max(0, Math.min(1440, b.autoDrawMin === undefined || b.autoDrawMin === '' ? 15 : int(b.autoDrawMin))), autoDrawMethod: AUTO_METHODS.includes(b.autoDrawMethod) ? b.autoDrawMethod : 'plinko',
         appOnly: !!b.appOnly, membersOnly: !!b.membersOnly, refundCount: b.type === 'free' ? 0 : Math.max(0, Math.min(500, int(b.refundCount) || 0)), refundPay: b.refundPay === 'cash' ? 'cash' : 'credit', gameMode: ['duck', 'race', 'banker', 'hilo'].includes(b.gameMode) ? b.gameMode : 'standard',
         drawMethod: DRAW_METHODS.includes(b.drawMethod) ? b.drawMethod : (type === 'free' ? 'wheel' : 'number'),
         hiloPlayers: Math.min(10, Math.max(1, int(b.hiloPlayers) || 1)), hiloMax: Math.max(0, int(b.hiloMax) || 0),
@@ -1028,7 +1050,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/winners' && M === 'GET') {
         const list = []; let value = 0;
-        for (const c of db.comps) for (const w of shownWinners(c)) { const v = winValue(c, w); value += v; list.push({ compId: c.id, title: c.title, image: c.image, photo: c.winnerPhoto || '', quote: c.winnerQuote || '', video: c.videoUrl || '', proof: (c.proofs || []).length > 0, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, value: v }); }
+        for (const c of db.comps) for (const w of shownWinners(c)) { const v = winValue(c, w); value += v; list.push({ compId: c.id, title: c.title, image: c.image, photo: c.winnerPhoto || '', quote: c.winnerQuote || '', video: c.videoUrl || '', proof: (c.proofs || []).length > 0, digits: (w.show && w.show.digits) || String(c.totalTickets || w.ticket).length, seed: (w.show && w.show.seed) || (w.ticket * 7919 + 13), auto: w.by === 'Auto draw', prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, value: v }); }
         list.sort((a, b) => b.at.localeCompare(a.at));
         return ok({ list: list.slice(0, 60), map: list.slice(0, 3000).map(w => ({ compId: w.compId, name: w.name, town: w.town, prize: w.prize })), totals: { prizes: list.length, value, instant: db.comps.reduce((n, c) => n + (c.iwTickets || []).filter(wonShown).length, 0) }, instant: db.comps.flatMap(c => (c.iwTickets || []).filter(wonShown).map(x => ({ compId: c.id, title: c.title, image: c.image, prize: c.instant[x.i].prize, ticket: x.ticket, name: x.won.name, town: x.won.town, at: x.won.at }))).sort((a, z) => z.at.localeCompare(a.at)).slice(0, 20) });
       }
@@ -1920,67 +1942,18 @@ ${name} ${phone || ''} ${town || ''}
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
         return ok(entrantPool(db, c));
       }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/autodraw$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
+        const act = str(b.action, 12);
+        if (act === 'now') { if (!['soldout', 'ended', 'drawing'].includes(c.status)) return err(400, 'This competition hasn’t closed yet.'); c.autoDraw = true; c.autoDrawPaused = false; c.autoDrawAt = iso(now()); c.autoDrawNote = ''; log('triggered auto draw now', c.title); }
+        else if (act === 'pause') { c.autoDrawPaused = true; log('paused auto draw', c.title); }
+        else if (act === 'resume') { c.autoDrawPaused = false; c.autoDrawAt = iso(Math.max(now(), autoWhen({ ...c, autoDrawAt: null }) || now())); log('resumed auto draw', c.title); }
+        else return err(400, 'Unknown action.');
+        return ok({ ok: true, autoDrawAt: c.autoDrawAt, paused: !!c.autoDrawPaused });
+      }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/draw$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
-        const prizes = c.prizes.length ? c.prizes : [c.title];
-        c.winners = c.winners || [];
-        if (c.status === 'drawn' || c.winners.length >= prizes.length) return err(400, 'Every prize in this competition has been drawn.');
-        if (!['soldout', 'ended', 'drawing'].includes(c.status)) {
-          if (!b.force) return err(400, 'This competition hasn’t sold out yet.', { needsForce: true });
-          if (c.status !== 'live' && c.status !== 'closed') return err(400, 'This competition can’t be drawn.');
-        }
-        const gmode = c.gameMode || 'standard';
-        if (gmode === 'banker') return err(400, 'Elite Banker competitions are played in the game studio.');
-        if (gmode === 'banker') return err(400, 'Elite Banker is played from the game board.');
-        if (gmode === 'hilo') return err(400, 'Higher or Lower is played from the game board.');
-        if (gmode !== 'standard' && b.method !== 'game') return err(400, 'Use the race start button for this game.');
-        if (gmode === 'standard' && !['number', 'wheel', 'reel', 'plinko', 'scratch', 'race', 'duck', 'marble', 'rocket', 'tower'].includes(b.method)) return err(400, 'Choose how to reveal the winner.');
-        if (c.winners.some(w => (w.race && Date.parse(w.race.endAt) > now()) || (w.show && Date.parse(w.revealAt) > now()))) return err(400, 'Wait for the current reveal to finish.');
-        if (c.game && c.game.kind === 'lms' && c.game.phase === 'running') return err(400, 'Finish the Last Man Standing game first.');
-        { const ub = unpaidBlock(db, c); if (ub) return err(409, ub, { unpaid: true }); }
-        const pool = entrantPool(db, c);
-        if (!pool.tickets.length) return err(400, 'There are no confirmed tickets left to draw from.');
-        let pick, gameRange = null;
-        if (b.method === 'number') {
-          const n = int(b.number);
-          pick = pool.tickets.find(x => x[0] === n);
-          if (pick) { c.proofs = c.proofs || []; c.proofs.push({ n: c.proofs.length + 1, label: `${prizes[c.winners.length]} – Google number`, at: iso(now()), kind: 'manual', count: pool.tickets.length, ticket: n, name: pool.groups[pick[1]].name, note: 'Number generated on Google by the host, live on stream' }); }
-          if (!pick) return err(400, c.winners.some(w => w.ticket === n) ? `Ticket #${n} has already won a prize – generate another number.` : `Ticket #${n} isn’t a confirmed entry – generate another number (1–${c.totalTickets}).`);
-        } else if (b.method === 'race' || b.method === 'duck') {
-          if (pool.tickets.length > 25) return err(400, `A race can have up to 25 entrants – this draw has ${pool.tickets.length} tickets. Choose another reveal.`);
-          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – ${b.method === 'duck' ? 'duck race' : 'race'}`)).pick;
-        } else if (b.method === 'rocket' || b.method === 'tower') {
-          const cap = b.method === 'rocket' ? 150 : 120;
-          if (pool.tickets.length > cap) return err(400, `${b.method === 'rocket' ? 'Rocket Launch' : 'Tower Drop'} takes up to ${cap} tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
-          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – ${b.method === 'rocket' ? 'Rocket Launch' : 'Tower Drop'}`)).pick;
-        } else if (b.method === 'marble') {
-          if (pool.tickets.length > 1000) return err(400, `Marble Run takes up to 1,000 tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
-          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – Marble Run`)).pick;
-        } else if (b.method === 'game') {
-          const ri = c.winners.length, per = Math.ceil(c.totalTickets / (c.races || 1)), lo = ri * per + 1, hi = Math.min(c.totalTickets, (ri + 1) * per);
-          gameRange = pool.tickets.filter(x => x[0] >= lo && x[0] <= hi);
-          if (!gameRange.length) return err(400, `There are no confirmed entries in race ${ri + 1} (tickets ${lo}–${hi}).`);
-          if (c.winners.some(w => w.race && Date.parse(w.race.endAt) > now())) return err(400, 'Wait for the current race to finish.');
-          pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – race ${ri + 1}`)).pick;
-        } else pick = (await provablePick(db, c, pool.tickets, pool, `${prizes[c.winners.length]} – ${({ wheel: 'wheel spin', reel: 'name reveal', plinko: 'Sheppey Drop', scratch: 'scratch card' })[b.method]}`)).pick;
-        const g = pool.groups[pick[1]];
-        const extra = { method: b.method };
-        if (gameRange) {
-          const rmode = b.method === 'game' ? gmode : b.method;
-          const laps = Math.min(5, Math.max(1, int(b.laps) || c.raceLaps || 1)), startAt = now() + 4500, dur = raceDur(rmode, laps);
-          extra.race = { field: gameRange.map(x => x[0]).sort((a, z) => a - z), names: {}, seed: h.randInt(1e9), mode: rmode, laps, startAt: iso(startAt), dur, endAt: iso(startAt + dur + 2500), index: c.winners.length, of: b.method === 'game' ? (c.races || 1) : prizes.length };
-          for (const [t, gi] of gameRange) extra.race.names[t] = { name: pool.groups[gi].name, town: pool.groups[gi].town };
-          extra.revealAt = extra.race.endAt;
-        }
-        if (['wheel', 'number', 'reel', 'plinko', 'scratch'].includes(b.method)) {
-          const startAt = now() + 1500, digits = String(unl(c) ? Math.max(1, ...pool.tickets.map(t => t[0])) : c.totalTickets).length;
-          const dur = { wheel: 8000, number: 6500, reel: 7000, plinko: digits * 2600 + 2200, scratch: 7500 }[b.method];
-          extra.show = { kind: b.method, startAt: iso(startAt), dur, number: ['number', 'plinko'].includes(b.method) ? pick[0] : null, digits, seed: h.randInt(1e9) };
-          extra.revealAt = iso(startAt + dur + 1500);
-        }
-        const w = recordWin(db, c, g, pick[0], extra, admin);
-        log('drew winner', `${c.title} – ${w.prize}: #${w.ticket} ${w.name} (${w.method}${w.method === 'number' ? ' ' + w.ticket : ''})`);
-        return ok({ winner: w, remaining: prizes.length - c.winners.length, status: c.status, pool, serverNow: now() });
+        return await doDraw(db, c, b, admin);
       }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/lms\/(start|next)$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Not found.');
@@ -2592,6 +2565,69 @@ ${name} ${phone || ''} ${town || ''}
     // how a win is paid out automatically: 'cash' (withdrawable), 'credit' (spend-only) or 'none' (arranged by hand)
     const payOf = c => c.prizePay || (c.cashPrize ? 'cash' : 'none');
     const GAME_LABEL = { duck: 'Duck race', race: 'Race Around Sheppey', banker: 'Elite Banker' };
+    // draws the next prize of a competition – used by the admin draw button and by the automatic draw
+    async function doDraw(db, c, b, admin) {
+      const log = (a, d) => audit(db, admin, a, d, '');
+        const prizes = c.prizes.length ? c.prizes : [c.title];
+        c.winners = c.winners || [];
+        if (c.status === 'drawn' || c.winners.length >= prizes.length) return err(400, 'Every prize in this competition has been drawn.');
+        if (!['soldout', 'ended', 'drawing'].includes(c.status)) {
+          if (!b.force) return err(400, 'This competition hasn’t sold out yet.', { needsForce: true });
+          if (c.status !== 'live' && c.status !== 'closed') return err(400, 'This competition can’t be drawn.');
+        }
+        const gmode = c.gameMode || 'standard';
+        if (gmode === 'banker') return err(400, 'Elite Banker competitions are played in the game studio.');
+        if (gmode === 'banker') return err(400, 'Elite Banker is played from the game board.');
+        if (gmode === 'hilo') return err(400, 'Higher or Lower is played from the game board.');
+        if (gmode !== 'standard' && b.method !== 'game') return err(400, 'Use the race start button for this game.');
+        if (gmode === 'standard' && !['number', 'wheel', 'reel', 'plinko', 'scratch', 'race', 'duck', 'marble', 'rocket', 'tower'].includes(b.method)) return err(400, 'Choose how to reveal the winner.');
+        if (c.winners.some(w => (w.race && Date.parse(w.race.endAt) > now()) || (w.show && Date.parse(w.revealAt) > now()))) return err(400, 'Wait for the current reveal to finish.');
+        if (c.game && c.game.kind === 'lms' && c.game.phase === 'running') return err(400, 'Finish the Last Man Standing game first.');
+        { const ub = unpaidBlock(db, c); if (ub) return err(409, ub, { unpaid: true }); }
+        const pool = entrantPool(db, c);
+        if (!pool.tickets.length) return err(400, 'There are no confirmed tickets left to draw from.');
+        let pick, gameRange = null;
+        if (b.method === 'number') {
+          const n = int(b.number);
+          pick = pool.tickets.find(x => x[0] === n);
+          if (pick) { c.proofs = c.proofs || []; c.proofs.push({ n: c.proofs.length + 1, label: `${prizes[c.winners.length]} – Google number`, at: iso(now()), kind: 'manual', count: pool.tickets.length, ticket: n, name: pool.groups[pick[1]].name, note: 'Number generated on Google by the host, live on stream' }); }
+          if (!pick) return err(400, c.winners.some(w => w.ticket === n) ? `Ticket #${n} has already won a prize – generate another number.` : `Ticket #${n} isn’t a confirmed entry – generate another number (1–${c.totalTickets}).`);
+        } else if (b.method === 'race' || b.method === 'duck') {
+          if (pool.tickets.length > 25) return err(400, `A race can have up to 25 entrants – this draw has ${pool.tickets.length} tickets. Choose another reveal.`);
+          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – ${b.method === 'duck' ? 'duck race' : 'race'}`)).pick;
+        } else if (b.method === 'rocket' || b.method === 'tower') {
+          const cap = b.method === 'rocket' ? 150 : 120;
+          if (pool.tickets.length > cap) return err(400, `${b.method === 'rocket' ? 'Rocket Launch' : 'Tower Drop'} takes up to ${cap} tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
+          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – ${b.method === 'rocket' ? 'Rocket Launch' : 'Tower Drop'}`)).pick;
+        } else if (b.method === 'marble') {
+          if (pool.tickets.length > 1000) return err(400, `Marble Run takes up to 1,000 tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
+          gameRange = pool.tickets; pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – Marble Run`)).pick;
+        } else if (b.method === 'game') {
+          const ri = c.winners.length, per = Math.ceil(c.totalTickets / (c.races || 1)), lo = ri * per + 1, hi = Math.min(c.totalTickets, (ri + 1) * per);
+          gameRange = pool.tickets.filter(x => x[0] >= lo && x[0] <= hi);
+          if (!gameRange.length) return err(400, `There are no confirmed entries in race ${ri + 1} (tickets ${lo}–${hi}).`);
+          if (c.winners.some(w => w.race && Date.parse(w.race.endAt) > now())) return err(400, 'Wait for the current race to finish.');
+          pick = (await provablePick(db, c, gameRange, pool, `${prizes[c.winners.length]} – race ${ri + 1}`)).pick;
+        } else pick = (await provablePick(db, c, pool.tickets, pool, `${prizes[c.winners.length]} – ${({ wheel: 'wheel spin', reel: 'name reveal', plinko: 'Sheppey Drop', scratch: 'scratch card' })[b.method]}`)).pick;
+        const g = pool.groups[pick[1]];
+        const extra = { method: b.method };
+        if (gameRange) {
+          const rmode = b.method === 'game' ? gmode : b.method;
+          const laps = Math.min(5, Math.max(1, int(b.laps) || c.raceLaps || 1)), startAt = now() + 4500, dur = raceDur(rmode, laps);
+          extra.race = { field: gameRange.map(x => x[0]).sort((a, z) => a - z), names: {}, seed: h.randInt(1e9), mode: rmode, laps, startAt: iso(startAt), dur, endAt: iso(startAt + dur + 2500), index: c.winners.length, of: b.method === 'game' ? (c.races || 1) : prizes.length };
+          for (const [t, gi] of gameRange) extra.race.names[t] = { name: pool.groups[gi].name, town: pool.groups[gi].town };
+          extra.revealAt = extra.race.endAt;
+        }
+        if (['wheel', 'number', 'reel', 'plinko', 'scratch'].includes(b.method)) {
+          const startAt = now() + 1500, digits = String(unl(c) ? Math.max(1, ...pool.tickets.map(t => t[0])) : c.totalTickets).length;
+          const dur = { wheel: 8000, number: 6500, reel: 7000, plinko: digits * 2600 + 2200, scratch: 7500 }[b.method];
+          extra.show = { kind: b.method, startAt: iso(startAt), dur, number: ['number', 'plinko'].includes(b.method) ? pick[0] : null, digits, seed: h.randInt(1e9) };
+          extra.revealAt = iso(startAt + dur + 1500);
+        }
+        const w = recordWin(db, c, g, pick[0], extra, admin);
+        log('drew winner', `${c.title} – ${w.prize}: #${w.ticket} ${w.name} (${w.method}${w.method === 'number' ? ' ' + w.ticket : ''})`);
+        return ok({ winner: w, remaining: prizes.length - c.winners.length, status: c.status, pool, serverNow: now() });
+    }
     function recordWin(db, c, g, ticket, extra, admin) {
       const prizes = c.prizes.length ? c.prizes : [c.title];
       const idx = c.winners.length;
@@ -2956,7 +2992,7 @@ ${name} ${phone || ''} ${town || ''}
       return { groups, tickets, total: c.totalTickets };
     }
 
-    return { handle, housekeeping, dashboard, compLeft: (db, c) => unl(c) ? null : stats(db, c).available };
+    return { handle, housekeeping, autoDraws, dashboard, compLeft: (db, c) => unl(c) ? null : stats(db, c).available };
   }
 
   return { createApp, emptyDb, DEFAULT_SETTINGS };
