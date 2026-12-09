@@ -261,6 +261,70 @@ async function postalDialog() {
 const ogLeft = c => c.unlimited ? null : c.available;
 const ogSig = c => { const l = ogLeft(c), b = l == null ? 'u' : l <= 25 ? 'l' + l : 'p' + Math.round((c.pct || 0) / 10); return [c.status, c.title, c.price, c.type, c.image, c.endsAt || '', l === 0 && c.pending > 0 ? 'po' : '', b, 'v2'].join('|'); };
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+// ---- prize picture maker: type "£10 Cash" and we draw a branded image for it ----
+async function makePrizeImage(text, style) {
+  const S = 1000, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
+  try { await document.fonts.load('400 120px "Russo One"'); } catch { }
+  const raw = String(text || '').trim() || 'Prize';
+  const m = /£\s?([\d,]+(?:\.\d+)?)\s*(k)?/i.exec(raw); let amt = m ? parseFloat(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1) : 0;
+  const st = style && style !== 'auto' ? style : /credit/i.test(raw) ? 'credit' : /tickets?\b/i.test(raw) ? 'tickets' : (m && !/[a-z]{4,}/i.test(raw.replace(m[0], '').replace(/cash|credit|prize|win|bank|transfer/gi, ''))) || /cash/i.test(raw) ? 'cash' : 'gift';
+  const tk = st === 'tickets' ? /^\s*([\d,]+)/.exec(raw) : null, big = tk ? tk[1] : m ? '£' + (amt % 1 ? amt.toFixed(2) : amt.toLocaleString('en-GB')) : raw.replace(/\s*\b(cash|credit)\b\s*/i, ' ').trim();
+  const sub = st === 'cash' ? 'CASH' : st === 'credit' ? 'SITE CREDIT' : st === 'tickets' ? (tk ? raw.replace(/^\s*[\d,]+\s*/, '').toUpperCase() || 'TICKETS' : '') : (m ? raw.replace(m[0], '').trim().toUpperCase() : '');
+  const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
+  // backdrop
+  let g = x.createLinearGradient(0, 0, S, S); g.addColorStop(0, '#0b1440'); g.addColorStop(.55, '#12082e'); g.addColorStop(1, '#2a0a1a'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const glow = (gx, gy, r, c0) => { const q = x.createRadialGradient(gx, gy, 0, gx, gy, r); q.addColorStop(0, c0); q.addColorStop(1, 'transparent'); x.fillStyle = q; x.fillRect(0, 0, S, S); };
+  glow(200, 150, 520, 'rgba(47,107,255,.45)'); glow(820, 260, 480, 'rgba(255,40,70,.32)'); glow(500, 470, 380, 'rgba(255,196,0,.28)');
+  x.save(); x.translate(500, 460); for (let i = 0; i < 18; i++) { x.rotate(Math.PI / 9); const r = x.createLinearGradient(0, 0, 700, 0); r.addColorStop(0, 'rgba(255,230,150,.10)'); r.addColorStop(1, 'transparent'); x.fillStyle = r; x.beginPath(); x.moveTo(0, 0); x.lineTo(700, -34); x.lineTo(700, 34); x.fill(); } x.restore();
+  let seed = 7 + Math.round(amt) + raw.length * 13; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) { const px = R() * S, py = R() * S * .8, r = 1 + R() * 3.2; x.fillStyle = `rgba(255,${200 + R() * 55 | 0},120,${.25 + R() * .6})`; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); }
+  // hero art
+  const note = (cx, cy, w, h, rot, c1, c2, label) => {
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 40; x.shadowOffsetY = 18;
+    const ng = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); ng.addColorStop(0, c1); ng.addColorStop(1, c2); x.fillStyle = ng; rr(-w / 2, -h / 2, w, h, 16); x.fill(); x.shadowColor = 'transparent';
+    x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 4; rr(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 10); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 2; for (let i = 1; i < 7; i++) { x.beginPath(); x.ellipse(0, 0, w * .09 * i, h * .075 * i, 0, 0, 7); x.stroke(); }
+    x.fillStyle = 'rgba(255,255,255,.2)'; x.beginPath(); x.ellipse(0, 0, h * .3, h * .3, 0, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `400 ${h * .34}px "Russo One",Impact`; x.fillText(label, 0, 4);
+    x.font = `400 ${h * .14}px "Russo One",Impact`; x.textAlign = 'left'; x.fillText(label, -w / 2 + 28, -h / 2 + 38); x.textAlign = 'right'; x.fillText(label, w / 2 - 28, h / 2 - 36);
+    const sh = x.createLinearGradient(-w / 2, 0, w / 2, 0); sh.addColorStop(.3, 'transparent'); sh.addColorStop(.5, 'rgba(255,255,255,.28)'); sh.addColorStop(.7, 'transparent'); x.fillStyle = sh; rr(-w / 2, -h / 2, w, h, 16); x.fill(); x.restore(); };
+  const coin = (cx, cy, r) => { x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 20; x.shadowOffsetY = 8; const q = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); q.addColorStop(0, '#fff2b0'); q.addColorStop(.5, '#ffc400'); q.addColorStop(1, '#a86a00'); x.fillStyle = q; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(120,70,0,.6)'; x.lineWidth = 5; x.beginPath(); x.arc(cx, cy, r * .78, 0, 7); x.stroke(); x.fillStyle = '#8a5200'; x.font = `400 ${r * 1.1}px "Russo One",Impact`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('£', cx, cy + 3); x.restore(); };
+  const NOTE = a => a >= 50 ? ['#e0314b', '#7a0f26', '£50'] : a >= 20 ? ['#8a4dd0', '#3a1b78', '£20'] : a >= 10 ? ['#ff9a3d', '#b2480a', '£10'] : ['#3ec7b9', '#117a78', '£5'];
+  if (st === 'cash') {
+    const [c1, c2, lb] = NOTE(amt || 10), n = amt >= 500 ? 5 : amt >= 100 ? 4 : 3;
+    for (let i = 0; i < n; i++) { const t = i - (n - 1) / 2; note(500 + t * 120, 330 + Math.abs(t) * 22, 560, 270, t * .16, c1, c2, lb); }
+    coin(220, 520, 62); coin(790, 540, 52); coin(700, 600, 40);
+  } else if (st === 'credit') {
+    x.save(); x.translate(500, 340); x.rotate(-.08); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 40; x.shadowOffsetY = 20; const cg = x.createLinearGradient(-300, -190, 300, 190); cg.addColorStop(0, '#2f6bff'); cg.addColorStop(.5, '#8a3dff'); cg.addColorStop(1, '#ff2846'); x.fillStyle = cg; rr(-310, -190, 620, 380, 34); x.fill(); x.shadowColor = 'transparent';
+    x.fillStyle = 'rgba(255,255,255,.18)'; rr(-310, -90, 620, 70, 0); x.fill(); x.fillStyle = '#ffd34d'; rr(-250, -150, 90, 68, 12); x.fill(); x.fillStyle = '#fff'; x.font = '400 40px "Russo One",Impact'; x.textAlign = 'left'; x.fillText('SHEPPEY ELITE', -250, 120); x.textAlign = 'right'; x.font = '400 34px "Russo One",Impact'; x.fillText('CREDIT', 270, 150); x.restore(); coin(250, 560, 60); coin(780, 560, 48);
+  } else if (st === 'tickets') {
+    for (let i = 0; i < 3; i++) { x.save(); x.translate(500 + (i - 1) * 60, 320 + Math.abs(i - 1) * 20); x.rotate((i - 1) * .2); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 30; x.shadowOffsetY = 14; const tg = x.createLinearGradient(-280, 0, 280, 0); tg.addColorStop(0, '#2f6bff'); tg.addColorStop(1, '#ff2846'); x.fillStyle = tg; rr(-280, -110, 560, 220, 24); x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(255,255,255,.6)'; x.setLineDash([12, 12]); x.lineWidth = 4; x.beginPath(); x.moveTo(160, -90); x.lineTo(160, 90); x.stroke(); x.setLineDash([]); x.fillStyle = '#fff'; x.font = '400 64px "Russo One",Impact'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ENTRY', -50, 4); x.fillStyle = '#ffd34d'; x.font = '400 54px "Russo One",Impact'; x.fillText('🎟️', 220, 4); x.restore(); }
+  } else {
+    x.save(); x.shadowColor = 'rgba(255,196,0,.7)'; x.shadowBlur = 80; x.font = '300px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🏆', 500, 340); x.restore(); coin(240, 520, 56); coin(780, 540, 50);
+  }
+  // headline text
+  const fit = (t, max, size) => { x.font = `400 ${size}px "Russo One",Impact`; while (x.measureText(t).width > max && size > 40) { size -= 4; x.font = `400 ${size}px "Russo One",Impact`; } return size; };
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  const size = fit(big, 860, 230), tg2 = x.createLinearGradient(0, 800 - size * .85, 0, 800); tg2.addColorStop(0, '#fff7c9'); tg2.addColorStop(.45, '#ffc400'); tg2.addColorStop(1, '#b36b00');
+  x.save(); x.font = `400 ${size}px "Russo One",Impact`; x.shadowColor = 'rgba(255,170,0,.55)'; x.shadowBlur = 40; x.lineWidth = 10; x.strokeStyle = 'rgba(60,20,0,.85)'; x.lineJoin = 'round'; x.strokeText(big, 500, 800); x.fillStyle = tg2; x.fillText(big, 500, 800); x.restore();
+  if (sub) { x.font = '400 70px "Russo One",Impact'; x.letterSpacing = '14px'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 16; const ss = fit(sub, 860, 70); x.font = `400 ${ss}px "Russo One",Impact`; x.fillText(sub, 500, 800 + ss + 22); x.shadowBlur = 0; x.letterSpacing = '0px'; }
+  // brand frame + footer
+  const fg = x.createLinearGradient(0, 0, S, S); fg.addColorStop(0, '#2f6bff'); fg.addColorStop(.45, '#8a3dff'); fg.addColorStop(.75, '#ff2846'); fg.addColorStop(1, '#ffc400'); x.lineWidth = 12; x.strokeStyle = fg; rr(14, 14, S - 28, S - 28, 36); x.stroke();
+  x.font = '400 26px "Russo One",Impact'; x.letterSpacing = '6px'; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('SHEPPEY ELITE RAFFLES', 500, 968); x.letterSpacing = '0px';
+  return cv;
+}
+function prizeImageDlg() {
+  const seed = ($('#fTitle').value || '').trim();
+  openDlg(`<h3 class="d">✨ Create a prize picture</h3><p class="muted" style="margin:0 0 10px">Type the prize and we'll draw a branded picture for it – e.g. <b>£10 Cash</b>, <b>£50 Credit</b>, <b>10 Tickets</b>.</p>
+  <label>Prize</label><input id="piTxt" value="${esc(seed)}" placeholder="£10 Cash" maxlength="60">
+  <label style="margin-top:8px">Style</label><select id="piSt">${[['auto', 'Automatic'], ['cash', '💷 Cash notes'], ['credit', '💳 Site credit card'], ['tickets', '🎟️ Tickets'], ['gift', '🏆 Trophy / other']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+  <div style="margin:12px 0;text-align:center"><canvas id="piCv" style="width:100%;max-width:360px;border-radius:18px;background:#0b1230"></canvas></div>
+  <div style="display:flex;gap:8px"><button class="btn ghost" id="piX" style="flex:1">Cancel</button><button class="btn" id="piUse" style="flex:2">✅ Use this picture</button></div>`);
+  let busy = 0, again = false;
+  const draw = async () => { if (busy) { again = true; return; } busy = 1; try { const cv = await makePrizeImage($('#piTxt').value, $('#piSt').value), o = $('#piCv'); o.width = o.height = 720; o.getContext('2d').drawImage(cv, 0, 0, 720, 720); } catch (e) { toast(e.message); } busy = 0; if (again) { again = false; draw(); } };
+  $('#piTxt').oninput = draw; $('#piSt').onchange = draw; $('#piX').onclick = () => dlg().close(); draw();
+  $('#piUse').onclick = async () => { $('#piUse').disabled = true; try { const cv = await makePrizeImage($('#piTxt').value, $('#piSt').value), r = await api('/api/admin/upload', { dataUrl: cv.toDataURL('image/jpeg', .9) }); $('#fImgUrl').value = r.url; $('#imgPrev').style.backgroundImage = `url('${r.url}')`; $('#imgPrev').textContent = ''; dlg().close(); toast('Picture added – save the competition to keep it'); } catch (e) { toast(e.message); $('#piUse').disabled = false; } };
+}
 async function drawOg(c) {
   const W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
   try { await document.fonts.load('400 60px "Russo One"'); } catch { }
@@ -546,7 +610,7 @@ async function vCompEdit(id, dupOf) {
   ${id === 'new' ? '' : '<div id="cStats" style="max-width:980px"></div>'}
   <form class="card" id="cf" style="max-width:980px"><div class="formgrid">
     <div class="full"><label>Competition name</label><input id="fTitle" value="${esc(c.title)}" required maxlength="120" placeholder="e.g. TAG Heuer Aquaracer"></div>
-    <div><label>Picture</label><div class="imgdrop"><div class="th" id="imgPrev" style="${img(c.image)}">${c.image ? '' : 'No image'}</div><div><input type="file" id="fImg" accept="image/jpeg,image/png,image/webp"><div class="hint">Square images look best (at least 800×800). JPG, PNG or WebP, max 5 MB.</div></div></div><input type="hidden" id="fImgUrl" value="${esc(c.image || '')}"></div>
+    <div><label>Picture</label><div class="imgdrop"><div class="th" id="imgPrev" style="${img(c.image)}">${c.image ? '' : 'No image'}</div><div><input type="file" id="fImg" accept="image/jpeg,image/png,image/webp"><div class="hint">Square images look best (at least 800×800). JPG, PNG or WebP, max 5 MB.</div><button type="button" class="btn sm" id="piBtn" style="margin-top:8px">✨ Create picture from text</button></div></div><input type="hidden" id="fImgUrl" value="${esc(c.image || '')}"></div>
     <div><label>Description</label><textarea id="fDesc" rows="9" maxlength="5000">${esc(c.description)}</textarea></div>
     <div class="full win-n"><label>🏆 How many winners?</label><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="wnMinus">−</button><input id="fWinN" type="number" min="1" max="50" style="width:90px;text-align:center;font-weight:800"><button type="button" class="btn ghost sm" id="wnPlus">+</button>
       <input id="fWinSame" placeholder="Same prize for each new winner, e.g. £100 Cash" style="flex:1;min-width:200px"></div><div class="hint">Set the number and the prize list below updates – one line per winner. You can still type a different prize on any line.</div></div>
@@ -646,6 +710,7 @@ async function vCompEdit(id, dupOf) {
   $$('[data-iwup]').forEach(inp => inp.onchange = async e => { const f = e.target.files[0]; if (!f) return; const ic = $(`[data-iwi="${inp.dataset.iwup}"]`);
     try { const dataUrl = await shrink(f, 160); const r = await api('/api/admin/upload', { dataUrl }); ic.dataset.img = r.url; ic.value = ''; ic.style.backgroundImage = `url('${r.url}')`; toast('Icon uploaded'); } catch (er) { toast(er.message); } });
   $$('[data-iwi]').forEach(ic => ic.addEventListener('input', () => { ic.dataset.img = ''; ic.style.backgroundImage = ''; }));
+  $('#piBtn').onclick = prizeImageDlg;
   $('#fImg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const dataUrl = await shrink(f); const r = await api('/api/admin/upload', { dataUrl }); $('#fImgUrl').value = r.url; $('#imgPrev').style.backgroundImage = `url('${r.url}')`; $('#imgPrev').textContent = ''; }
