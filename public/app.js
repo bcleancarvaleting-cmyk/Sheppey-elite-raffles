@@ -263,12 +263,12 @@ const TYPE_TAG = { draw: '🎟️ Prize draw', game: '🎮 Live game', instant: 
 function card(c) {
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
   return `<a class="ccard ${gs ? 'is-game' : ''}" href="#comp-${c.id}">
-    <div class="img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
+    <div class="img ${(c.bundles || []).length && c.status === 'live' ? 'has-offer' : ''}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
       ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : `<span class="cat ${free ? 'free' : ''}">${esc(free ? 'Free draw' : c.category)}</span>`}
-      ${(c.bundles || []).length && c.status === 'live' ? `<span class="cat offer">Buy ${c.bundles[0].buy} <em>+${c.bundles[0].free} free</em></span>` : ''}
+      ${(c.bundles || []).length && c.status === 'live' ? `<span class="offer-bar">🎁 OFFER ON · BUY ${c.bundles[0].buy} <b>+${c.bundles[0].free} FREE</b></span>` : ''}
     </div>
     <div class="body">
-      ${(() => { const t = [`<span class="ct ty ty-${compType(c)}">${TYPE_TAG[compType(c)]}</span>`, c.eligibility === 'kent' ? '<span class="ct kent">📍 Kent only</span>' : '', c.appOnly ? '<span class="ct app">📱 App exclusive</span>' : '', c.membersOnly ? `<span class="ct club">👑 ${esc(site.club?.name || 'Elite Club')} only</span>` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `<span class="ct lucky">🍀 ${c.refundCount} win money back</span>` : '', (c.prizes || []).length > 1 && c.status !== 'drawn' ? `<span class="ct wn">🏆 ${c.prizes.length} winners</span>` : ''].join(''); return t ? `<div class="ctags">${t}</div>` : ''; })()}
+      ${(() => { const tyk = compType(c) === 'instant' ? (free ? 'free' : game ? 'game' : 'draw') : compType(c), t = [`<span class="ct ty ty-${tyk}">${TYPE_TAG[tyk]}</span>`, c.eligibility === 'kent' ? '<span class="ct kent">📍 Kent only</span>' : '', c.appOnly ? '<span class="ct app">📱 App exclusive</span>' : '', c.membersOnly ? `<span class="ct club">👑 ${esc(site.club?.name || 'Elite Club')} only</span>` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `<span class="ct lucky">🍀 ${c.refundCount} win money back</span>` : '', (c.prizes || []).length > 1 && c.status !== 'drawn' ? `<span class="ct wn">🏆 ${c.prizes.length} winners</span>` : ''].join(''); return t ? `<div class="ctags">${t}</div>` : ''; })()}
       ${c.status === 'live' ? iwLine(c.instant, { card: true }) : ''}
       <h3>${esc(c.title)}</h3>
       ${c.endsAt && c.status === 'live' ? cdHTML(c.endsAt) : ''}

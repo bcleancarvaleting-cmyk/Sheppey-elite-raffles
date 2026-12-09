@@ -2484,3 +2484,8 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .of-badge{position:absolute;top:-11px;right:14px;font:400 11px "Russo One",Inter;font-style:normal;letter-spacing:.06em;padding:4px 10px;border-radius:99px;color:#1a1000;background:linear-gradient(135deg,#fff2b0,#ffc400 50%,#e08a00);box-shadow:0 0 14px rgba(255,196,0,.55)}
 .of-or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:#8f9bc9;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .of-or::before,.of-or::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(138,150,220,.4),transparent)}
+/* offer banner across the top of the card image */
+.ccard .offer-bar{position:absolute;top:0;left:0;right:0;z-index:4;text-align:center;padding:5px 8px;font:400 10.5px/1.2 "Russo One",Inter;letter-spacing:.07em;white-space:nowrap;color:#1a1000;background:linear-gradient(90deg,#d98200,#ffc400 50%,#d98200);box-shadow:0 2px 12px rgba(255,196,0,.45)}
+.ccard .offer-bar b{font-weight:400;color:#7a0a1a}
+.ccard .has-offer .cat,.ccard .has-offer .game-tag{top:34px}
+@media (max-width:560px){.ccard .offer-bar{font-size:8.5px;padding:4px 4px;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis}.ccard .has-offer .cat,.ccard .has-offer .game-tag{top:28px}}
