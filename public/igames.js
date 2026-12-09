@@ -570,15 +570,27 @@
   // =====================================================================================
   // NEW GAMES: Mystery Boxes, Balloon Pop, Match 3 cards, Dice Roll, Coin Flip
   const decoyPool = (t, o) => [...(o.prizes || []).map(p => p.icon).filter(Boolean), ...String(t.fill || '🍒,🍋,🔔,⭐').split(',').map(s => s.trim()).filter(Boolean)];
+  // casino cabinet shared by the new games: marquee header, gold-bezel velvet playfield, LED readouts, prize table
+  function frame(host, o, playHTML, hint) {
+    const t = o.theme, prizes = o.prizes || [], top = topPrize(prizes);
+    const cab = put(host, `<div class="sl-cab ign-cab"><div class="sl-top"><div class="sl-title">${esc(t.title || 'INSTANT WINS')}</div>${top ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
+      <div class="ign-felt"><i class="ign-spot"></i><div class="ign-msg">${hint}</div><div class="ign-play">${playHTML}</div></div>
+      <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
+      ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b>${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
+    const tk = cab.querySelector('.ign-tk'), wn = cab.querySelector('.ign-wn');
+    return { cab, play: cab.querySelector('.ign-play'), msg: cab.querySelector('.ign-msg'),
+      start(r) { tk.textContent = '#' + r.ticket; wn.textContent = '£0'; cab.classList.remove('won'); },
+      end(r) { if (r.win) { const P = prizes.find(x => x.i === r.win.i); wn.textContent = P && P.cash ? gbp(P.cash) : '🏆'; cab.classList.add('won'); } } };
+  }
   // shared "wrap" + finish helpers: single play = animated + celebration, several = quick auto-play + round-up
   function finishAll(R, t, o, root, one) { return (async () => { if (R.length === 1) { const r = await one(R[0], false); await celebrate(root, t, r, o.prizes); return; }
     for (const r of R.slice(0, 12)) { const x = await one(r, true); if (x.win) { Snd.coin(); buzz(25); } } await summary(root, t, R); })(); }
   function Picker(host, o, cfg) { // pick one of N things – the result is already decided, the others are just for show
     const t = o.theme, root = o.root; host.classList.add('ig-pick', 'ig-' + cfg.cls);
-    const box = put(host, `<div class="ign-wrap"><div class="ign-msg">${cfg.hint}</div><div class="ign-row n${cfg.n} ${cfg.cls}"></div></div>`), row = box.querySelector('.ign-row'), msg = box.querySelector('.ign-msg');
+    const F = frame(host, o, `<div class="ign-row n${cfg.n} ${cfg.cls}"></div>`, cfg.hint), row = F.play.firstChild, msg = F.msg;
     async function one(r, fast) {
       row.innerHTML = Array.from({ length: cfg.n }, (_, i) => `<button type="button" class="ign-it" style="--i:${i}" aria-label="${cfg.noun} ${i + 1}"><span class="ign-in"></span><span class="ign-shell">${cfg.shell(t)}</span></button>`).join('');
-      const its = [...row.children]; msg.textContent = fast ? '' : cfg.hint; msg.className = 'ign-msg';
+      F.start(r); const its = [...row.children]; msg.textContent = fast ? '' : cfg.hint; msg.className = 'ign-msg';
       let k; if (fast) { await sleep(120); k = rint(0, cfg.n - 1); } else k = await new Promise(res => { its.forEach((b, i) => b.onclick = () => res(i)); });
       its.forEach(b => { b.onclick = null; b.disabled = true; }); const pk = its[k], dp = shuffle(decoyPool(t, o).slice());
       pk.querySelector('.ign-in').innerHTML = r.win ? iconHTML(r.win.icon, 'big') : `<span class="ign-x">💨</span>`;
@@ -586,7 +598,7 @@
       await sleep(fast ? 220 : 650);
       its.forEach((b, i) => { if (i === k) return; b.querySelector('.ign-in').innerHTML = iconHTML(dp[i % dp.length] || '⭐', 'big'); b.classList.add('pop', 'dim'); });
       if (r.win) { pk.classList.add('won'); msg.textContent = winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'Not this time'; msg.className = 'ign-msg lose'; }
-      await sleep(fast ? 350 : 500); return r;
+      F.end(r); await sleep(fast ? 350 : 500); return r;
     }
     return { mode: 'spin', labels: cfg.labels, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
@@ -597,18 +609,18 @@
 
   function Cards(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-cards');
-    const box = put(host, `<div class="ign-wrap"><div class="ign-msg">Flip all 3 cards – match them to win</div><div class="ign-row n3 cards"></div></div>`), row = box.querySelector('.ign-row'), msg = box.querySelector('.ign-msg');
+    const F = frame(host, o, `<div class="ign-row n3 cards"></div>`, 'Flip all 3 cards – match them to win'), row = F.play.firstChild, msg = F.msg;
     async function one(r, fast) {
       const pool = decoyPool(t, o), w = r.win && r.win.icon; let faces;
       if (w) faces = [w, w, w]; else { const a = pick(pool), b = pick(pool.filter(x => x !== a).concat(['⭐'])); faces = shuffle(Math.random() < 0.6 ? [a, a, b === a ? '💎' : b] : [a, b === a ? '💎' : b, pick(pool.filter(x => x !== a && x !== b).concat(['🍀']))]); if (faces[0] === faces[1] && faces[1] === faces[2]) faces[2] = '🍀'; }
       row.innerHTML = faces.map((f, i) => `<button type="button" class="ign-card" style="--i:${i}"><span class="ign-back"><b>?</b></span><span class="ign-face">${iconHTML(f, 'big')}</span></button>`).join('');
-      const its = [...row.children]; let n = 0; msg.textContent = fast ? '' : 'Flip all 3 cards – match them to win'; msg.className = 'ign-msg';
+      F.start(r); const its = [...row.children]; let n = 0; msg.textContent = fast ? '' : 'Flip all 3 cards – match them to win'; msg.className = 'ign-msg';
       const flip = async b => { if (b.classList.contains('up')) return; b.classList.add('up'); n++; Snd.tick(); buzz(10); const up = faces.filter((_, i) => its[i].classList.contains('up'));
         if (n === 2 && up[0] === up[1] && !fast) { msg.textContent = 'TWO MATCHING… 👀'; msg.className = 'ign-msg hot'; Snd.antic(0.6); } };
       if (fast) { await sleep(100); for (const b of its) { await sleep(140); flip(b); } } else await new Promise(res => its.forEach(b => b.onclick = async () => { await flip(b); if (n >= 3) res(); }));
       its.forEach(b => b.disabled = true); await sleep(fast ? 250 : 500);
       if (r.win) { its.forEach(b => b.classList.add('won')); msg.textContent = 'MATCH! ' + winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'No match this time'; msg.className = 'ign-msg lose'; }
-      await sleep(fast ? 350 : 500); return r;
+      F.end(r); await sleep(fast ? 350 : 500); return r;
     }
     return { mode: 'spin', labels: { one: '🃏 Deal a hand', all: '🃏 Deal all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
@@ -617,31 +629,31 @@
   const dieHTML = n => `<div class="ign-die">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'p' : ''}"></i>`).join('')}</div>`;
   function Dice(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-dice');
-    const box = put(host, `<div class="ign-wrap"><div class="ign-msg">Roll a double to win!</div><button type="button" class="ign-dice"><span>${dieHTML(5)}</span><span>${dieHTML(2)}</span></button></div>`), msg = box.querySelector('.ign-msg'), btn = box.querySelector('.ign-dice');
+    const F = frame(host, o, `<button type="button" class="ign-dice"><span>${dieHTML(5)}</span><span>${dieHTML(2)}</span></button>`, 'Roll a double to win!'), msg = F.msg, btn = F.play.firstChild;
     async function one(r, fast) {
-      const d = rint(1, 6), a = d, b = r.win ? d : pick([1, 2, 3, 4, 5, 6].filter(x => x !== d)); msg.textContent = fast ? '' : 'Tap the dice to roll!'; msg.className = 'ign-msg'; btn.disabled = false; btn.classList.remove('won');
+      const d = rint(1, 6), a = d, b = r.win ? d : pick([1, 2, 3, 4, 5, 6].filter(x => x !== d)); F.start(r); msg.textContent = fast ? '' : 'Tap the dice to roll!'; msg.className = 'ign-msg'; btn.disabled = false; btn.classList.remove('won');
       if (!fast) await new Promise(res => { btn.onclick = res; }); btn.onclick = null; btn.disabled = true;
       const [s1, s2] = btn.children; btn.classList.add('roll'); Snd.whoosh(); const T = fast ? 600 : 1300, t0 = performance.now();
       while (performance.now() - t0 < T) { s1.innerHTML = dieHTML(rint(1, 6)); s2.innerHTML = dieHTML(rint(1, 6)); if (!fast) Snd.tick(); await sleep(fast ? 90 : 110); }
       s1.innerHTML = dieHTML(a); s2.innerHTML = dieHTML(b); btn.classList.remove('roll'); btn.classList.add('land'); Snd.thud(); buzz(20); setTimeout(() => btn.classList.remove('land'), 400); await sleep(fast ? 200 : 450);
       if (r.win) { btn.classList.add('won'); msg.textContent = `DOUBLE ${d}! ${winText(r.win)}`; msg.className = 'ign-msg win'; } else { msg.textContent = `${a} and ${b} – ${t.lose || 'not a double'}`; msg.className = 'ign-msg lose'; }
-      await sleep(fast ? 350 : 500); return r;
+      F.end(r); await sleep(fast ? 350 : 500); return r;
     }
     return { mode: 'spin', labels: { one: '🎲 Roll the dice', all: '🎲 Roll all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
 
   function Coin(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-coin'); let ang = 0;
-    const box = put(host, `<div class="ign-wrap"><div class="ign-msg">Call it – heads or tails?</div><div class="ign-coinwrap"><div class="ign-coin"><span class="h"><b>★</b><small>HEADS</small></span><span class="tl"><b>£</b><small>TAILS</small></span></div></div><div class="ign-call"><button type="button" data-c="0">HEADS</button><button type="button" data-c="1">TAILS</button></div></div>`);
-    const msg = box.querySelector('.ign-msg'), coin = box.querySelector('.ign-coin'), calls = [...box.querySelectorAll('.ign-call button')];
+    const F = frame(host, o, `<div class="ign-coinwrap"><div class="ign-coin"><span class="h"><b>★</b><small>HEADS</small></span><span class="tl"><b>£</b><small>TAILS</small></span></div></div><div class="ign-call"><button type="button" data-c="0">HEADS</button><button type="button" data-c="1">TAILS</button></div>`, 'Call it – heads or tails?');
+    const msg = F.msg, coin = F.play.querySelector('.ign-coin'), calls = [...F.play.querySelectorAll('.ign-call button')];
     async function one(r, fast) {
-      msg.textContent = fast ? '' : 'Call it – heads or tails?'; msg.className = 'ign-msg'; calls.forEach(b => { b.disabled = false; b.classList.remove('on'); });
+      F.start(r); msg.textContent = fast ? '' : 'Call it – heads or tails?'; msg.className = 'ign-msg'; calls.forEach(b => { b.disabled = false; b.classList.remove('on'); });
       const c = fast ? rint(0, 1) : await new Promise(res => calls.forEach(b => b.onclick = () => res(+b.dataset.c)));
       calls.forEach(b => { b.onclick = null; b.disabled = true; }); calls[c].classList.add('on'); const land = r.win ? c : 1 - c;
       const base = Math.ceil(ang / 360) * 360; ang = base + 360 * (fast ? 3 : 5) + (land ? 180 : 0); coin.style.transition = `transform ${fast ? 0.9 : 2}s cubic-bezier(.2,.7,.25,1)`; coin.style.transform = `rotateY(${ang}deg)`; Snd.whoosh();
       await sleep(fast ? 950 : 2050); Snd.thud(); buzz(20); await sleep(fast ? 200 : 350);
       if (r.win) { coin.classList.add('won'); msg.textContent = `${land ? 'TAILS' : 'HEADS'}! ${winText(r.win)}`; msg.className = 'ign-msg win'; } else { msg.textContent = `It's ${land ? 'tails' : 'heads'} – ${t.lose || 'not this time'}`; msg.className = 'ign-msg lose'; }
-      await sleep(fast ? 350 : 500); coin.classList.remove('won'); return r;
+      F.end(r); await sleep(fast ? 350 : 500); coin.classList.remove('won'); return r;
     }
     return { mode: 'spin', labels: { one: '🪙 Flip the coin', all: '🪙 Flip all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
