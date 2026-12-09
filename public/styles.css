@@ -2698,3 +2698,13 @@ body.stream .recentbar{display:none!important}
 .ct.sm.app{background:rgba(122,162,255,.12)}
 @media(max-width:560px){.ct.sm{font-size:9px;padding:5px 2px;gap:2px}.ct.sm i.l{display:none}.ct.sm i.s{display:inline}}
 .ctags .cmr.one{grid-template-columns:1fr}
+
+/* minimum spend upsell in the basket */
+.minbox{margin:0 0 10px;padding:12px;border-radius:14px;background:linear-gradient(180deg,rgba(255,196,0,.12),rgba(255,196,0,.04));border:1.5px solid rgba(255,196,0,.55)}
+.mb-h{display:flex;flex-direction:column;gap:2px;font-size:13px}.mb-h b{font:400 14px "Russo One",Inter;color:#ffd84d;letter-spacing:.03em}.mb-h span b{font:800 13px Inter;color:#fff}
+.mb-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin:8px 0;overflow:hidden}.mb-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd84d,#ff9f1a)}
+.mb-opts{display:flex;flex-direction:column;gap:6px}
+.mb-o{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:12px;background:#0b1330;border:1px solid rgba(255,216,77,.4);color:#fff;cursor:pointer;text-align:left}
+.mb-img{width:38px;height:38px;flex:none;border-radius:9px;background:#14204d center/cover}.mb-t{flex:1;min-width:0;display:flex;flex-direction:column}.mb-t b{font-size:13px}.mb-t small{font-size:11px;color:#9aa6cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb-o em{font:400 14px "Russo One",Inter;font-style:normal;color:#ffd84d}
+.btn.mb-held{opacity:.55;cursor:not-allowed}

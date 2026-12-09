@@ -28,6 +28,7 @@
     gameSeason: 'standard', gameThemes: null, // instant-win game styles (Game Centre); null = built-in defaults
     bankDiscount: 2, // % off whatever is paid by bank transfer (0 = off)
     strikesOn: true, strikeLimit: 5, strikeBanDays: 7, strikeExpiryDays: 90, // unpaid-order strikes
+    minSpend: 0, // minimum paid spend per order in pence (0 = off); the basket upsells tickets to reach it
     quickAddTarget: 750, // quick add starts at about this much per prize (pence)
     birthdayOn: false, birthdayCredit: 100, remindersOn: true, uniquePence: false,
     facebookGroupName: 'Sheppey Raffle Group',
@@ -888,7 +889,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/site' && M === 'GET') {
         const jpd = await jpCommit(db);
         return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, flash: (() => { const t = now(), L = (db.flash || []).filter(f => !f.cancelled && Date.parse(f.endAt) > t && Date.parse(f.startAt) - t < DAY).sort((a, z) => a.startAt.localeCompare(z.startAt)); return L.slice(0, 3).map(flashPublic); })(), postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
-          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
+          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, minSpend: Number(s.minSpend) || 0, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
         return ok(db.comps.filter(c => c.status !== 'hidden' && (!c.membersOnly || db.settings.clubOn)).map(c => publicComp(db, c)));
@@ -1504,6 +1505,7 @@ ${name} ${phone || ''} ${town || ''}
         const PR = priceLines(db, u, paid, b.promo);
         if (b.promo && PR.promoError) return err(400, PR.promoError, { promo: true });
         if (b.quote) return ok({ lines: PR.lines.map(l => ({ compId: l.c.id, qty: l.qty, bonus: l.bonus, gross: l.gross, disc: l.disc })), subtotal: PR.subtotal, flashDisc: PR.flashDisc || 0, discount: PR.discount, total: PR.total, promo: PR.promo, credit: Math.min(ensureWallet(u).credit, PR.total), cash: u.balance || 0, bankPct: Math.max(0, Number(s.bankDiscount) || 0) });
+        { const grossPaid = paid.reduce((a, x) => a + x.c.price * x.qty, 0); if (s.minSpend > 0 && paid.length && grossPaid < s.minSpend) return err(400, `The minimum spend is ${gbp(s.minSpend)} per order – add ${gbp(s.minSpend - grossPaid)} more to check out.`, { minSpend: s.minSpend, short: s.minSpend - grossPaid }); }
         const spend = PR.total;
         if (spend) for (const [k, ms, label] of [['day', DAY, 'daily'], ['week', 7 * DAY, 'weekly'], ['month', 30 * DAY, 'monthly']]) {
           const lim = sf.limits[k]; if (!lim) continue;
@@ -2580,7 +2582,8 @@ ${name} ${phone || ''} ${town || ''}
         if ('holdTitle' in b) s.holdTitle = str(b.holdTitle, 80); if ('holdText' in b) s.holdText = text(b.holdText, 600); if ('holdAuto' in b) s.holdAuto = !!b.holdAuto;
         if ('holdAt' in b) { const t0 = Date.parse(b.holdAt); s.holdAt = b.holdAt && !isNaN(t0) ? new Date(t0).toISOString() : ''; }
         if ('holdOn' in b) { if (b.holdOn) s.holdOn = true; else openSite(db, admin.email); }
-        if ('dcmsCode' in b) s.dcmsCode = !!b.dcmsCode; if ('strikesOn' in b) s.strikesOn = !!b.strikesOn; if ('strikeLimit' in b) s.strikeLimit = Math.max(1, Math.min(20, int(b.strikeLimit) || 5)); if ('strikeBanDays' in b) s.strikeBanDays = Math.max(1, Math.min(365, int(b.strikeBanDays) || 7)); if ('strikeExpiryDays' in b) s.strikeExpiryDays = Math.max(7, Math.min(730, int(b.strikeExpiryDays) || 90)); if ('quickAddTarget' in b) s.quickAddTarget = Math.max(100, Math.min(10000, int(b.quickAddTarget) || 750)); if ('bankDiscount' in b) s.bankDiscount = Math.max(0, Math.min(20, Math.round((Number(b.bankDiscount) || 0) * 100) / 100)); if ('uniquePence' in b) s.uniquePence = !!b.uniquePence;
+        if ('dcmsCode' in b) s.dcmsCode = !!b.dcmsCode; if ('strikesOn' in b) s.strikesOn = !!b.strikesOn; if ('strikeLimit' in b) s.strikeLimit = Math.max(1, Math.min(20, int(b.strikeLimit) || 5)); if ('strikeBanDays' in b) s.strikeBanDays = Math.max(1, Math.min(365, int(b.strikeBanDays) || 7)); if ('strikeExpiryDays' in b) s.strikeExpiryDays = Math.max(7, Math.min(730, int(b.strikeExpiryDays) || 90)); if ('minSpend' in b) s.minSpend = Math.max(0, Math.min(100000, int(b.minSpend) || 0));
+        if ('quickAddTarget' in b) s.quickAddTarget = Math.max(100, Math.min(10000, int(b.quickAddTarget) || 750)); if ('bankDiscount' in b) s.bankDiscount = Math.max(0, Math.min(20, Math.round((Number(b.bankDiscount) || 0) * 100) / 100)); if ('uniquePence' in b) s.uniquePence = !!b.uniquePence;
         if ('birthdayOn' in b) s.birthdayOn = !!b.birthdayOn; if ('remindersOn' in b) s.remindersOn = !!b.remindersOn;
         if ('birthdayCredit' in b) s.birthdayCredit = Math.max(0, Math.min(2000, int(b.birthdayCredit) || 0));
         if ('levelsOn' in b) { s.levelsOn = !!b.levelsOn; if (s.levelsOn && !s.levelsFrom) s.levelsFrom = iso(now()); }

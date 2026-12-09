@@ -1438,6 +1438,7 @@ async function renderBasket(requote = true) {
   }
   for (const r of rows) { const nb = (r.c.bundles || []).find(x => r.b.qty < x.buy); if (nb && !r.b.tickets && nb.buy - r.b.qty <= 3) ups.push(`<div class="up">🎁 Add <b>${nb.buy - r.b.qty}</b> more to ${esc(r.c.title)} to get <b>${nb.free} free</b> <button class="pill-btn sm" data-bqset="${r.c.id}" data-n="${nb.buy}">Add</button></div>`); }
   const inB = new Set(rows.map(r => r.c.id));
+  const minS = Number(site.minSpend) || 0, paidSub = rows.filter(r => r.c.type === 'paid').reduce((a, x) => a + x.b.qty * x.c.price, 0), short = minS && paidSub > 0 && paidSub < minS ? minS - paidSub : 0;
   // quick-add row: up to 10 live prizes not in the basket – almost sold out and ending soon first
   const score = c => (!c.unlimited && c.pct >= 75 ? 3000 + c.pct : 0) + (c.endsAt && Date.parse(c.endsAt) > Date.now() ? 2000 - Math.min(1999, (Date.parse(c.endsAt) - Date.now()) / 36e5) : 0) + (c.featured ? 500 : 0) + (c.pct || 0);
   const sugg = comps.filter(c => c.status === 'live' && c.type === 'paid' && !c.auto && !c.iwFrozen && !inB.has(c.id) && !(c.appOnly && !IS_APP) && !(c.ticketMode === 'pick'))
@@ -1446,6 +1447,13 @@ async function renderBasket(requote = true) {
       const mx = Math.min(hqMax(c) || 1, 1000), d0 = hqDefault(c, mx);
       return `<div class="qa-t" title="${esc(c.title)}" data-qa="${c.id}" data-max="${mx}" data-def="${d0}"><a class="qa-img" href="#comp-${c.id}" style="${img(c.image)}" aria-label="${esc(c.title)}"><span class="qa-price">${gbp(c.price)}</span>${!c.unlimited && c.pct >= 75 ? `<span class="qa-tag hot">${Math.floor(c.pct)}%</span>` : end ? '<span class="qa-tag">⏰</span>' : ''}</a>
         <span class="qa-step"><button data-qs="-1" aria-label="Fewer">−</button><b>${d0}</b><button data-qs="1" aria-label="More">+</button></span><button class="qa-add" data-qadd aria-label="Add to basket">${ICON.cart}<span>Add</span></button></div>`; }).join('')}</div></div>` : '';
+  let minBox = '';
+  if (short) {
+    const opts = [];
+    for (const r of rows) { const c = r.c; if (c.type !== 'paid' || r.b.tickets || c.status !== 'live') continue; const n = Math.ceil(short / c.price), room = hqMax(c) - r.b.qty; if (n <= room) opts.push({ id: c.id, c, n, add: true }); }
+    for (const c of sugg) { if (opts.length >= 4) break; const n = Math.ceil(short / c.price); if (n <= Math.min(hqMax(c), 1000)) opts.push({ id: c.id, c, n, add: false }); }
+    minBox = `<div class="minbox"><div class="mb-h"><b>🛒 Minimum spend ${gbp2(minS)}</b><span>Add <b>${gbp2(short)}</b> more to check out</span></div><div class="mb-bar"><i style="width:${Math.min(100, Math.round(paidSub / minS * 100))}%"></i></div>${opts.length ? `<div class="mb-opts">${opts.slice(0, 4).map(o => `<button type="button" class="mb-o" data-addone="${o.id}" data-n="${o.n}"><span class="mb-img" style="${img(o.c.image)}"></span><span class="mb-t"><b>${o.add ? `+${o.n} more ticket${o.n > 1 ? 's' : ''}` : `Add ${o.n} ticket${o.n > 1 ? 's' : ''}`}</b><small>${esc(o.c.title)}</small></span><em>${gbp2(o.n * o.c.price)}</em></button>`).join('')}</div>` : '<p class="muted" style="margin:6px 0 0">Add another competition to reach the minimum.</p>'}</div>`;
+  }
   const promoOn = !!(promoCode && promoQ);
   $('#basket').innerHTML = `<header><div class="dh"><span class="chrome">YOUR</span> <span class="rb">BASKET</span></div>${total > 0 ? `<button class="promo-pill ${promoOn ? 'on' : promoErr ? 'bad' : ''}" id="promoPill" aria-expanded="false">🏷️ ${promoOn ? esc(promoCode) + ' ✓' : 'Promo'}</button>` : ''}<button class="x" data-close-drawer>×</button></header>
     ${total > 0 ? `<div class="promo-drop ${promoErr && !promoOn ? 'open' : ''}" id="promoDrop"><form class="promo" id="promoF"><input id="promoIn" placeholder="Enter code" value="${esc(promoCode)}" autocapitalize="characters" maxlength="20"><button class="btn sm">${promoOn ? 'Update' : 'Apply'}</button></form>
@@ -1461,7 +1469,7 @@ async function renderBasket(requote = true) {
       + (ups.length ? `<div class="ups">${ups.join('')}</div>` : '')
 
       : `<div class="bx-empty"><div class="be-ico">${ICON.cart}</div><b>Your basket is empty</b><p>Pick a prize and your tickets will appear here.</p><a class="btn" href="#competitions">Browse competitions</a></div>${qa}`}</div>
-    ${rows.length ? `<footer>${qa}
+    ${rows.length ? `<footer>${minBox}${qa}
       <div class="bx-sum"><div class="bx-sum-l"><span>${count} ticket${count > 1 ? 's' : ''} · ${gbp2(total)}</span>${disc ? `<span class="g">🏷️ −${gbp2(disc)}</span>` : ''}${bankOff ? `<span class="g bk">🏦 ${bPct}% off −${gbp2(bankOff)}</span>` : ''}${site.jackpot && site.jackpot.pct && Math.floor((due + cashUse) * site.jackpot.pct / 100) > 0 ? `<span class="jp-add">💰 +${gbp2(Math.floor((due + cashUse) * site.jackpot.pct / 100))} to the jackpot</span>` : ''}${(crd > 0 || csh > 0) && afterDisc > 0 ? `<div class="bal-chips">${crd > 0 ? `<label class="cr-chip ${useCredit ? 'on' : ''}"><input type="checkbox" id="useCr" ${useCredit ? 'checked' : ''}><i></i>Credit <b>${useCredit ? '−' + gbp2(crUse) : gbp2(crd)}</b></label>` : ''}${csh > 0 ? `<label class="cr-chip cash ${useCash ? 'on' : ''}"><input type="checkbox" id="useCash" ${useCash ? 'checked' : ''}><i></i>Cash <b>${useCash ? '−' + gbp2(cashUse) : gbp2(csh)}</b></label>` : ''}</div>` : ''}</div>
         <div class="bx-sum-r"><small>${disc || crUse || cashUse || bankOff ? 'To pay' : 'Total'}</small><b>${gbp2(due)}</b></div></div>
       ${site.cardPayments && !iwB && due > 0 ? `<button class="btn lg block ring-glow" id="checkoutCard">💳 Pay by card · ${gbp2(due0)}</button><button class="btn lg block ghost" id="checkoutBtn" style="margin-top:8px">🏦 Pay by bank${bPct ? ` · ${bPct}% off · ${gbp2(due)}` : ` · ${gbp2(due)}`}</button>` : `<button class="btn lg block ring-glow" id="checkoutBtn">${total > 0 && due === 0 ? 'Confirm entries' : 'Checkout'}</button>`}<p class="bx-note">${total > 0 && due === 0 ? '🎟️ Nothing to pay – entries are confirmed straight away.' : (iwB ? `💳 <b>Card payment</b> – your basket has instant wins, so you'll pay by card and can play straight away once it's confirmed.` : (bankOff ? `🏦 <b>${bPct}% off for paying by bank transfer.</b> We don’t pay card fees on bank transfers, so we pass that saving back to you – that’s why your amount isn’t a round number. It also means more prizes and more donated to local charitable causes ❤️` : '🏦 Pay by bank transfer – you\'ll get our details and your own reference next.'))}</p></footer>` : ''}`;
@@ -1478,6 +1486,7 @@ async function renderBasket(requote = true) {
   $$('[data-bqset]').forEach(x => x.onclick = () => { const it = basket.find(y => y.compId === x.dataset.bqset); if (it) { it.qty = +x.dataset.n; saveBasket(); } renderBasket(); });
   const cb = $('#checkoutBtn'); if (cb) cb.onclick = () => checkout();
   const cc = $('#checkoutCard'); if (cc) cc.onclick = () => checkout('card');
+  if (short) [cb, cc].forEach(x => { if (x) { x.disabled = true; x.classList.add('mb-held'); x.textContent = `Add ${gbp2(short)} more to check out`; } });
 }
 let BOARD = null; (async () => { try { const d = await api('/api/board'); if (d.board && d.board.status === 'live') BOARD = d.board; } catch { } })();
 async function checkout(method) {
