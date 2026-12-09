@@ -568,13 +568,13 @@
   }
 
   // =====================================================================================
-  // NEW GAMES: Mystery Boxes, Balloon Pop, Match 3 cards, Dice Roll, Coin Flip
+  // NEW GAMES (casino edition): Mystery Boxes, Balloon Pop, Match 3 Cards, Dice Roll, Coin Flip
   const decoyPool = (t, o) => [...(o.prizes || []).map(p => p.icon).filter(Boolean), ...String(t.fill || '🍒,🍋,🔔,⭐').split(',').map(s => s.trim()).filter(Boolean)];
-  // casino cabinet shared by the new games: marquee header, gold-bezel velvet playfield, LED readouts, prize table
+  // casino cabinet shared by the new games: marquee header, gold-bezel velvet playfield with sweeping spotlights, LED readouts, prize table
   function frame(host, o, playHTML, hint) {
     const t = o.theme, prizes = o.prizes || [], top = topPrize(prizes);
     const cab = put(host, `<div class="sl-cab ign-cab"><div class="sl-top"><div class="sl-title">${esc(t.title || 'INSTANT WINS')}</div>${top ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
-      <div class="ign-felt"><i class="ign-spot"></i><div class="ign-msg">${hint}</div><div class="ign-play">${playHTML}</div></div>
+      <div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-msg">${hint}</div><div class="ign-play">${playHTML}</div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
       ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b>${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
     const tk = cab.querySelector('.ign-tk'), wn = cab.querySelector('.ign-wn');
@@ -582,78 +582,146 @@
       start(r) { tk.textContent = '#' + r.ticket; wn.textContent = '£0'; cab.classList.remove('won'); },
       end(r) { if (r.win) { const P = prizes.find(x => x.i === r.win.i); wn.textContent = P && P.cash ? gbp(P.cash) : '🏆'; cab.classList.add('won'); } } };
   }
-  // shared "wrap" + finish helpers: single play = animated + celebration, several = quick auto-play + round-up
+  // single play = animated + celebration, several = quick auto-play + round-up
   function finishAll(R, t, o, root, one) { return (async () => { if (R.length === 1) { const r = await one(R[0], false); await celebrate(root, t, r, o.prizes); return; }
     for (const r of R.slice(0, 12)) { const x = await one(r, true); if (x.win) { Snd.coin(); buzz(25); } } await summary(root, t, R); })(); }
-  function Picker(host, o, cfg) { // pick one of N things – the result is already decided, the others are just for show
+  const mid = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+  // shards / confetti thrown from a point (client coords) – used for balloon pops and box openings
+  function shards(root, cx, cy, cols, n = 26, grav = 0.32) {
+    const { cv, c, W, H, r } = fxCanvas(root, 'ig-burst'), x0 = cx - r.left, y0 = cy - r.top;
+    const P = Array.from({ length: n }, () => { const a = rnd(0, TAU), v = rnd(2, 9); return { x: x0, y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, s: rnd(5, 12), rot: rnd(0, TAU), vr: rnd(-0.3, 0.3), c: pick(cols), tri: Math.random() < 0.6 }; }); let f = 0;
+    const step = () => { c.clearRect(0, 0, W, H); f++; for (const p of P) { p.vy += grav; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; c.globalAlpha = Math.max(0, 1 - f / 70); c.fillStyle = p.c; c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        if (p.tri) { c.beginPath(); c.moveTo(0, -p.s); c.lineTo(p.s * 0.8, p.s * 0.6); c.lineTo(-p.s * 0.8, p.s * 0.6); c.closePath(); c.fill(); } else c.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); c.restore(); }
+      if (f < 70) requestAnimationFrame(step); else cv.remove(); }; requestAnimationFrame(step);
+  }
+  // a flash ring (shockwave) at a point
+  function ring(root, cx, cy, col) { const r = root.getBoundingClientRect(), e = document.createElement('i'); e.className = 'ign-ring'; e.style.cssText = `left:${cx - r.left}px;top:${cy - r.top}px;--rc:${col}`; root.appendChild(e); setTimeout(() => e.remove(), 800); }
+
+  // ---------- pick-one games (Mystery Boxes, Balloon Pop) ----------
+  function pickGame(host, o, cfg) {
     const t = o.theme, root = o.root; host.classList.add('ig-pick', 'ig-' + cfg.cls);
     const F = frame(host, o, `<div class="ign-row n${cfg.n} ${cfg.cls}"></div>`, cfg.hint), row = F.play.firstChild, msg = F.msg;
     async function one(r, fast) {
-      row.innerHTML = Array.from({ length: cfg.n }, (_, i) => `<button type="button" class="ign-it" style="--i:${i}" aria-label="${cfg.noun} ${i + 1}"><span class="ign-in"></span><span class="ign-shell">${cfg.shell(t)}</span></button>`).join('');
-      F.start(r); const its = [...row.children]; msg.textContent = fast ? '' : cfg.hint; msg.className = 'ign-msg';
-      let k; if (fast) { await sleep(120); k = rint(0, cfg.n - 1); } else k = await new Promise(res => { its.forEach((b, i) => b.onclick = () => res(i)); });
-      its.forEach(b => { b.onclick = null; b.disabled = true; }); const pk = its[k], dp = shuffle(decoyPool(t, o).slice());
-      pk.querySelector('.ign-in').innerHTML = r.win ? iconHTML(r.win.icon, 'big') : `<span class="ign-x">💨</span>`;
-      pk.classList.add('opn'); Snd.pop(); buzz(18); if (cfg.burst) sparkle(root, t, pk.getBoundingClientRect().left + pk.offsetWidth / 2, pk.getBoundingClientRect().top + pk.offsetHeight / 2, r.win ? 22 : 8);
-      await sleep(fast ? 220 : 650);
-      its.forEach((b, i) => { if (i === k) return; b.querySelector('.ign-in').innerHTML = iconHTML(dp[i % dp.length] || '⭐', 'big'); b.classList.add('opn', 'dim'); });
-      if (r.win) { pk.classList.add('won'); msg.textContent = winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'Not this time'; msg.className = 'ign-msg lose'; }
-      F.end(r); await sleep(fast ? 350 : 500); return r;
+      F.start(r); row.innerHTML = Array.from({ length: cfg.n }, (_, i) => `<button type="button" class="ign-it" style="--i:${i}" aria-label="${cfg.noun} ${i + 1}">${cfg.build(i, t)}</button>`).join('');
+      const its = [...row.children]; msg.textContent = fast ? '' : cfg.hint; msg.className = 'ign-msg';
+      let k; if (fast) { await sleep(120); k = rint(0, cfg.n - 1); } else k = await new Promise(res => its.forEach((b, i) => b.onclick = () => res(i)));
+      its.forEach(b => { b.onclick = null; b.disabled = true; });
+      await cfg.reveal({ its, k, r, t, o, root, fast, dp: shuffle(decoyPool(t, o).slice()), msg });
+      if (r.win) { msg.textContent = winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'Not this time'; msg.className = 'ign-msg lose'; }
+      F.end(r); await sleep(fast ? 350 : 600); return r;
     }
     return { mode: 'spin', labels: cfg.labels, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
-  const giftSvg = t => `<svg viewBox="0 0 100 100" class="ign-svg"><defs><linearGradient id="ngb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${esc(t.c1)}"/><stop offset="1" stop-color="${esc(t.c2)}"/></linearGradient></defs><rect x="10" y="38" width="80" height="54" rx="7" fill="url(#ngb)" stroke="rgba(255,255,255,.35)" stroke-width="2"/><rect x="6" y="26" width="88" height="20" rx="6" fill="url(#ngb)" stroke="rgba(255,255,255,.45)" stroke-width="2"/><rect x="43" y="26" width="14" height="66" fill="${esc(t.accent)}"/><path d="M50 26 C30 2 12 14 34 26 M50 26 C70 2 88 14 66 26" fill="none" stroke="${esc(t.accent)}" stroke-width="7" stroke-linecap="round"/><text x="50" y="72" text-anchor="middle" font-size="24" fill="rgba(255,255,255,.85)" font-family="Russo One,sans-serif">?</text></svg>`;
-  const balloonSvg = (t, k) => { const c = [t.c1, t.c2, t.accent, t.win || '#22d36b', '#9b6bff', '#ff8a2b'][k % 6]; return `<svg viewBox="0 0 80 110" class="ign-svg"><defs><radialGradient id="nb${k}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${esc(c)}"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient></defs><path d="M40 4 C68 4 76 30 70 52 C65 68 52 76 40 78 C28 76 15 68 10 52 C4 30 12 4 40 4Z" fill="${esc(c)}"/><path d="M40 4 C68 4 76 30 70 52 C65 68 52 76 40 78 C28 76 15 68 10 52 C4 30 12 4 40 4Z" fill="url(#nb${k})"/><path d="M40 78 L35 86 L45 86Z" fill="${esc(c)}"/><path d="M40 86 C32 94 48 100 40 108" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"/></svg>`; };
-  function Boxes(host, o) { return Picker(host, o, { cls: 'boxes', n: 3, noun: 'Box', burst: true, hint: 'Pick a mystery box!', shell: giftSvg, labels: { one: '🎁 Open a box', all: '🎁 Open all' } }); }
-  function Balloons(host, o) { let k = 0; return Picker(host, o, { cls: 'balloons', n: 6, noun: 'Balloon', burst: true, hint: 'Pop a balloon!', shell: t => balloonSvg(t, k++), labels: { one: '🎈 Pop a balloon', all: '🎈 Pop all' } }); }
+  const tint = (t, i) => [t.c1, t.c2, t.accent, t.win || '#22d36b', '#9b6bff', '#ff8a2b'][i % 6];
+  function boxSvg(t, i) {
+    const c = [t.c1, t.c2, '#9b6bff'][i % 3];
+    return `<svg viewBox="0 0 120 120" class="igv-svg" aria-hidden="true"><defs><linearGradient id="gbs${i}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".35" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient><linearGradient id="ggd${i}" x1="0" x2="1"><stop offset="0" stop-color="#8a5a00"/><stop offset=".25" stop-color="#fff2b0"/><stop offset=".5" stop-color="#e8b52e"/><stop offset=".75" stop-color="#fff0b8"/><stop offset="1" stop-color="#8a5a00"/></linearGradient></defs>
+      <g class="igv-body"><rect x="14" y="52" width="92" height="62" rx="8" fill="${esc(c)}"/><rect x="14" y="52" width="92" height="62" rx="8" fill="url(#gbs${i})"/><rect x="14" y="52" width="92" height="62" rx="8" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+        <rect x="52" y="52" width="16" height="62" fill="url(#ggd${i})"/><text x="60" y="94" text-anchor="middle" font-size="26" font-family="Russo One,sans-serif" fill="rgba(255,255,255,.9)" stroke="rgba(0,0,0,.35)" stroke-width="1">?</text></g></svg>`;
+  }
+  function lidSvg(t, i) {
+    const c = [t.c1, t.c2, '#9b6bff'][i % 3];
+    return `<svg viewBox="0 0 120 70" class="igv-svg" aria-hidden="true"><rect x="8" y="34" width="104" height="26" rx="7" fill="${esc(c)}"/><rect x="8" y="34" width="104" height="26" rx="7" fill="url(#gbs${i})"/><rect x="8" y="34" width="104" height="26" rx="7" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><rect x="52" y="34" width="16" height="26" fill="url(#ggd${i})"/>
+      <path d="M60 34 C34 4 8 18 40 34 M60 34 C86 4 112 18 80 34" fill="none" stroke="url(#ggd${i})" stroke-width="9" stroke-linecap="round"/><circle cx="60" cy="33" r="8" fill="url(#ggd${i})" stroke="#8a5a00" stroke-width="1"/></svg>`;
+  }
+  function Boxes(host, o) {
+    return pickGame(host, o, { cls: 'boxes', n: 3, noun: 'Box', hint: 'Pick a mystery box!', labels: { one: '🎁 Open a box', all: '🎁 Open all' },
+      build: (i, t) => `<span class="igv-bx" style="--i:${i}"><i class="igv-shadow"></i><i class="igv-beam"></i><span class="igv-pz"></span>${boxSvg(t, i)}<span class="igv-lid">${lidSvg(t, i)}</span></span>`,
+      async reveal({ its, k, r, t, root, fast, dp, msg }) {
+        const pk = its[k], pz = pk.querySelector('.igv-pz'); pk.classList.add('chosen'); its.forEach((b, i) => i !== k && b.classList.add('fade'));
+        if (!fast) { msg.textContent = 'Here we go…'; pk.classList.add('shake'); Snd.antic(1); buzz([20, 50, 20, 50, 20]); } await sleep(fast ? 200 : 1050);
+        pk.classList.remove('shake'); pz.innerHTML = r.win ? iconHTML(r.win.icon, 'big') : '<span class="igv-x">💨</span>'; pk.classList.add('open'); Snd.pop(); Snd.whoosh(); buzz(30);
+        const [x, y] = mid(pk); ring(root, x, y, t.accent); shards(root, x, y - 20, [t.accent, '#fff', t.win, t.c1, t.c2], r.win ? 34 : 10); if (r.win) { Snd.coin(); coins(root, t, 14, x, y); }
+        await sleep(fast ? 280 : 900);
+        its.forEach((b, i) => { if (i === k) return; b.classList.remove('fade'); setTimeout(() => { b.querySelector('.igv-pz').innerHTML = iconHTML(dp[i % dp.length] || '⭐', 'big'); b.classList.add('open', 'dim'); }, fast ? 0 : 140 * i); });
+        await sleep(fast ? 120 : 500); if (r.win) pk.classList.add('won');
+      } });
+  }
+  const balloonSvg = (t, i) => { const c = tint(t, i); return `<svg viewBox="0 0 90 140" class="igv-svg" aria-hidden="true"><defs><radialGradient id="gbl${i}" cx=".33" cy=".28" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".18" stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
+      <path class="igv-str" d="M45 98 C38 108 54 116 45 126 C38 134 50 138 46 140" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M45 6 C74 6 86 32 80 56 C75 76 60 90 45 93 C30 90 15 76 10 56 C4 32 16 6 45 6Z" fill="${esc(c)}"/><path d="M45 6 C74 6 86 32 80 56 C75 76 60 90 45 93 C30 90 15 76 10 56 C4 32 16 6 45 6Z" fill="url(#gbl${i})"/>
+      <path d="M45 93 L38 103 Q45 99 52 103Z" fill="${esc(c)}"/><ellipse cx="30" cy="30" rx="7" ry="13" fill="#fff" opacity=".5" transform="rotate(25 30 30)"/><ellipse cx="62" cy="62" rx="3" ry="6" fill="#fff" opacity=".22" transform="rotate(25 62 62)"/></svg>`; };
+  function Balloons(host, o) {
+    return pickGame(host, o, { cls: 'balloons', n: 6, noun: 'Balloon', hint: 'Pop a balloon!', labels: { one: '🎈 Pop a balloon', all: '🎈 Pop all' },
+      build: (i, t) => `<span class="igv-bl" style="--i:${i}"><span class="igv-pz"></span>${balloonSvg(t, i)}</span>`,
+      async reveal({ its, k, r, t, root, fast, dp, msg }) {
+        const pk = its[k], cols = i => [tint(t, i), '#fff', t.accent];
+        if (!fast) { msg.textContent = 'Pop!'; pk.classList.add('pump'); Snd.antic(0.7); buzz([15, 40, 15]); } await sleep(fast ? 120 : 750);
+        const burst = (b, i, win) => { const [x, y] = mid(b); b.classList.add('burst'); ring(root, x, y, tint(t, i)); shards(root, x, y, cols(i), win ? 34 : 22); };
+        pk.classList.remove('pump'); burst(pk, k, r.win); pk.querySelector('.igv-pz').innerHTML = r.win ? iconHTML(r.win.icon, 'big') : '<span class="igv-x">💨</span>'; pk.classList.add('shown'); Snd.pop(); Snd.thud(); buzz(35);
+        if (r.win) { Snd.coin(); const [x, y] = mid(pk); coins(root, t, 12, x, y); }
+        await sleep(fast ? 250 : 800);
+        for (let i = 0; i < its.length; i++) { if (i === k) continue; const b = its[i]; setTimeout(() => { b.querySelector('.igv-pz').innerHTML = iconHTML(dp[i % dp.length] || '⭐', 'big'); b.classList.add('shown', 'dim'); burst(b, i, false); Snd.pop(); }, fast ? 0 : 110 * i); }
+        await sleep(fast ? 100 : 700); if (r.win) pk.classList.add('won');
+      } });
+  }
 
+  // ---------- Match 3 Cards: proper playing cards, dealt from a shoe ----------
+  const cardPips = ['A', 'K', 'Q', 'J'];
   function Cards(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-cards');
     const F = frame(host, o, `<div class="ign-row n3 cards"></div>`, 'Flip all 3 cards – match them to win'), row = F.play.firstChild, msg = F.msg;
     async function one(r, fast) {
       const pool = decoyPool(t, o), w = r.win && r.win.icon; let faces;
       if (w) faces = [w, w, w]; else { const a = pick(pool), b = pick(pool.filter(x => x !== a).concat(['⭐'])); faces = shuffle(Math.random() < 0.6 ? [a, a, b === a ? '💎' : b] : [a, b === a ? '💎' : b, pick(pool.filter(x => x !== a && x !== b).concat(['🍀']))]); if (faces[0] === faces[1] && faces[1] === faces[2]) faces[2] = '🍀'; }
-      row.innerHTML = faces.map((f, i) => `<button type="button" class="ign-card" style="--i:${i}"><span class="ign-back"><b>?</b></span><span class="ign-face">${iconHTML(f, 'big')}</span></button>`).join('');
-      F.start(r); const its = [...row.children]; let n = 0; msg.textContent = fast ? '' : 'Flip all 3 cards – match them to win'; msg.className = 'ign-msg';
-      const flip = async b => { if (b.classList.contains('up')) return; b.classList.add('up'); n++; Snd.tick(); buzz(10); const up = faces.filter((_, i) => its[i].classList.contains('up'));
-        if (n === 2 && up[0] === up[1] && !fast) { msg.textContent = 'TWO MATCHING… 👀'; msg.className = 'ign-msg hot'; Snd.antic(0.6); } };
+      F.start(r); const idx = shuffle(cardPips.slice());
+      row.innerHTML = faces.map((f, i) => `<button type="button" class="ign-card deal" style="--i:${i}" aria-label="Card ${i + 1}"><span class="igv-cbody"><span class="igv-back"><i class="igv-crest">${t.title ? '' : ''}★</i></span><span class="igv-face"><em class="tl">${idx[i % 4]}${iconHTML(f)}</em><span class="mid">${iconHTML(f, 'big')}</span><em class="br">${idx[i % 4]}${iconHTML(f)}</em></span></span></button>`).join('');
+      const its = [...row.children]; let n = 0; msg.textContent = fast ? '' : 'Flip all 3 cards – match them to win'; msg.className = 'ign-msg';
+      if (!fast) { Snd.whoosh(); await sleep(520); }
+      const flip = async b => { if (b.classList.contains('up')) return; b.classList.add('up'); n++; Snd.thud(); Snd.tick(); buzz(12); const up = faces.filter((_, i) => its[i].classList.contains('up'));
+        if (n === 2 && up[0] === up[1]) { const last = its.find(x => !x.classList.contains('up')); if (last && !fast) { last.classList.add('tease'); msg.textContent = 'ONE MORE TO MATCH… 👀'; msg.className = 'ign-msg hot'; Snd.antic(1); } } };
       if (fast) { await sleep(100); for (const b of its) { await sleep(140); flip(b); } } else await new Promise(res => its.forEach(b => b.onclick = async () => { await flip(b); if (n >= 3) res(); }));
-      its.forEach(b => b.disabled = true); await sleep(fast ? 250 : 500);
-      if (r.win) { its.forEach(b => b.classList.add('won')); msg.textContent = 'MATCH! ' + winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'No match this time'; msg.className = 'ign-msg lose'; }
-      F.end(r); await sleep(fast ? 350 : 500); return r;
+      its.forEach(b => { b.disabled = true; b.classList.remove('tease'); }); await sleep(fast ? 250 : 650);
+      if (r.win) { its.forEach(b => b.classList.add('won')); msg.textContent = 'MATCH! ' + winText(r.win); msg.className = 'ign-msg win'; Snd.coin(); const [x, y] = mid(its[1]); if (!fast) { ring(root, x, y, t.accent); shards(root, x, y, [t.accent, '#fff', t.win], 30); coins(root, t, 16, x, y); } }
+      else { msg.textContent = t.lose || 'No match this time'; msg.className = 'ign-msg lose'; }
+      F.end(r); await sleep(fast ? 350 : 600); return r;
     }
     return { mode: 'spin', labels: { one: '🃏 Deal a hand', all: '🃏 Deal all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
 
-  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  const dieHTML = n => `<div class="ign-die">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'p' : ''}"></i>`).join('')}</div>`;
+  // ---------- Dice Roll: real 3D cubes on a casino craps table ----------
+  const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const faceHTML = n => `<span class="igv-df f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'p' : ''}"></i>`).join('')}</span>`;
+  const cubeHTML = () => `<span class="igv-cube">${[1, 2, 3, 4, 5, 6].map(faceHTML).join('')}</span>`;
+  const DROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
   function Dice(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-dice');
-    const F = frame(host, o, `<button type="button" class="ign-dice"><span>${dieHTML(5)}</span><span>${dieHTML(2)}</span></button>`, 'Roll a double to win!'), msg = F.msg, btn = F.play.firstChild;
+    const F = frame(host, o, `<div class="igv-table"><i class="igv-rail"></i><b class="igv-line">PASS LINE · DOUBLES WIN</b><button type="button" class="igv-dice"><span class="igv-die d1"><i class="igv-dshadow"></i><span class="igv-dwrap">${cubeHTML()}</span></span><span class="igv-die d2"><i class="igv-dshadow"></i><span class="igv-dwrap">${cubeHTML()}</span></span></button></div>`, 'Roll a double to win!'), msg = F.msg, btn = F.play.querySelector('.igv-dice');
+    const cubes = [...btn.querySelectorAll('.igv-cube')], dies = [...btn.querySelectorAll('.igv-die')], ang = [[0, 0], [0, 0]];
+    const set = (i, n, spins, ms) => { const [rx, ry] = DROT[n]; const bx = Math.round(ang[i][0] / 360) * 360, by = Math.round(ang[i][1] / 360) * 360; ang[i] = [bx + rx + 360 * spins[0], by + ry + 360 * spins[1]]; cubes[i].style.transition = `transform ${ms}ms cubic-bezier(.2,.75,.25,1)`; cubes[i].style.transform = `rotateX(${ang[i][0]}deg) rotateY(${ang[i][1]}deg)`; };
+    set(0, 5, [0, 0], 0); set(1, 2, [0, 0], 0);
     async function one(r, fast) {
       const d = rint(1, 6), a = d, b = r.win ? d : pick([1, 2, 3, 4, 5, 6].filter(x => x !== d)); F.start(r); msg.textContent = fast ? '' : 'Tap the dice to roll!'; msg.className = 'ign-msg'; btn.disabled = false; btn.classList.remove('won');
       if (!fast) await new Promise(res => { btn.onclick = res; }); btn.onclick = null; btn.disabled = true;
-      const [s1, s2] = btn.children; btn.classList.add('roll'); Snd.whoosh(); const T = fast ? 600 : 1300, t0 = performance.now();
-      while (performance.now() - t0 < T) { s1.innerHTML = dieHTML(rint(1, 6)); s2.innerHTML = dieHTML(rint(1, 6)); if (!fast) Snd.tick(); await sleep(fast ? 90 : 110); }
-      s1.innerHTML = dieHTML(a); s2.innerHTML = dieHTML(b); btn.classList.remove('roll'); btn.classList.add('land'); Snd.thud(); buzz(20); setTimeout(() => btn.classList.remove('land'), 400); await sleep(fast ? 200 : 450);
-      if (r.win) { btn.classList.add('won'); msg.textContent = `DOUBLE ${d}! ${winText(r.win)}`; msg.className = 'ign-msg win'; } else { msg.textContent = `${a} and ${b} – ${t.lose || 'not a double'}`; msg.className = 'ign-msg lose'; }
-      F.end(r); await sleep(fast ? 350 : 500); return r;
+      const T = fast ? 900 : 1900; Snd.whoosh(); buzz([20, 30, 20]); dies.forEach((x, i) => { x.classList.remove('land'); void x.offsetWidth; x.style.setProperty('--dly', i * 90 + 'ms'); x.style.setProperty('--dur', T + 'ms'); x.classList.add('toss'); });
+      set(0, a, [3 + rint(0, 2), 2 + rint(0, 2)], T); set(1, b, [2 + rint(0, 2), 3 + rint(0, 2)], T + 160);
+      if (!fast) for (let k = 0; k < 7; k++) setTimeout(Snd.clack, 700 + k * 150 + Math.random() * 60);
+      await sleep(T + 220); dies.forEach(x => { x.classList.remove('toss'); x.classList.add('land'); }); Snd.thud(); buzz(25); await sleep(fast ? 200 : 500);
+      if (r.win) { btn.classList.add('won'); msg.textContent = `DOUBLE ${d}! ${winText(r.win)}`; msg.className = 'ign-msg win'; Snd.coin(); if (!fast) { const [x, y] = mid(btn); ring(root, x, y, t.accent); shards(root, x, y, [t.accent, '#fff', t.win], 24); coins(root, t, 16, x, y); } }
+      else { msg.textContent = `${a} and ${b} – ${t.lose || 'not a double'}`; msg.className = 'ign-msg lose'; }
+      F.end(r); await sleep(fast ? 350 : 600); return r;
     }
     return { mode: 'spin', labels: { one: '🎲 Roll the dice', all: '🎲 Roll all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
 
+  // ---------- Coin Flip: thick gold coin, tossed high, lands with a bounce ----------
   function Coin(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-coin'); let ang = 0;
-    const F = frame(host, o, `<div class="ign-coinwrap"><div class="ign-coin"><span class="h"><b>★</b><small>HEADS</small></span><span class="tl"><b>£</b><small>TAILS</small></span></div></div><div class="ign-call"><button type="button" data-c="0">HEADS</button><button type="button" data-c="1">TAILS</button></div>`, 'Call it – heads or tails?');
-    const msg = F.msg, coin = F.play.querySelector('.ign-coin'), calls = [...F.play.querySelectorAll('.ign-call button')];
+    const edge = Array.from({ length: 12 }, (_, i) => `<i style="transform:translateZ(${(i - 5.5) * 1.1}px)"></i>`).join('');
+    const F = frame(host, o, `<div class="igv-coinarea"><i class="igv-cshadow"></i><div class="igv-toss"><div class="igv-coin"><span class="igv-edge">${edge}</span><span class="igv-cf h"><b>★</b><small>HEADS</small></span><span class="igv-cf tl"><b>£</b><small>TAILS</small></span></div></div></div><div class="ign-call"><button type="button" data-c="0">HEADS</button><button type="button" data-c="1">TAILS</button></div>`, 'Call it – heads or tails?');
+    const msg = F.msg, area = F.play.querySelector('.igv-coinarea'), tossEl = F.play.querySelector('.igv-toss'), coin = F.play.querySelector('.igv-coin'), calls = [...F.play.querySelectorAll('.ign-call button')];
     async function one(r, fast) {
-      F.start(r); msg.textContent = fast ? '' : 'Call it – heads or tails?'; msg.className = 'ign-msg'; calls.forEach(b => { b.disabled = false; b.classList.remove('on'); });
+      F.start(r); msg.textContent = fast ? '' : 'Call it – heads or tails?'; msg.className = 'ign-msg'; area.classList.remove('won'); calls.forEach(b => { b.disabled = false; b.classList.remove('on'); });
       const c = fast ? rint(0, 1) : await new Promise(res => calls.forEach(b => b.onclick = () => res(+b.dataset.c)));
-      calls.forEach(b => { b.onclick = null; b.disabled = true; }); calls[c].classList.add('on'); const land = r.win ? c : 1 - c;
-      const base = Math.ceil(ang / 360) * 360; ang = base + 360 * (fast ? 3 : 5) + (land ? 180 : 0); coin.style.transition = `transform ${fast ? 0.9 : 2}s cubic-bezier(.2,.7,.25,1)`; coin.style.transform = `rotateY(${ang}deg)`; Snd.whoosh();
-      await sleep(fast ? 950 : 2050); Snd.thud(); buzz(20); await sleep(fast ? 200 : 350);
-      if (r.win) { coin.classList.add('won'); msg.textContent = `${land ? 'TAILS' : 'HEADS'}! ${winText(r.win)}`; msg.className = 'ign-msg win'; } else { msg.textContent = `It's ${land ? 'tails' : 'heads'} – ${t.lose || 'not this time'}`; msg.className = 'ign-msg lose'; }
-      F.end(r); await sleep(fast ? 350 : 500); coin.classList.remove('won'); return r;
+      calls.forEach(b => { b.onclick = null; b.disabled = true; }); calls[c].classList.add('on'); const land = r.win ? c : 1 - c, D = fast ? 1100 : 2300;
+      const base = Math.ceil(ang / 360) * 360; ang = base + 360 * (fast ? 4 : 7) + (land ? 180 : 0);
+      coin.style.transition = `transform ${D}ms cubic-bezier(.25,.6,.3,1)`; coin.style.transform = `rotateX(${ang}deg)`;
+      tossEl.style.setProperty('--dur', D + 'ms'); area.classList.remove('flying'); void area.offsetWidth; area.classList.add('flying'); Snd.whoosh(); buzz(20);
+      if (!fast) for (let k = 0; k < 9; k++) setTimeout(Snd.tick, 200 + k * 190);
+      await sleep(D + 60); area.classList.remove('flying'); area.classList.add('landed'); Snd.thud(); Snd.coin(); buzz(25); await sleep(fast ? 220 : 520); area.classList.remove('landed');
+      if (r.win) { area.classList.add('won'); msg.textContent = `${land ? 'TAILS' : 'HEADS'}! ${winText(r.win)}`; msg.className = 'ign-msg win'; if (!fast) { const [x, y] = mid(coin); ring(root, x, y, t.accent); shards(root, x, y, [t.accent, '#fff', t.win], 26); coins(root, t, 14, x, y); } }
+      else { msg.textContent = `It's ${land ? 'tails' : 'heads'} – ${t.lose || 'not this time'}`; msg.className = 'ign-msg lose'; }
+      F.end(r); await sleep(fast ? 350 : 600); return r;
     }
     return { mode: 'spin', labels: { one: '🪙 Flip the coin', all: '🪙 Flip all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
