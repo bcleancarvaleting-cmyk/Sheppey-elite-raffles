@@ -103,6 +103,7 @@ function renderMenu() {
     <div class="inner">
       ${me ? `<div style="display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line2);border-radius:14px;margin-bottom:12px"><span class="av" style="width:44px;height:44px">${esc(initials(me.user))}</span><div><b>${esc(me.user.first)} ${esc(me.user.last)}</b><br><small class="muted">${esc(me.user.address.town)}</small></div></div>`
         : `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost block" data-auth="login">Log in</button><button class="btn block" data-auth="register">Register</button></div>`}
+      ${notifSwitch()}
       <div class="menu-links">
         <a href="#home">🏠 Home</a><a href="#competitions">🎟️ All competitions</a><a href="#free">🎁 Free draws</a>
         ${me ? `<a href="#account-tickets">🎫 My tickets</a><a href="#account-wins">🏆 My wins</a><a href="#account-details">👤 My details</a>` : ''}
@@ -1777,6 +1778,7 @@ async function viewAccount(tab) {
   $('#view').innerHTML = `<div class="wrap narrow">
     <div class="acc-top acc-top2"><span class="av big">${esc(initials(u))}</span>${bigHead('HI', esc(u.first.toUpperCase()), 'clamp(24px,6.5vw,40px)')}<div class="acc-sub">${esc(u.email)} · 📍 ${esc(u.address.town)}</div>${me.level ? `<a href="#account-level" class="lv-chip ${me.level.level ? 'lv-' + me.level.level.toLowerCase() : ''}">${me.level.level ? (LVL_ICON[me.level.level] || '⭐') + ' ' + esc(me.level.level) + ' · ' + me.level.pct + '% back' : '🎯 ' + (me.level.next ? gbp(me.level.next.need) + ' to ' + esc(me.level.next.name) : 'My level')}</a>` : ''}</div>
     <div id="welcome"></div>
+    ${notifSwitch()}
     <div class="acc-tabs2">${TABS.map(([k, n, i]) => `<button data-acct="${k}" class="${tab === k ? 'on' : ''}"><span>${i}</span>${n}</button>`).join('')}</div>
     <div class="stats2 acc-stats">${stat(0, 'Confirmed', cnt('confirmed'), 'g')}${stat(1, 'Pending', cnt('pending'), 'o')}${stat(2, 'Cash', gbp2(W.balance), 'g')}${stat(3, 'Credit', gbp2(W.credit || 0), 'gold')}</div>
     ${tab === 'tickets' ? appCard(true) : ''}
@@ -1840,6 +1842,20 @@ const OS_ICON = {
   apple: '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>',
   android: '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M17.6 9.5l1.8-3.1c.1-.2 0-.4-.1-.5-.2-.1-.4 0-.5.1l-1.8 3.2C15.6 8.6 13.9 8.2 12 8.2s-3.6.4-5 1L5.2 6c-.1-.2-.3-.2-.5-.1-.2.1-.2.3-.1.5l1.8 3.1C3.6 11 1.6 13.9 1.5 17.3h21c-.1-3.4-2.1-6.3-4.9-7.8zM7 14.6c-.6 0-1-.5-1-1s.5-1 1-1 1 .5 1 1-.4 1-1 1zm10 0c-.6 0-1-.5-1-1s.5-1 1-1 1 .5 1 1-.4 1-1 1z"/></svg>'
 };
+// easy on/off switch (My account + menu)
+function notifSwitch() {
+  if (!me) return '';
+  const ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, on = ok && Notification.permission === 'granted' && !!me.app?.push;
+  return `<label class="notif-sw ${ok ? '' : 'off'}"><span class="ns-t"><b>🔔 Notifications</b><small>${ok ? (on ? 'On – we’ll alert you when draws are nearly sold out or drawing soon' : 'Switch on to hear when draws are nearly sold out or drawing soon') : (IS_IOS && !IS_APP ? 'Add the app to your home screen to switch these on' : 'Not supported on this device')}</small></span><span class="sw"><input type="checkbox" class="notifSw" ${on ? 'checked' : ''} ${ok ? '' : 'disabled'}><i></i></span></label>`;
+}
+async function setNotifications(on) {
+  if (on) { await enableNotifications(); }
+  else {
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await api('/api/push/unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); } try { localStorage.removeItem('ser_push'); } catch { } await loadMe(); toast('Notifications switched off'); } catch { toast('Couldn’t switch them off', true); }
+  }
+  $$('.notifSw').forEach(x => { const o = Notification.permission === 'granted' && !!me?.app?.push; x.checked = o; const sm = x.closest('.notif-sw')?.querySelector('small'); if (sm) sm.textContent = o ? 'On – we’ll alert you when draws are nearly sold out or drawing soon' : 'Switch on to hear when draws are nearly sold out or drawing soon'; });
+}
+document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('notifSw')) { e.target.disabled = true; setNotifications(e.target.checked).finally(() => { e.target.disabled = false; }); } });
 async function enableNotifications(quiet) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast(IS_IOS && !IS_APP ? 'Add the app to your home screen first, then turn on notifications' : 'Notifications aren’t supported on this device', true);
   try {
