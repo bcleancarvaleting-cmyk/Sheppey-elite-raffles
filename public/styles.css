@@ -2526,3 +2526,13 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .la-c.win b{font-size:13px}
 .la-c b,.la-c small{text-align:center}
 .la-c.win{transform:scale(1.12);padding:10px 4px}.la-c.win small{opacity:.8;font-size:10px}
+/* just-drawn banner (auto draws, 12h) */
+#autoWins{display:grid;gap:8px;max-width:1180px;margin:0 auto}
+#autoWins:not(:empty){padding:10px 14px 0}
+.aw-bar{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;border:2px solid transparent;background:linear-gradient(120deg,#0d1640,#1a0f2e) padding-box,linear-gradient(110deg,#2f6bff,#8a3dff 45%,#ff2846 75%,#ffc400) border-box;box-shadow:0 0 22px rgba(138,61,255,.25);animation:awIn .5s}
+.aw-ic{font-size:26px;flex:none}
+.aw-t{flex:1;min-width:0}.aw-t small{display:block;font:700 10px Inter;letter-spacing:.1em;color:#ffc400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aw-t b{display:block;font:700 14px/1.25 Inter;color:#fff}
+.aw-btn{flex:none;border:0;border-radius:99px;padding:10px 14px;font:800 12px Inter;color:#fff;cursor:pointer;background:linear-gradient(110deg,#2f6bff,#8a3dff 55%,#ff2846);white-space:nowrap}
+@keyframes awIn{from{opacity:0;transform:translateY(-8px)}}
+@media(max-width:480px){.aw-bar{flex-wrap:wrap}.aw-btn{width:100%}}

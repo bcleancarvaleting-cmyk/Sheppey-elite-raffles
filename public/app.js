@@ -341,7 +341,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `${site.cardPayments ? payStrip() : ''}<div id="nextLive"></div><div id="welcome"></div>
+  $('#view').innerHTML = `<div id="autoWins"></div>${site.cardPayments ? payStrip() : ''}<div id="nextLive"></div><div id="welcome"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
@@ -568,7 +568,16 @@ async function playsCta() {
     el.innerHTML = `<a class="plays-cta" href="#play-${top.compId}"><span class="pc-ic">🎮</span><span><b>${P.total.toLocaleString()} play${P.total > 1 ? 's' : ''} waiting</b><small>Your instant-win tickets are ready to reveal</small></span><span class="btn sm">Play now</span></a>`; } catch { }
 }
 let myPlays = 0;
+async function autoWinsBar() {
+  const box = $('#autoWins'); if (!box) return;
+  try { await loadWinners(); } catch { return; }
+  const list = winners.filter(w => w.auto && Date.now() - Date.parse(w.at) < 12 * 36e5).sort((a, b) => String(b.at).localeCompare(a.at));
+  if (!list.length || !$('#autoWins')) return;
+  box.innerHTML = list.map(w => `<div class="aw-bar"><span class="aw-ic">🏆</span><div class="aw-t"><small>JUST DRAWN · ${esc(w.title)}</small><b>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} won ${esc(String(w.prize || '').replace(/^⚡\s*/, ''))}</b></div><button type="button" class="aw-btn" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}|${w.kind || 'plinko'}|${w.total || 0}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}" data-field="${esc(JSON.stringify(w.field || null))}">▶ Watch reveal</button></div>`).join('');
+  box.querySelectorAll('[data-seeres]').forEach(bt => bt.onclick = () => seeResult(bt));
+}
 async function homeExtras() {
+  autoWinsBar();
   playsCta();
   welcomeBack();
   $$('[data-strip]').forEach(b => b.onclick = () => { const s = b.closest('.strip-sec').querySelector('.hstrip'); s.scrollBy({ left: +b.dataset.dir * s.clientWidth * 0.85, behavior: 'smooth' }); });
