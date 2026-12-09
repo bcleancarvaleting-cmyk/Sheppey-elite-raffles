@@ -430,7 +430,7 @@ function winCard(w) {
   return `<div class="wcard"><a class="wc-img" href="#comp-${w.compId}" style="${img(w.photo || w.image)}">${w.photo ? '<span class="wc-real">📸 Winner photo</span>' : ''}</a>
     <div class="wc-body"><span class="wc-prize">${esc(w.prize)}</span><b>${esc(w.name)}</b><small>📍 ${esc(w.town || '—')} · #${w.ticket} · ${fd(w.at)}</small>
       ${w.quote ? `<q class="wc-quote">${esc(w.quote)}</q>` : ''}
-      <span class="wc-links"><button type="button" class="wc-see" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}|${w.kind || 'plinko'}|${w.total || 0}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}">🎯 See result</button>${w.video ? `<a href="${esc(w.video)}" target="_blank" rel="noopener">▶ Watch the draw</a>` : ''}${w.proof ? `<a href="#proof-${w.compId}">🔐 Proof</a>` : ''}</span></div></div>`;
+      <span class="wc-links"><button type="button" class="wc-see" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}|${w.kind || 'plinko'}|${w.total || 0}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}" data-field="${esc(JSON.stringify(w.field || null))}">🎯 See result</button>${w.video ? `<a href="${esc(w.video)}" target="_blank" rel="noopener">▶ Watch the draw</a>` : ''}${w.proof ? `<a href="#proof-${w.compId}">🔐 Proof</a>` : ''}</span></div></div>`;
 }
 async function viewResults() {
   clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Live results', '#results']]); setNav('winners');
@@ -469,7 +469,7 @@ async function viewWinners() {
 async function seeResult(bt) {
   const [compId, ticket, digits, seed, kind, total] = bt.dataset.seeres.split('|'), G = window.SERGames; if (!G) return;
   const run = async () => { const host = $('#srHost'); if (!host) return; $('#srOut').innerHTML = ''; $('#srReplay').classList.add('hidden');
-    if (kind === 'lms') await G.lmsAnim(host, +ticket, +total, +seed, 14000); else if (kind === 'slots') await G.slotsDigits(host, +ticket, +digits, +digits * 1700 + 3000); else await G.plinkoDigits(host, +ticket, +digits, +digits * 2600 + 1200, +seed); if (!host.isConnected) return;
+    if (kind === 'lms') await G.lmsAnim(host, +ticket, +total, +seed, 14000, JSON.parse(bt.dataset.field || 'null')); else if (kind === 'slots') await G.slotsDigits(host, +ticket, +digits, +digits * 1700 + 3000); else await G.plinkoDigits(host, +ticket, +digits, +digits * 2600 + 1200, +seed); if (!host.isConnected) return;
     $('#srOut').innerHTML = `<div class="sd-card"><small>🏆 ${esc(bt.dataset.prize)}</small><div class="sd-tk">Winning ticket #${esc(ticket)}</div><b>${esc(bt.dataset.name)}</b><span>📍 ${esc(bt.dataset.town)}</span></div>`; G.Sound.fanfare(); G.confetti($('#srBox'), 120); $('#srReplay').classList.remove('hidden'); };
   openDlg(`<div class="seeres" id="srBox"><small class="muted">THE DRAW</small><h3 class="d">Winning number</h3><div id="srHost"></div><div id="srOut"></div><button class="btn ghost block hidden" id="srReplay" style="margin-top:10px">↻ Watch again</button><div style="display:flex;gap:8px;margin-top:8px"><a class="btn ghost" style="flex:1" href="#comp-${compId}" data-close>View competition</a><button class="btn ghost" style="flex:1" data-close>Close</button></div></div>`);
   $('#srReplay').onclick = run; run();
@@ -883,7 +883,7 @@ function drawShow(box) {
       else if (k === 'reel') { reel = DrawFX.NameReel(host, dv.pool.tickets, dv.pool.groups); await reel.spinTo(p.ticket, remain); }
       else if (k === 'plinko') await G.plinkoDigits(host, p.show.number || p.ticket, p.show.digits || String(dv.pool.total).length, remain, p.show.seed || 1);
       else if (k === 'slots') await G.slotsDigits(host, p.show.number || p.ticket, p.show.digits || String(dv.pool.total).length, remain);
-      else if (k === 'lms') await G.lmsAnim(host, p.show.number || p.ticket, dv.pool.total, p.show.seed || 1, remain);
+      else if (k === 'lms') await G.lmsAnim(host, p.show.number || p.ticket, dv.pool.total, p.show.seed || 1, remain, p.show.field);
       else if (k === 'scratch') await G.scratchReveal(host, p, remain);
     }
     rev.innerHTML = `<div class="sd-card"><small>🏆 ${esc(p.prize)}</small><div class="sd-tk">Winning ticket #${p.ticket}</div><b>${esc(p.name)}</b><span>📍 ${esc(p.town || '')}</span></div>`;
