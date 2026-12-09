@@ -2617,3 +2617,44 @@ body.stream .recentbar{display:none!important}
 .notif-sw .sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .notif-sw .sw input:checked+i{background:linear-gradient(90deg,#22d36b,#12a74f)}
 .notif-sw .sw input:checked+i::after{transform:translateX(22px)}
+
+/* ---- new instant-win games: mystery boxes, balloon pop, match 3, dice, coin flip ---- */
+.ig-pick,.ig-cards,.ig-dice,.ig-coin{padding:14px 10px}
+.ign-wrap{max-width:420px;margin:0 auto;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.ign-msg{font:400 15px/1.2 "Russo One",sans-serif;letter-spacing:.04em;text-align:center;color:var(--ig-acc,#ffd84d);text-shadow:0 2px 8px rgba(0,0,0,.6);min-height:20px}
+.ign-msg.win{color:var(--ig-win,#22d36b);font-size:18px;animation:ignpop .5s}.ign-msg.lose{color:#c9cfe6}.ign-msg.hot{color:#ff6b6b;animation:ignpulse .5s infinite alternate}
+@keyframes ignpop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}@keyframes ignpulse{to{transform:scale(1.08)}}
+.ign-row{display:grid;gap:12px;width:100%}.ign-row.n3{grid-template-columns:repeat(3,1fr)}.ign-row.n6{grid-template-columns:repeat(3,1fr);gap:14px 10px}
+.ign-it{position:relative;aspect-ratio:1/1.05;border:0;background:none;padding:0;cursor:pointer;animation:ignfloat 2.6s ease-in-out infinite;animation-delay:calc(var(--i)*-.45s);filter:drop-shadow(0 10px 12px rgba(0,0,0,.5));-webkit-tap-highlight-color:transparent}
+.ign-it:disabled{cursor:default;animation:none}
+@keyframes ignfloat{50%{transform:translateY(-8px) rotate(2deg)}}
+.ign-row.balloons .ign-it{aspect-ratio:1/1.3}
+.ign-svg{width:100%;height:100%;display:block}
+.ign-shell{position:absolute;inset:0;transition:transform .35s,opacity .3s}
+.ign-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.3);transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .25s}
+.ign-in .ig-ic.big{font-size:56px}.ign-in img.ig-ic.big{width:70%;height:70%;object-fit:contain}.ign-x{font-size:44px}
+.ign-it.pop .ign-shell{transform:translateY(-40%) scale(1.25) rotate(-8deg);opacity:0}.ign-it.pop .ign-in{opacity:1;transform:scale(1)}
+.ign-row.balloons .ign-it.pop .ign-shell{transform:scale(1.7);opacity:0}
+.ign-it.dim{filter:grayscale(.6) brightness(.7)}.ign-it.won .ign-in{animation:ignpop .6s,ignglow 1s infinite alternate}
+@keyframes ignglow{to{filter:drop-shadow(0 0 16px var(--ig-acc,#ffd84d))}}
+.ign-card{position:relative;aspect-ratio:3/4.2;border:0;background:none;padding:0;cursor:pointer;perspective:700px;-webkit-tap-highlight-color:transparent}
+.ign-back,.ign-face{position:absolute;inset:0;border-radius:12px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;transition:transform .5s;box-shadow:0 8px 16px rgba(0,0,0,.5)}
+.ign-back{background:linear-gradient(135deg,var(--ig-c1,#1f5bff),var(--ig-c2,#ff1f3d));border:2px solid rgba(255,255,255,.4)}.ign-back b{font:400 40px "Russo One",sans-serif;color:var(--ig-acc,#ffd84d);text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.ign-face{background:linear-gradient(#fff,#e9edf8);transform:rotateY(180deg);border:2px solid var(--ig-acc,#ffd84d)}.ign-face .ig-ic.big{font-size:46px}.ign-face img.ig-ic.big{width:70%;height:70%;object-fit:contain}
+.ign-card.up .ign-back{transform:rotateY(180deg)}.ign-card.up .ign-face{transform:rotateY(360deg)}
+.ign-card.won .ign-face{box-shadow:0 0 22px var(--ig-win,#22d36b);border-color:var(--ig-win,#22d36b);animation:ignpop .6s}
+.ign-dice{display:flex;gap:18px;background:none;border:0;padding:20px;cursor:pointer;-webkit-tap-highlight-color:transparent}.ign-dice:disabled{cursor:default}
+.ign-dice>span{display:block;width:96px;height:96px}
+.ign-die{width:100%;height:100%;border-radius:18px;background:linear-gradient(145deg,#fff,#d9deef);box-shadow:inset 0 -5px 0 rgba(0,0,0,.15),0 10px 18px rgba(0,0,0,.5);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:14px;gap:4px}
+.ign-die i{border-radius:50%}.ign-die i.p{background:radial-gradient(circle at 35% 30%,var(--ig-c2,#ff1f3d),#400)}
+.ign-dice.roll>span{animation:ignroll .22s linear infinite}.ign-dice.roll>span:last-child{animation-direction:reverse}
+@keyframes ignroll{to{transform:rotate(360deg) translateY(-14px)}}.ign-dice.land>span{animation:ignland .4s}
+@keyframes ignland{0%{transform:translateY(-24px) scale(1.1)}60%{transform:translateY(0) scale(.95)}100%{transform:none}}
+.ign-dice.won .ign-die{box-shadow:0 0 24px var(--ig-win,#22d36b),0 10px 18px rgba(0,0,0,.5)}
+.ign-coinwrap{perspective:800px;height:150px;display:flex;align-items:center}
+.ign-coin{position:relative;width:130px;height:130px;transform-style:preserve-3d;transform:rotateY(0)}
+.ign-coin span{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;backface-visibility:hidden;border:6px solid #b98a1f;background:radial-gradient(circle at 35% 30%,#fff3b0,#f2c744 55%,#b98a1f);box-shadow:0 8px 18px rgba(0,0,0,.5),inset 0 0 0 4px rgba(255,255,255,.25);color:#6a4a08}
+.ign-coin .tl{transform:rotateY(180deg)}.ign-coin b{font:400 54px/1 "Russo One",sans-serif}.ign-coin small{font:400 11px "Russo One",sans-serif;letter-spacing:.14em}
+.ign-coin.won{filter:drop-shadow(0 0 18px var(--ig-win,#22d36b))}
+.ign-call{display:flex;gap:12px}.ign-call button{font:400 14px "Russo One",sans-serif;letter-spacing:.06em;color:#fff;padding:12px 22px;border-radius:12px;cursor:pointer;border:2px solid transparent;background:linear-gradient(#10163a,#10163a) padding-box,linear-gradient(90deg,var(--ig-c1,#1f5bff),var(--ig-c2,#ff1f3d)) border-box}
+.ign-call button.on{background:linear-gradient(90deg,var(--ig-c1,#1f5bff),var(--ig-c2,#ff1f3d)) border-box}.ign-call button:disabled:not(.on){opacity:.5}
