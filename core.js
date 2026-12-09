@@ -117,14 +117,16 @@
     }
     // ---- automatic draw: runs the reveal by itself N minutes after the competition sells out or its countdown ends ----
     const AUTO_METHODS = ['plinko', 'wheel', 'reel', 'scratch'];
-    const autoWhen = c => { if (!c.autoDraw || c.autoDrawPaused || !['soldout', 'ended', 'drawing'].includes(c.status)) return null;
+    // on by default for every competition; older ones that had already closed before this existed are left for a manual draw
+    const autoOn = c => c.autoDraw === true || (c.autoDraw === undefined && !(!c.closedAt && ['soldout', 'ended', 'drawing'].includes(c.status)));
+    const autoWhen = c => { if (!autoOn(c) || c.autoDrawPaused || !['soldout', 'ended', 'drawing'].includes(c.status)) return null;
       if (c.autoDrawAt) return Date.parse(c.autoDrawAt);
       const base = Date.parse(c.closedAt || (c.status === 'ended' && c.endsAt) || '') || now(); return base + (c.autoDrawMin ?? 15) * 60e3; };
     let autoBusy = false;
     async function autoDraws(db) {
       if (autoBusy) return false; autoBusy = true; let dirty = false;
       try { for (const c of db.comps) {
-        if (!c.autoDraw || c.autoDrawPaused || (c.gameMode && c.gameMode !== 'standard')) continue;
+        if (!autoOn(c) || c.autoDrawPaused || (c.gameMode && c.gameMode !== 'standard')) continue;
         if (!['soldout', 'ended', 'drawing'].includes(c.status)) continue;
         if (!c.autoDrawAt) { c.autoDrawAt = iso(autoWhen(c)); dirty = true; }
         if (Date.parse(c.autoDrawAt) > now()) continue;
@@ -273,7 +275,7 @@
       const s = stats(db, c);
       return { id: c.id, title: c.title, description: c.description, image: c.image, category: c.category, type: c.type,
         price: c.price, cashAlt: c.cashAlt, totalTickets: c.totalTickets, maxPerPerson: c.maxPerPerson, quickAdd: c.quickAdd,
-        endsAt: c.endsAt, autoDraw: c.autoDraw ? { min: c.autoDrawMin ?? 15, paused: !!c.autoDrawPaused, note: c.autoDrawNote || '', at: ['soldout', 'ended', 'drawing'].includes(c.status) && !c.autoDrawPaused ? (c.autoDrawAt || (autoWhen(c) ? iso(autoWhen(c)) : null)) : null } : null, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
+        endsAt: c.endsAt, autoOff: c.autoDraw === false, autoDrawMin: c.autoDrawMin ?? 15, autoDrawMethod: c.autoDrawMethod || 'plinko', autoDraw: autoOn(c) && !(c.gameMode && c.gameMode !== 'standard') ? { min: c.autoDrawMin ?? 15, paused: !!c.autoDrawPaused, note: c.autoDrawNote || '', at: ['soldout', 'ended', 'drawing'].includes(c.status) && !c.autoDrawPaused ? (c.autoDrawAt || (autoWhen(c) ? iso(autoWhen(c)) : null)) : null } : null, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((P, i) => ({ prize: P.prize, icon: P.icon || '', credit: !!P.credit, count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
         appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, refundCount: c.refundCount || 0, refundPay: c.refundPay === 'cash' ? 'cash' : 'credit', refunds: (c.refunds || []).map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
@@ -754,7 +756,7 @@ ${name} ${phone || ''} ${town || ''}
         quickAdd: [...new Set(quick)].sort((a, c) => a - c).slice(0, 6), endsAt, featured: !!b.featured, prizes,
         bundles: (Array.isArray(b.bundles) ? b.bundles : []).slice(0, 4).map(x => ({ buy: Math.max(1, Math.min(1000, int(x.buy) || 0)), free: Math.max(0, Math.min(1000, int(x.free) || 0)) })).filter(x => x.buy >= 1 && x.free >= 1).sort((a, z) => a.buy - z.buy),
         charityName: str(b.charityName, 80), charityAmount: Math.max(0, int(b.charityAmount) || 0), ticketMode: b.ticketMode === 'pick' ? 'pick' : 'random', eligibility: b.eligibility === 'kent' ? 'kent' : 'all',
-        autoDraw: !!b.autoDraw, autoDrawMin: Math.max(0, Math.min(1440, b.autoDrawMin === undefined || b.autoDrawMin === '' ? 15 : int(b.autoDrawMin))), autoDrawMethod: AUTO_METHODS.includes(b.autoDrawMethod) ? b.autoDrawMethod : 'plinko',
+        autoDraw: b.autoDraw === undefined ? true : !!b.autoDraw, autoDrawMin: Math.max(0, Math.min(1440, b.autoDrawMin === undefined || b.autoDrawMin === '' ? 15 : int(b.autoDrawMin))), autoDrawMethod: AUTO_METHODS.includes(b.autoDrawMethod) ? b.autoDrawMethod : 'plinko',
         appOnly: !!b.appOnly, membersOnly: !!b.membersOnly, refundCount: b.type === 'free' ? 0 : Math.max(0, Math.min(500, int(b.refundCount) || 0)), refundPay: b.refundPay === 'cash' ? 'cash' : 'credit', gameMode: ['duck', 'race', 'banker', 'hilo'].includes(b.gameMode) ? b.gameMode : 'standard',
         drawMethod: DRAW_METHODS.includes(b.drawMethod) ? b.drawMethod : (type === 'free' ? 'wheel' : 'number'),
         hiloPlayers: Math.min(10, Math.max(1, int(b.hiloPlayers) || 1)), hiloMax: Math.max(0, int(b.hiloMax) || 0),
