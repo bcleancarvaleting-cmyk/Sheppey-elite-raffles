@@ -258,7 +258,7 @@
     const vis = onScreen(cv), idle = setInterval(() => { if (!raf && dk === 'xmas' && vis.v && !document.hidden) draw(performance.now()); }, 120);
     return { mode: 'drop', labels: { one: '⬇ Drop 1', all: '⬇⬇ Drop all' },
       async play(R) { if (R.length === 1) { const r = await drop(R[0], false); await sleep(250); await celebrate(root, t, r, o.prizes); return; }
-        const show = R.slice(0, 80); await Promise.all(show.map((r, k) => sleep(k * 130).then(() => drop(r, true)).then(x => { if (x.win) { Snd.coin(); buzz(15); } }))); await sleep(300); await summary(root, t, R); },
+        const show = R.slice(0, 80); await Promise.all(show.map(r => drop(r, true).then(x => { if (x.win) { Snd.coin(); buzz(15); } }))); await sleep(300); await summary(root, t, R); },
       destroy() { ro.disconnect(); clearInterval(idle); vis.stop(); cancelAnimationFrame(raf); } };
   }
 
