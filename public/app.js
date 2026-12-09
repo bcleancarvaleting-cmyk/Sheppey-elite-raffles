@@ -416,6 +416,7 @@ function viewHome(scrollTo) {
     <p class="sec-sub">Real people, real prizes – straight from the Isle of Sheppey &amp; Kent</p>
     <div class="ww-grid">${ph.map((w, i) => `<a class="ww" href="#comp-${w.compId}" style="--r:${[-3, 2, -1.5, 3, -2, 1.5, -2.5, 2.5][i]}deg"><span class="ww-ph" style="${img(w.photo)}"></span><span class="ww-prize">${esc(w.prize)}</span><b>${esc(w.name)}</b><small>📍 ${esc(w.town || '')} · ${fd(w.at)}</small>${w.quote ? `<q>${esc(w.quote)}</q>` : ''}</a>`).join('')}</div>
   </div></section>` : ''; })()}
+  ${winInstant.length ? `<section class="iw-home"><div class="wrap">${iwStrip()}</div></section>` : ''}
   <section id="recent-winners"><div class="wrap">
     <div class="sec-head"><h2 class="d win-big sec-big" style="margin:0"><span class="chrome">RECENT</span><span class="rb">WINNERS</span></h2><a class="pill-btn" href="#winners">See all</a></div>
     ${winners.length ? `<div class="wmarquee"><div class="wm-track" style="--n:${Math.min(16, winners.length)}">${winners.slice(0, 16).map(winCard).join('')}${winners.slice(0, 16).map(winCard).join('')}</div></div>` : '<div class="empty">Our first winners will appear here.</div>'}
@@ -426,6 +427,7 @@ function viewHome(scrollTo) {
   if (scrollTo && scrollTo !== 'home') requestAnimationFrame(() => { const el = document.getElementById(scrollTo); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120 }); });
   else toTop();
 }
+function iwStrip() { return winInstant.length ? `<div class="iw-strip"><div class="iws-head"><b><i class="iws-dot"></i>⚡ Instant winners</b><small>${winTotals.instant ? winTotals.instant.toLocaleString('en-GB') + ' paid out instantly so far' : 'paid out instantly'}</small></div><div class="iws-row ${winInstant.length > 2 ? 'iws-tick' : ''}"><div class="iws-track">${(winInstant.length > 2 ? [...winInstant, ...winInstant] : winInstant).map(w => { const ic = String(w.icon || ''), im = /^(\/uploads|data:|[\w-]+\.(png|jpe?g|webp|svg)$)/i.test(ic); return `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${im ? `background-image:url('${esc(ic)}')` : ''}">${im ? '' : esc(ic || '⚡')}</span><span class="iws-t"><em>WON</em><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''}</span><small>🎟️ #${w.ticket} · ${timeAgo(w.at)}</small></span></a>`; }).join('')}</div></div></div>` : ''; }
 function winCard(w) {
   return `<div class="wcard"><a class="wc-img" href="#comp-${w.compId}" style="${img(w.photo || w.image)}">${w.photo ? '<span class="wc-real">📸 Winner photo</span>' : ''}</a>
     <div class="wc-body"><span class="wc-prize">${esc(w.prize)}</span><b>${esc(w.name)}</b><small>📍 ${esc(w.town || '—')} · #${w.ticket} · ${fd(w.at)}</small>
@@ -456,7 +458,7 @@ async function viewWinners() {
     ${bigHead('OUR', 'WINNERS', 'clamp(34px,9vw,64px)')}
     <p class="sec-sub">Every prize drawn live – here's everyone who's won with Sheppey Elite</p>
     <div class="wpills">${pill(0, 'Prizes won', winTotals.prizes)}${pill(1, 'Value won', winTotals.value, true)}${pill(2, 'Instant wins', winTotals.instant || 0, false, !site.cardPayments)}</div>
-    ${winInstant.length ? `<div class="iw-strip"><div class="iws-head"><b>⚡ Instant winners</b><small>real winners, paid out instantly</small></div><div class="iws-row ${winInstant.length > 2 ? 'iws-tick' : ''}"><div class="iws-track">${(winInstant.length > 2 ? [...winInstant, ...winInstant] : winInstant).map(w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-img" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(w.prize)}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''}</span><small>#${w.ticket} · ${timeAgo(w.at)}</small></span></a>`).join('')}</div></div></div>` : ''}
+    ${iwStrip()}
     ${winners.length ? `<div class="wgrid">${winners.map(winCard).join('')}</div>` : '<div class="empty" style="margin-top:20px">Our first winners will appear here.</div>'}
     ${winMap.length ? `<section id="winners-map"><h2 class="d win-big sec-big shine"><span class="chrome">WINNERS</span><span class="rb">ACROSS KENT</span></h2><p class="sec-sub">Every pin is a town where someone has won – the number shows how many</p><div id="kentMap"></div></section>` : ''}
   </div>`;
