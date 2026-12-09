@@ -128,7 +128,9 @@
       try { for (const c of db.comps) {
         if (!autoOn(c) || c.autoDrawPaused || (c.gameMode && c.gameMode !== 'standard')) continue;
         if (!['soldout', 'ended', 'drawing'].includes(c.status)) continue;
-        if (!c.autoDrawAt) { c.autoDrawAt = iso(autoWhen(c)); dirty = true; }
+        if (!c.autoDrawAt) { c.autoDrawAt = iso(autoWhen(c)); dirty = true;
+          const ids = new Set(db.orders.filter(o => o.userId && o.status === 'confirmed' && o.items.some(i => i.compId === c.id)).map(o => o.userId)), mins = Math.max(0, Math.round((Date.parse(c.autoDrawAt) - now()) / 6e4));
+          pushTo(db, x => ids.has(x.userId), { title: mins > 1 ? `⏳ Drawing in ${mins} minutes` : '⏳ Drawing very soon', body: `${c.title} has ${c.status === 'soldout' ? 'sold out' : 'closed'} – the draw starts automatically. Open the app to watch the reveal!`, url: '/#comp-' + c.id }); }
         if (Date.parse(c.autoDrawAt) > now()) continue;
         const prizes = c.prizes.length ? c.prizes : [c.title]; if ((c.winners || []).length >= prizes.length) continue;
         const r = await doDraw(db, c, { method: (a => a[h.randInt(a.length)])((c.autoDrawStyles || []).filter(x => AUTO_STYLES.includes(x)).length ? c.autoDrawStyles.filter(x => AUTO_STYLES.includes(x)) : ['plinko']) }, { id: null, email: 'Auto draw' });

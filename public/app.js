@@ -962,7 +962,7 @@ const EARN = [
   ['friendSpend', '💪', 'When that friend spends £X or more', r => `+${r.friendSpend}`],
   ['daily', '📅', 'Log in each day', r => `+${r.daily}`],
   ['streak', '🔥', '7-day login streak', r => `+${r.streak}`],
-  ['notify', '🔔', 'Turn on notifications (once)', r => `+${r.notify}`],
+  ['notify', '🔔', 'Confirm notifications (once)', r => `+${r.notify}`],
   ['idv', '🪪', 'Verify your ID (once)', r => `+${r.idv}`],
   ['wins', '🏆', 'Every prize you win', r => `+${r.win}`],
   ['bonus', '⭐', 'Bonus points from us', () => '']];
@@ -977,7 +977,7 @@ async function viewBoard() {
   const boostNow = boostOn && Date.parse(B.boostFrom) <= Date.now();
   const ways = EARN.filter(([k]) => k !== 'bonus' && R[ruleKey[k]] > 0).map(([k, ic, txt, v]) => `<div class="lb-way"><span>${ic}</span><p>${k === 'friendSpend' ? txt.replace('£X', gbp(R.friendMin || 0)) : txt}${(k === 'spend' || k === 'comps') && boostOn ? ` <em class="x2">×${R.boostX}</em>` : ''}</p><b>${v(R)}</b></div>`).join('');
   const todo = M && live && M.eligible && !M.excluded ? [
-    !M.push && R.notify ? `<button class="lb-todo" data-notify>🔔 Turn on notifications <b>+${R.notify}</b></button>` : '',
+    !M.push && R.notify ? `<button class="lb-todo" data-notify>🔔 Confirm notifications <b>+${R.notify}</b></button>` : '',
     R.signup ? `<a class="lb-todo" href="#account-refer">🤝 Invite a friend <b>+${R.signup}</b></a>` : '',
     !M.idv && R.idv ? `<a class="lb-todo" href="#account-identity">🪪 Verify your ID <b>+${R.idv}</b></a>` : '',
     `<a class="lb-todo" href="#home">🎟️ Enter a competition <b>+${R.comp}${R.spend ? ' & ' + R.spend + '/£1' : ''}</b></a>`].filter(Boolean).join('') : '';
@@ -1794,7 +1794,7 @@ function appCard(counted) {
   if (IS_APP && (on || !push)) return '';
   const K = 'ser_appcard_' + (IS_APP ? 'push' : 'app'); let n = 0; try { n = +localStorage.getItem(K) || 0; } catch { }
   if (counted) { if (n < 0 || n >= 4) return ''; try { localStorage.setItem(K, String(n + 1)); } catch { } }
-  return `<div class="app-card">${counted ? `<button class="ac-x" data-acx="${K}" aria-label="Hide this">×</button>` : ''}${segBox(`<div class="ab-in"><img src="icon-192.png" alt=""><div><b>${IS_APP ? 'Turn on notifications' : 'Download the Sheppey Elite app'}</b><span>${IS_APP ? 'Hear first about live draws, new prizes and wins' : 'App-exclusive prizes, live draw alerts and faster entry'}</span></div>${IS_APP ? '<button class="btn sm ring-glow" data-notify>Turn on</button>' : '<button class="btn sm ring-glow" data-install>Download</button>'}</div>`, 'ab-box', 31)}</div>`;
+  return `<div class="app-card">${counted ? `<button class="ac-x" data-acx="${K}" aria-label="Hide this">×</button>` : ''}${segBox(`<div class="ab-in"><img src="icon-192.png" alt=""><div><b>${IS_APP ? 'Confirm your notifications' : 'Download the Sheppey Elite app'}</b><span>${IS_APP ? 'So we can tell you when draws are nearly sold out or drawing soon' : 'App-exclusive prizes, live draw alerts and faster entry'}</span></div>${IS_APP ? '<button class="btn sm ring-glow" data-notify>Confirm</button>' : '<button class="btn sm ring-glow" data-install>Download</button>'}</div>`, 'ab-box', 31)}</div>`;
 }
 function wireAccount(tab) {
   wireTownPickers();
@@ -1844,36 +1844,37 @@ const OS_ICON = {
 async function enableNotifications(quiet) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast(IS_IOS && !IS_APP ? 'Add the app to your home screen first, then turn on notifications' : 'Notifications aren’t supported on this device', true);
   try {
-    const perm = await Notification.requestPermission(); if (perm !== 'granted') return toast('Notifications are off – you can turn them on in your phone settings', true);
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') return toast('Notifications still need confirming – you can do it in your phone settings', true);
     const { key } = await api('/api/push/key'); if (!key) return toast('Notifications aren’t set up yet', true);
     const reg = await navigator.serviceWorker.ready;
     const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
     await api('/api/push/subscribe', { subscription: sub.toJSON() });
     try { localStorage.setItem('ser_push', '1'); } catch {}
-    await loadMe(); if (!quiet) { toast('Notifications on 🔔'); closeDlg(); } $('.app-card')?.remove();
+    await loadMe(); if (!quiet) { toast('Notifications confirmed 🔔'); closeDlg(); } $('.app-card')?.remove();
   } catch (e) { if (!quiet) toast('Couldn’t turn on notifications', true); }
 }
 function maybeAskNotify() {
-  if (!IS_APP || !me || !('Notification' in window)) return;
+  if (!me || !('Notification' in window) || (!IS_APP && IS_IOS)) return;
   // already allowed on this phone (e.g. a new login) – link this account quietly
   if (Notification.permission === 'granted') { if (!me.app?.push) enableNotifications(true); return; }
   const key = 'ser_push_asked_' + me.user.id;
   try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
   if (Notification.permission === 'denied') {
-    setTimeout(() => { if (dlg().open) return; openDlg(`<div class="notify-pop"><div class="np-bell">🔕</div><h3 class="d">Notifications are switched off</h3><p>You’ll miss new free draws and live draw alerts. To turn them on:</p>
-      <ol class="ios-steps" style="text-align:left">${IS_IOS ? '<li>Open your iPhone <b>Settings</b></li><li>Tap <b>Notifications</b>, then <b>Elite Raffles</b></li><li>Turn on <b>Allow Notifications</b></li>' : '<li>Press and hold the <b>Elite Raffles</b> app icon</li><li>Tap <b>App info</b> → <b>Notifications</b></li><li>Turn notifications <b>on</b>, then reopen the app</li>'}</ol>
+    setTimeout(() => { if (dlg().open) return; openDlg(`<div class="notify-pop"><div class="np-bell">🔕</div><h3 class="d">Please confirm your notifications</h3><p>They’re switched off, so you’ll miss it when a draw is <b>nearly sold out</b> or <b>drawing soon</b>. To confirm them:</p>
+      <ol class="ios-steps" style="text-align:left">${IS_IOS ? '<li>Open your iPhone <b>Settings</b></li><li>Tap <b>Notifications</b>, then <b>Elite Raffles</b></li><li>Confirm <b>Allow Notifications</b></li>' : '<li>Press and hold the <b>Elite Raffles</b> app icon</li><li>Tap <b>App info</b> → <b>Notifications</b></li><li>Confirm notifications <b>on</b>, then reopen the app</li>'}</ol>
       <button class="btn block" data-close-dlg>OK</button></div>`); }, 1200);
     return;
   }
   setTimeout(() => {
     if (dlg().open) return;
-    openDlg(`<div class="notify-pop"><div class="np-bell">🔔</div><h3 class="d">Keep up to date</h3>
-      <p>Turn on notifications so you never miss a thing:</p>
-      <ul><li><span>🎁</span><div><b>New free draws</b><small>Free draws are app-exclusive – be first to grab your entries</small></div></li>
-        <li><span>🔴</span><div><b>Live draws</b><small>When a draw fills up we’ll tell you when we’re going live${site.facebookGroupName ? ' in the ' + esc(site.facebookGroupName) : ' in the group'}</small></div></li>
-        <li><span>🏆</span><div><b>Your wins</b><small>Know the moment you win – and when your entries are confirmed</small></div></li></ul>
-      <button class="btn lg block ring-glow" data-notify>Turn on notifications</button><button class="btn ghost block" data-close-dlg style="margin-top:8px">Maybe later</button>
+    openDlg(`<div class="notify-pop"><div class="np-bell">🔔</div><h3 class="d">Confirm your draw alerts</h3>
+      <p>Please confirm notifications – it’s how we tell you when to check in:</p>
+      <ul><li><span>🔥</span><div><b>Nearly sold out</b><small>We’ll alert you when a competition you’re in is close to selling out</small></div></li>
+        <li><span>⏳</span><div><b>Drawing soon</b><small>A heads-up before the draw starts so you can watch the reveal live${site.facebookGroupName ? ' or in the ' + esc(site.facebookGroupName) : ''}</small></div></li>
+        <li><span>🏆</span><div><b>Your wins</b><small>Know the moment you win – and when your entries are confirmed</small></div></li>
+        <li><span>🎁</span><div><b>New free draws</b><small>Free draws are app-exclusive – be first to grab your entries</small></div></li></ul>
+      <button class="btn lg block ring-glow" data-notify>Confirm notifications</button><button class="btn ghost block" data-close-dlg style="margin-top:8px">Not now</button>
       <p class="muted" style="font-size:11.5px;text-align:center;margin:10px 0 0">We’ll remind you next time you open the app.</p></div>`);
   }, 1200);
 }
@@ -2300,7 +2301,7 @@ function renderHold() {
       <p class="hold-text">${esc(H.text)}</p>
       ${at ? `<div class="hold-cd" aria-label="Countdown">${['days', 'hours', 'mins', 'secs'].map(k => `<div><b data-hc="${k}">00</b><small>${k}</small></div>`).join('')}</div><div class="hold-when">${H.mode === 'launch' ? 'Opening' : 'Back'} ${new Date(at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</div>` : ''}
       <div class="hold-cta">${me ? `<div class="hold-ok">✅ You’re on the list, ${esc(me.user.first)}!<small>We’ll message you the moment we ${H.mode === 'launch' ? 'open' : 'are back'}${'Notification' in window && Notification.permission !== 'granted' ? ' – turn on notifications so you don’t miss it' : ''}.</small></div>
-          ${'Notification' in window && Notification.permission !== 'granted' ? '<button class="btn ghost" id="hNotify">🔔 Turn on notifications</button>' : ''}`
+          ${'Notification' in window && Notification.permission !== 'granted' ? '<button class="btn ghost" id="hNotify">🔔 Confirm notifications</button>' : ''}`
         : `<button class="btn big" id="hReg">${H.mode === 'launch' ? 'Register now – be ready to play' : 'Register & get notified'}</button><button class="lnk" id="hLog">Already registered? Log in to get notified</button>`}
         ${IS_APP ? '' : '<button class="btn ghost" data-install>📱 Download the app</button>'}</div>
       ${site.facebookUrl ? `<a class="hold-fb" href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">Join ${esc(site.facebookGroupName || 'our Facebook group')} for updates ›</a>` : ''}
