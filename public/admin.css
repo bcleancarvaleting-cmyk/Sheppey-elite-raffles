@@ -411,3 +411,6 @@ body.stream .neon-bg{display:none}
 .drawmode3 .dm{padding:12px 4px}.drawmode3 .dm b{font-size:13px}.drawmode3 .dm small{font-size:10.5px;line-height:1.25}
 .dmpanel.hidden,.dmpanel .hidden{display:none}
 .autoopts{margin-top:4px}
+.iwswitch{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line2,#26336a);border-radius:14px;margin-bottom:10px;cursor:pointer}.iwswitch input{width:22px;height:22px;flex:none;margin:2px 0 0;padding:0;accent-color:#2f6bff}.iwswitch b{display:block}.iwswitch small{display:block;color:var(--muted,#8f9bc9);font-weight:400;margin-top:2px}
+#iwBody.hidden{display:none}
+@media(max-width:700px){.iw-rows>div{padding:10px;border:1px solid var(--line2,#26336a);border-radius:14px;margin-bottom:10px;grid-template-columns:64px 1fr 1fr!important}.iw-rows>div [data-iwc],.iw-rows>div [data-iwv]{grid-column:1/3!important}.iw-rows>div [data-iwk],.iw-rows>div [data-iwn]{grid-column:3/4!important}.iw-rows>div [data-iwn]{grid-row:auto}}
