@@ -1202,7 +1202,7 @@ ${name} ${phone || ''} ${town || ''}
         if (!first || !last) return err(400, 'Please enter your first and last name.');
         if (!phoneOk(phone)) return err(400, 'Please enter a valid phone number.');
         if (db.users.some(x => x !== u && normPhone(x.phone) === normPhone(phone))) return err(409, 'That mobile number is already used on another account.');
-        if (!address.line1 || !validTown(address.town) || !postcodeOk(address.postcode)) return err(400, 'Please enter your full address and choose your town from the list.');
+        if (!address.line1 || !(validTown(address.town) || (u.imported && address.town === u.address?.town)) || !postcodeOk(address.postcode)) return err(400, 'Please enter your full address and choose your town from the list.');
         Object.assign(u, { first, last, phone, address });
         if ('bday' in b) { const m2 = /^(\d{1,2})-(\d{1,2})$/.exec(String(b.bday || '')); if (b.bday && !m2) return err(400, 'Choose your birthday day and month.'); if (u.bday && u.bdaySetAt && b.bday !== u.bday && now() - Date.parse(u.bdaySetAt) < 365 * DAY) return err(400, 'Your birthday can only be changed once a year.'); if (b.bday && b.bday !== u.bday) { u.bday = `${+m2[1]}-${+m2[2]}`; u.bdaySetAt = iso(now()); } }
         return ok({ user: publicUser(u) }, { dirty: true });
@@ -1822,17 +1822,20 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/import-users' && M === 'POST') {
         const rows = Array.isArray(b.rows) ? b.rows.slice(0, 20000) : []; if (!rows.length) return err(400, 'No customers in that file.');
-        const src = str(b.source, 60) || 'Kent Competitions', dry = !!b.dryRun, out = { added: 0, existing: 0, existingPhone: 0, dupPhone: 0, notKent: 0, invalid: 0, credit: 0, emailed: 0, sample: [] };
+        const src = str(b.source, 60) || 'Kent Competitions', dry = !!b.dryRun, out = { added: 0, existing: 0, existingPhone: 0, dupPhone: 0, dupPerson: 0, notKent: 0, outsideKent: 0, invalid: 0, credit: 0, emailed: 0, sample: [] };
         const regPhones = new Set(db.users.map(u => normPhone(u.phone)).filter(Boolean)), filePhones = new Set();
+        const pKey = (f, l, pc) => `${String(f || '').trim().toLowerCase()}|${String(l || '').trim().toLowerCase()}|${String(pc || '').replace(/\s+/g, '').toLowerCase()}`, people = new Set(db.users.filter(u => u.address?.postcode).map(u => pKey(u.first, u.last, u.address.postcode)));
         const emails = new Set(db.users.map(u => u.email)), phones = new Set(db.users.map(u => normPhone(u.phone)).filter(Boolean)), seen = new Set(); const made = [];
         for (const r0 of rows) {
           const r = { email: str(r0.email, 120).trim().toLowerCase(), first: str(r0.first, 40).trim(), last: str(r0.last, 40).trim(), phone: str(r0.phone, 20).trim(), street: str(r0.street, 120).trim(), town: str(r0.town, 60), county: str(r0.county, 60), postcode: str(r0.postcode, 12), joined: str(r0.joined, 30), wallet: Math.max(0, Math.round((parseFloat(r0.wallet) || 0) * 100)), cash: Math.max(0, Math.round((parseFloat(r0.cash) || 0) * 100)) };
           if (!emailOk(r.email) || seen.has(r.email)) { out.invalid++; continue; } seen.add(r.email);
-          if (!isKentRow(r)) { out.notKent++; continue; }
+          const inKent = isKentRow(r); if (!inKent && !b.allowNonKent) { out.notKent++; continue; }
           if (emails.has(r.email)) { out.existing++; continue; }
           const ph = normPhone(r.phone);
           if (ph && regPhones.has(ph)) { out.existingPhone++; continue; } // same mobile as someone already registered – same person
-          if (ph && filePhones.has(ph)) { out.dupPhone++; continue; } if (ph) filePhones.add(ph);
+          if (ph && filePhones.has(ph)) { out.dupPhone++; continue; }
+          if (r.first && r.last && r.postcode) { const pk = pKey(r.first, r.last, r.postcode); if (people.has(pk)) { out.dupPerson++; continue; } people.add(pk); }
+          if (ph) filePhones.add(ph); if (!inKent) out.outsideKent++;
           if (!r.first) r.first = r.email.split('@')[0]; const town = importTown(r.town, r.postcode), phone = ph ? r.phone : '';
           const j = /^(\d{2})-(\d{2})-(\d{4})/.exec(r.joined), joined = j ? `${j[3]}-${j[2]}-${j[1]}` : null;
           const bal = (b.credit ? r.wallet + r.cash : 0); out.added++; out.credit += bal;
