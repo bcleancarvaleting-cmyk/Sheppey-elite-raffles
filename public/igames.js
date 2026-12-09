@@ -594,9 +594,9 @@
       let k; if (fast) { await sleep(120); k = rint(0, cfg.n - 1); } else k = await new Promise(res => { its.forEach((b, i) => b.onclick = () => res(i)); });
       its.forEach(b => { b.onclick = null; b.disabled = true; }); const pk = its[k], dp = shuffle(decoyPool(t, o).slice());
       pk.querySelector('.ign-in').innerHTML = r.win ? iconHTML(r.win.icon, 'big') : `<span class="ign-x">💨</span>`;
-      pk.classList.add('pop'); Snd.pop(); buzz(18); if (cfg.burst) sparkle(root, t, pk.getBoundingClientRect().left + pk.offsetWidth / 2, pk.getBoundingClientRect().top + pk.offsetHeight / 2, r.win ? 22 : 8);
+      pk.classList.add('opn'); Snd.pop(); buzz(18); if (cfg.burst) sparkle(root, t, pk.getBoundingClientRect().left + pk.offsetWidth / 2, pk.getBoundingClientRect().top + pk.offsetHeight / 2, r.win ? 22 : 8);
       await sleep(fast ? 220 : 650);
-      its.forEach((b, i) => { if (i === k) return; b.querySelector('.ign-in').innerHTML = iconHTML(dp[i % dp.length] || '⭐', 'big'); b.classList.add('pop', 'dim'); });
+      its.forEach((b, i) => { if (i === k) return; b.querySelector('.ign-in').innerHTML = iconHTML(dp[i % dp.length] || '⭐', 'big'); b.classList.add('opn', 'dim'); });
       if (r.win) { pk.classList.add('won'); msg.textContent = winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'Not this time'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 500); return r;
     }
