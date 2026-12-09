@@ -354,7 +354,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div><div id="welcome"></div>
+  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
@@ -609,7 +609,6 @@ async function autoWinsBar() {
 async function homeExtras() {
   autoWinsBar();
   playsCta();
-  welcomeBack();
   $$('[data-strip]').forEach(b => b.onclick = () => { const s = b.closest('.strip-sec').querySelector('.hstrip'); s.scrollBy({ left: +b.dataset.dir * s.clientWidth * 0.85, behavior: 'smooth' }); });
   tickCds();
   let st; try { st = await api('/api/stats'); } catch { return; }
@@ -1777,6 +1776,7 @@ async function viewAccount(tab) {
   }
   $('#view').innerHTML = `<div class="wrap narrow">
     <div class="acc-top acc-top2"><span class="av big">${esc(initials(u))}</span>${bigHead('HI', esc(u.first.toUpperCase()), 'clamp(24px,6.5vw,40px)')}<div class="acc-sub">${esc(u.email)} · 📍 ${esc(u.address.town)}</div>${me.level ? `<a href="#account-level" class="lv-chip ${me.level.level ? 'lv-' + me.level.level.toLowerCase() : ''}">${me.level.level ? (LVL_ICON[me.level.level] || '⭐') + ' ' + esc(me.level.level) + ' · ' + me.level.pct + '% back' : '🎯 ' + (me.level.next ? gbp(me.level.next.need) + ' to ' + esc(me.level.next.name) : 'My level')}</a>` : ''}</div>
+    <div id="welcome"></div>
     <div class="acc-tabs2">${TABS.map(([k, n, i]) => `<button data-acct="${k}" class="${tab === k ? 'on' : ''}"><span>${i}</span>${n}</button>`).join('')}</div>
     <div class="stats2 acc-stats">${stat(0, 'Confirmed', cnt('confirmed'), 'g')}${stat(1, 'Pending', cnt('pending'), 'o')}${stat(2, 'Cash', gbp2(W.balance), 'g')}${stat(3, 'Credit', gbp2(W.credit || 0), 'gold')}</div>
     ${tab === 'tickets' ? appCard(true) : ''}
@@ -1784,7 +1784,7 @@ async function viewAccount(tab) {
   { const at = $('.acc-tabs2 .on'); if (at) at.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   wireAccount(tab);
   startPayTimers();
-  toTop();
+  toTop(); welcomeBack();
 }
 // the app card shows a few times on My tickets, then stays out of the way (or straight away once closed)
 function appCard(counted) {
@@ -1860,6 +1860,7 @@ function maybeAskNotify() {
   const key = 'ser_push_asked_' + me.user.id;
   try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
   if (Notification.permission === 'denied') {
+    if (!IS_APP) return;
     setTimeout(() => { if (dlg().open) return; openDlg(`<div class="notify-pop"><div class="np-bell">🔕</div><h3 class="d">Please confirm your notifications</h3><p>They’re switched off, so you’ll miss it when a draw is <b>nearly sold out</b> or <b>drawing soon</b>. To confirm them:</p>
       <ol class="ios-steps" style="text-align:left">${IS_IOS ? '<li>Open your iPhone <b>Settings</b></li><li>Tap <b>Notifications</b>, then <b>Elite Raffles</b></li><li>Confirm <b>Allow Notifications</b></li>' : '<li>Press and hold the <b>Elite Raffles</b> app icon</li><li>Tap <b>App info</b> → <b>Notifications</b></li><li>Confirm notifications <b>on</b>, then reopen the app</li>'}</ol>
       <button class="btn block" data-close-dlg>OK</button></div>`); }, 1200);
@@ -1878,6 +1879,7 @@ function maybeAskNotify() {
   }, 1200);
 }
 function updateChrome(h) {
+  document.body.classList.toggle('no-recent', /^(account|checkout|stream|watch|play|paid|payfail)/.test(h));
   $('#appBack').classList.toggle('hidden', !IS_APP || /^(home)?$/.test(h));
   const k = /^account/.test(h) ? 'account' : /^(competitions|free|games|comp-)/.test(h) ? 'comps' : /^(home)?$/.test(h) ? 'home' : '';
   $$('#botnav [data-bn]').forEach(a => a.classList.toggle('on', a.dataset.bn === k));
@@ -2162,6 +2164,14 @@ $('#yr').textContent = new Date().getFullYear();
 // ---------- "just entered" pop-ups ----------
 let acts = [], actI = 0, seenAct = new Set();
 async function loadActivity() { try { acts = await api('/api/activity'); } catch { acts = []; } }
+function renderRecentBar() {
+  const el = $('#recentBar'); if (!el) return;
+  const list = (acts || []).slice(0, 20);
+  if (!list.length) { el.innerHTML = ''; document.body.classList.remove('has-recent'); return; }
+  const row = list.map(a => `<a class="rb-i" href="#comp-${a.compId}"><i class="rb-img" style="${img(a.image)}"></i><span><b>${esc(a.name)}</b> · ${esc(a.town)} ${a.free ? 'claimed free entries in' : 'just entered'} <em>${esc(a.title)}</em> <small>${timeAgo(a.at)}</small></span></a>`).join('');
+  el.innerHTML = `<div class="rb-track" style="--d:${Math.max(40, list.length * 7)}s"><div>${row}</div><div aria-hidden="true">${row}</div></div>`;
+  document.body.classList.add('has-recent');
+}
 function showPop() {
   if (/^#(account|checkout|stream|watch)/.test(location.hash)) return;
   if (document.hidden || !acts.length || dlg().open || $('#chat').classList.contains('on') || document.querySelector('.drawer.on')) return;
@@ -2219,8 +2229,8 @@ $('#chatForm').onsubmit = async e => {
   if (site.hold && site.hold.previewing && !site.hold.off) document.body.insertAdjacentHTML('afterbegin', `<div class="hold-preview-bar">👀 Staff preview – customers currently see the “${esc(site.hold.title)}” page · <a href="#hold-preview">see it</a></div>`);
   basket = basket.filter(b => comps.some(c => c.id === b.compId && c.status === 'live' && c.type === 'paid')); saveBasket();
   setLive(site.live ? { on: true } : null); route(); maybeAskNotify();
-  loadActivity().then(() => setTimeout(showPop, 6000));
-  setInterval(showPop, 16000); setInterval(loadActivity, 60000);
+  loadActivity().then(renderRecentBar);
+  setInterval(() => loadActivity().then(renderRecentBar), 60000);
   loadChat(); chatTimer = setInterval(() => loadChat(), 20000);
   setInterval(async () => {
     if (document.hidden || dlg().open) return;
