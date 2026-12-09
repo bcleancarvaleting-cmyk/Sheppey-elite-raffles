@@ -342,8 +342,8 @@ function renderTopStrip() {
 function iwThin() {
   if (!winInstant.length) return '';
   const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} · ${timeAgo(w.at)}</span></span><em>WON</em></a>`;
-  const list = winInstant.length > 2 ? [...winInstant, ...winInstant] : winInstant;
-  return `<div class="iwthin"><div class="iws-row ${winInstant.length > 2 ? 'iws-tick' : ''}"><div class="iws-track">${list.map(card).join('')}</div></div></div>`;
+  const base = Array.from({ length: Math.max(1, Math.ceil(5 / winInstant.length)) }, () => winInstant).flat(), list = [...base, ...base];
+  return `<div class="iwthin"><div class="iws-row iws-tick"><div class="iws-track">${list.map(card).join('')}</div></div></div>`;
 }
 function payStrip() { return `<div class="paystrip"><div class="wrap"><b>💳 CARD PAYMENTS ACTIVATED – INCLUDING APPLE PAY</b><span class="pl-row">${PAY_LOGOS}</span><small>All major cards</small></div></div>`; }
 function viewHome(scrollTo) {
@@ -483,11 +483,10 @@ async function viewWinners() {
   await loadWinners();
   const pill = (k, label, val, money, soon) => `<div class="wpill ${soon ? 'soon' : ''}"><svg class="wp-ring" aria-hidden="true"><rect x="1.5" y="1.5" rx="999" pathLength="100"/></svg>
     <small>${label}</small><b class="d" ${soon ? '' : `data-count="${val}" data-money="${money ? 1 : 0}"`}>${soon ? 'Coming soon' : money ? '£0' : '0'}</b></div>`;
-  $('#view').innerHTML = `<div class="wrap">
+  $('#view').innerHTML = `${iwThin()}<div class="wrap">
     ${bigHead('OUR', 'WINNERS', 'clamp(34px,9vw,64px)')}
     <p class="sec-sub">Every prize drawn live – here's everyone who's won with Sheppey Elite</p>
     <div class="wpills">${pill(0, 'Prizes won', winTotals.prizes)}${pill(1, 'Value won', winTotals.value, true)}${pill(2, 'Instant wins', winTotals.instant || 0, false, !site.cardPayments)}</div>
-    ${iwStrip()}
     ${winners.length ? `<div class="wgrid">${winners.map(winCard).join('')}</div>` : '<div class="empty" style="margin-top:20px">Our first winners will appear here.</div>'}
     ${winMap.length ? `<section id="winners-map"><h2 class="d win-big sec-big shine"><span class="chrome">WINNERS</span><span class="rb">ACROSS KENT</span></h2><p class="sec-sub">Every pin is a town where someone has won – the number shows how many</p><div id="kentMap"></div></section>` : ''}
   </div>`;
