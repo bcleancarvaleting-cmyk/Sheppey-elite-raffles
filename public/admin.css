@@ -390,3 +390,7 @@ body.stream .neon-bg{display:none}
 .dm-styles{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.dm-styles .chk{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line2,#26336a);border-radius:99px;cursor:pointer}
 @media (max-width:640px){.drawmode{grid-template-columns:1fr}}
 .autoopts.hidden{display:none}
+.dm input,.dm-styles .chk input{width:20px;height:20px;min-width:20px;padding:0;margin:2px 0 0;flex:none;accent-color:#2f6bff}
+.dm span{flex:1;min-width:0}
+.dm-styles .chk{flex:1 1 100%;font-weight:700}
+.dm-styles .chk input{margin:0}
