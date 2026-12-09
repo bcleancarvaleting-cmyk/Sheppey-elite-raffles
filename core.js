@@ -19,7 +19,7 @@
     contactEmail: '',
     bankName: '', accountName: '', sortCode: '', accountNumber: '',
     reservationHours: 12, jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms',
-    refReward: 0, refRewardMin: 500, refRewardFrom: null,
+    refReward: 0, refFriendReward: 0, refRewardMin: 500, refRewardFrom: null,
     levelsOn: true, levelsFrom: null, levels: [{ name: 'Bronze', min: 10000, pct: 1 }, { name: 'Silver', min: 20000, pct: 2 }, { name: 'Gold', min: 30000, pct: 3 }],
     cardPayments: false,
     postalAddress: '', postalOn: true, holdOn: false, holdMode: 'launch', holdTitle: '', holdText: '', holdAt: '', holdAuto: true,
@@ -306,7 +306,7 @@
     }
     function invitedBy(db, u) {
       return db.users.filter(x => x.referredBy === u.id).map(x => { const fo = db.orders.filter(o => o.userId === x.id && o.status === 'confirmed').sort((a, z) => a.createdAt.localeCompare(z.createdAt))[0];
-        return { id: x.id, name: `${x.first} ${(x.last || '')[0] || ''}.`, town: x.address?.town || '', joinedAt: x.createdAt, enteredAt: fo ? fo.confirmedAt || fo.createdAt : null, paid: db.orders.some(o => o.userId === x.id && o.status === 'confirmed' && o.total > 0) }; });
+        return { id: x.id, name: `${x.first} ${x.last || ''}`.trim(), town: x.address?.town || '', joinedAt: x.createdAt, enteredAt: fo ? fo.confirmedAt || fo.createdAt : null, paid: db.orders.some(o => o.userId === x.id && o.status === 'confirmed' && o.total > 0) }; });
     }
     function activeBoard(db) {
       const bs = (db.boards || []).slice().sort((a, z) => z.createdAt.localeCompare(a.createdAt)); const b0 = bs[0]; if (!b0) return null;
@@ -386,7 +386,7 @@
     }
     // Referral cash reward: friend joins with your link and spends £X → you get £Y (admin approves first).
     function queueRefRewards(db) {
-      const s = db.settings; if (!(s.refReward > 0)) return false; let d = false;
+      const s = db.settings; if (!(s.refReward > 0 || s.refFriendReward > 0)) return false; let d = false;
       if (!s.refRewardFrom) { s.refRewardFrom = iso(now()); return true; } // only friends who join from now on
       const from = Date.parse(s.refRewardFrom || 0) || 0;
       for (const u of db.users) { if (!u.referredBy || u.refRewardQueued || Date.parse(u.createdAt) < from) continue;
@@ -397,8 +397,8 @@
         if (pc(r) && pc(r) === pc(u)) flags.push('Same postcode');
         if ((r.address?.line1 || '').toLowerCase().trim() === (u.address?.line1 || '').toLowerCase().trim()) flags.push('Same address');
         if ((r.last || '').toLowerCase() === (u.last || '').toLowerCase()) flags.push('Same surname');
-        u.refRewardQueued = true; db.refRewards.push({ id: newId(), referrerId: r.id, friendId: u.id, amount: s.refReward, spent, status: 'pending', at: iso(now()), flags }); d = true;
-        pushTo(db, sub => sub.userId === r.id, { title: 'Your friend entered! 🎉', body: `${u.first} has spent ${gbp(s.refRewardMin)}+ – your ${gbp(s.refReward)} reward is being checked`, url: '/#account-refer' }); }
+        u.refRewardQueued = true; db.refRewards.push({ id: newId(), referrerId: r.id, friendId: u.id, amount: s.refReward || 0, friendAmount: s.refFriendReward || 0, spent, status: 'pending', at: iso(now()), flags }); d = true;
+        pushTo(db, sub => sub.userId === r.id, { title: 'Your friend entered! 🎉', body: `${u.first} has spent ${gbp(s.refRewardMin)}+ – ${s.refReward > 0 ? `your ${gbp(s.refReward)} reward` : 'their reward'} is being checked`, url: '/#account-refer' }); }
       return d;
     }
     function publicUser(u) {
@@ -1183,7 +1183,7 @@ ${name} ${phone || ''} ${town || ''}
         const dk = dayKey(now()); let seen = false; if (!Array.isArray(u.days)) u.days = []; if (!u.days.includes(dk)) { u.days.push(dk); if (u.days.length > 120) u.days.splice(0, u.days.length - 120); seen = true; }
         ensureRef(db, u); const inv = invitedBy(db, u);
         return ok({ user: publicUser(u), orders, wins, bank: bankOf(s), reservationHours: s.reservationHours,
-          referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
+          referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, friendReward: s.refFriendReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
           elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
           myComps: (() => { const ids = new Set(); for (const o of db.orders) if (o.userId === u.id) for (const i of o.items) ids.add(i.compId); const out = {};
             for (const id of ids) { const c = db.comps.find(x => x.id === id); if (!c) continue; const ws = shownWinners(c);
@@ -2226,7 +2226,7 @@ ${name} ${phone || ''} ${town || ''}
         const cur = bd[0] || null;
         return ok({ boards: bd.map(boardPublic), current: cur ? boardPublic(cur) : null, rows: cur ? boardRows(db, cur).slice(0, 100) : [],
           rewards: (db.refRewards || []).slice().reverse().slice(0, 60).map(x => ({ ...x, referrer: userBrief(db, x.referrerId), friend: userBrief(db, x.friendId) })),
-          refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0,
+          refReward: s.refReward || 0, refFriendReward: s.refFriendReward || 0, refRewardMin: s.refRewardMin || 0,
           bonus: cur ? db.points.filter(x => x.boardId === cur.id && x.status === 'approved').slice(-20).reverse().map(x => ({ ...x, user: userBrief(db, x.userId) })) : [],
           referrers: db.users.map(u => ({ id: u.id, name: `${u.first} ${u.last}`, town: u.address.town, invited: invitedBy(db, u) })).filter(r => r.invited.length).sort((a, z) => z.invited.length - a.invited.length).slice(0, 30) });
       }
@@ -2252,8 +2252,9 @@ ${name} ${phone || ''} ${town || ''}
       if ((m = /^\/api\/admin\/refrewards\/([a-f0-9]{16})\/(pay|reject)$/.exec(p)) && M === 'POST') {
         const x = (db.refRewards || []).find(y => y.id === m[1]); if (!x || x.status !== 'pending') return err(404, 'Not found.');
         const r = db.users.find(y => y.id === x.referrerId), f = db.users.find(y => y.id === x.friendId);
-        if (m[2] === 'pay') { if (!r) return err(404, 'Customer not found.'); x.status = 'paid'; addCredit(r, x.amount, 'referral', `Refer a friend: ${f ? f.first : 'friend'}`);
-          pushTo(db, sub => sub.userId === r.id, { title: `${gbp(x.amount)} credit added 🎉`, body: `Thanks for inviting ${f ? f.first : 'a friend'}!`, url: '/#account-wins' }); }
+        if (m[2] === 'pay') { if (!r) return err(404, 'Customer not found.'); x.status = 'paid';
+          if (x.amount > 0) { addCredit(r, x.amount, 'referral', `Refer a friend: ${f ? f.first : 'friend'}`); pushTo(db, sub => sub.userId === r.id, { title: `${gbp(x.amount)} credit added 🎉`, body: `Thanks for inviting ${f ? f.first : 'a friend'}!`, url: '/#account-wins' }); }
+          if (x.friendAmount > 0 && f) { addCredit(f, x.friendAmount, 'referral', `Welcome credit: you joined with ${r.first}'s link`); pushTo(db, sub => sub.userId === f.id, { title: `${gbp(x.friendAmount)} credit added 🎉`, body: `Your welcome credit for joining with ${r.first}'s link is in your account.`, url: '/#account-wins' }); } }
         else { x.status = 'rejected'; x.note = str(b.note, 140); }
         x.by = admin.email; x.doneAt = iso(now()); log(m[2] === 'pay' ? 'paid referral reward' : 'rejected referral reward', `${r ? r.first + ' ' + r.last : ''} ${gbp(x.amount)} (friend ${f ? f.first + ' ' + f.last : ''})`); return ok({ ok: true });
       }
@@ -2556,7 +2557,7 @@ ${name} ${phone || ''} ${town || ''}
         for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn', 'offerOn', 'urgentAlerts', 'notifyClaims']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
         if ('eliteWeeklyMin' in b) s.eliteWeeklyMin = Math.max(0, int(b.eliteWeeklyMin) || 0);
-        if ('refReward' in b) { const v = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if (v > 0 && !(s.refReward > 0)) s.refRewardFrom = iso(now()); s.refReward = v; }
+        if ('refReward' in b || 'refFriendReward' in b) { const was = s.refReward > 0 || s.refFriendReward > 0; if ('refReward' in b) s.refReward = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if ('refFriendReward' in b) s.refFriendReward = Math.max(0, Math.min(10000, int(b.refFriendReward) || 0)); if (!was && (s.refReward > 0 || s.refFriendReward > 0)) s.refRewardFrom = iso(now()); }
         if ('gameSeason' in b && DEFAULT_THEMES[b.gameSeason]) s.gameSeason = b.gameSeason;
         if (b.gameThemes && typeof b.gameThemes === 'object') { const out = {}; const col = v => /^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : null;
           for (const k of Object.keys(DEFAULT_THEMES)) { const t = b.gameThemes[k]; if (!t || typeof t !== 'object') continue; const o = {};
