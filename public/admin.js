@@ -724,6 +724,16 @@ async function vCompEdit(id, dupOf) {
   $$('[data-iwup]').forEach(inp => inp.onchange = async e => { const f = e.target.files[0]; if (!f) return; const ic = $(`[data-iwi="${inp.dataset.iwup}"]`);
     try { const dataUrl = await shrink(f, 160); const r = await api('/api/admin/upload', { dataUrl }); ic.dataset.img = r.url; ic.value = ''; ic.style.backgroundImage = `url('${r.url}')`; toast('Icon uploaded'); } catch (er) { toast(er.message); } });
   $$('[data-iwi]').forEach(ic => ic.addEventListener('input', () => { ic.dataset.img = ''; ic.style.backgroundImage = ''; }));
+  // collapsible form sections: tap a heading to open / close it
+  { const grid = $('#cf .formgrid'), secs = []; let cur = null;
+    [...grid.children].forEach(el => { if (el.classList.contains('fsec')) { cur = { head: el, items: [] }; secs.push(cur); } else if (el.classList.contains('gamebox')) { cur = null; secs.push({ head: el.querySelector('h4'), items: [el.querySelector('.formgrid')], box: el }); } else if (cur) cur.items.push(el); });
+    const setOpen = (S, on) => { S.items.forEach(e => e.classList.toggle('fcol', !on)); S.head.classList.toggle('fopen', on); (S.box || S.head).classList.toggle('fhead', true); };
+    secs.forEach((S, i) => { S.head.classList.add('ftap'); S.head.onclick = () => setOpen(S, !S.head.classList.contains('fopen')); setOpen(S, i === 0); });
+    const all = on => secs.forEach(S => setOpen(S, on));
+    const bar = document.createElement('div'); bar.className = 'full fbar'; bar.innerHTML = '<button type="button" class="btn sm ghost" id="fOpenAll">⇕ Open all sections</button>';
+    const first = secs[0] && (secs[0].head.closest('.gamebox') || secs[0].head); if (first) grid.insertBefore(bar, first);
+    let allOpen = false; $('#fOpenAll').onclick = () => { allOpen = !allOpen; all(allOpen); $('#fOpenAll').textContent = allOpen ? '⇕ Close all sections' : '⇕ Open all sections'; };
+    $('#cf').addEventListener('invalid', () => { if (!allOpen) { allOpen = true; all(true); $('#fOpenAll').textContent = '⇕ Close all sections'; } }, true); }
   $('#piBtn').onclick = prizeImageDlg;
   $('#fIwOn').onchange = () => $('#iwBody').classList.toggle('hidden', !$('#fIwOn').checked);
   $('#fImg').onchange = async e => {
