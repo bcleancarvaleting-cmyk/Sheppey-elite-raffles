@@ -1050,6 +1050,33 @@ ${name} ${phone || ''} ${town || ''}
         items.sort((a, z) => a.at.localeCompare(z.at));
         return ok({ items, ended: !on && !!L, endedAt: L ? L.endedAt : null, on });
       }
+      // ---------- prize ideas poll ----------
+      if (p === '/api/ideas' && M === 'GET') {
+        const u = req.userToken ? await currentUser(db, req.userToken) : null, uid = u ? u.id : null;
+        const list = (db.ideas || []).filter(i => i.status !== 'hidden').map(i => ({ id: i.id, title: i.title, desc: i.desc, name: i.name, at: i.at, status: i.status, votes: i.votes.length, mine: !!uid && i.votes.includes(uid), own: !!uid && i.userId === uid }))
+          .sort((a, z) => (z.status === 'running') - (a.status === 'running') || z.votes - a.votes || z.at.localeCompare(a.at));
+        return ok({ list: list.slice(0, 150), loggedIn: !!u });
+      }
+      if (p === '/api/ideas' && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Log in to suggest a prize.');
+        if (throttle('idea:' + u.id, 1, 20000)) return err(429, 'Slow down a moment.');
+        const title = str(b.title, 80), desc = str(b.desc, 300);
+        if (title.length < 3) return err(400, 'Tell us the prize you’d like to see, e.g. “PlayStation 5”.');
+        db.ideas = db.ideas || [];
+        if (db.ideas.filter(i => i.userId === u.id && now() - Date.parse(i.at) < 864e5).length >= 3) return err(429, 'You can suggest up to 3 prizes a day – come back tomorrow, or vote for other ideas.');
+        const key = t => t.toLowerCase().replace(/[^a-z0-9]/g, ''), dup = db.ideas.find(i => i.status !== 'hidden' && key(i.title) === key(title));
+        if (dup) return err(409, 'Someone has already suggested that – give it your vote instead!', { id: dup.id });
+        const idea = { id: newId(), userId: u.id, name: `${u.first} ${(u.last || '')[0] || ''}.`.trim(), title, desc, at: iso(now()), status: 'live', votes: [u.id] };
+        db.ideas.push(idea);
+        return ok({ id: idea.id }, { status: 201, dirty: true });
+      }
+      if ((m = /^\/api\/ideas\/([a-f0-9]{16})\/vote$/.exec(p)) && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Log in to vote.');
+        const i = (db.ideas || []).find(x => x.id === m[1] && x.status !== 'hidden'); if (!i) return err(404, 'That idea has gone.');
+        if (throttle('ivote:' + u.id, 8, 10000)) return err(429, 'Slow down a moment.');
+        const k = i.votes.indexOf(u.id); if (k >= 0) i.votes.splice(k, 1); else i.votes.push(u.id);
+        return ok({ votes: i.votes.length, mine: k < 0 }, { dirty: true });
+      }
       if (p === '/api/winners' && M === 'GET') {
         const list = []; let value = 0;
         for (const c of db.comps) for (const w of shownWinners(c)) { const v = winValue(c, w); value += v; list.push({ compId: c.id, title: c.title, image: c.image, photo: c.winnerPhoto || '', quote: c.winnerQuote || '', video: c.videoUrl || '', proof: (c.proofs || []).length > 0, kind: (w.show && ['slots', 'lms', 'plinko'].includes(w.show.kind) && w.show.kind) || 'plinko', total: c.totalTickets || 0, digits: (w.show && w.show.digits) || String(c.totalTickets || w.ticket).length, seed: (w.show && w.show.seed) || (w.ticket * 7919 + 13), field: (w.show && w.show.field) || null, auto: w.by === 'Auto draw', prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, value: v }); }
@@ -1899,6 +1926,16 @@ ${name} ${phone || ''} ${town || ''}
         if (!s.categories.includes(c.category)) s.categories.push(c.category);
         refreshComp(db, c);
         return ok(publicComp(db, c));
+      }
+      if (p === '/api/admin/ideas' && M === 'GET') {
+        const users = new Map(db.users.map(u => [u.id, u]));
+        return ok((db.ideas || []).map(i => ({ id: i.id, title: i.title, desc: i.desc, name: i.name, email: (users.get(i.userId) || {}).email || '', at: i.at, status: i.status, votes: i.votes.length })).sort((a, z) => z.votes - a.votes || z.at.localeCompare(a.at)));
+      }
+      if ((m = /^\/api\/admin\/ideas\/([a-f0-9]{16})$/.exec(p)) && M === 'POST') {
+        const i = (db.ideas || []).find(x => x.id === m[1]); if (!i) return err(404, 'Not found.');
+        if (b.delete) db.ideas.splice(db.ideas.indexOf(i), 1);
+        else if (['live', 'hidden', 'running', 'done'].includes(b.status)) i.status = b.status;
+        return ok({ ok: true }, { dirty: true });
       }
       if (p === '/api/admin/choices' && M === 'GET') {
         const out = [];

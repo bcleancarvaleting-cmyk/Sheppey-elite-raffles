@@ -2558,3 +2558,32 @@ button.iw-line>i{margin:0 4px}button.iw-line .iw-go{position:absolute;right:12px
 .iws-t span{font-weight:700;color:#fff}.iws-t small{color:#9fb0e6}
 .iws-tick .iws-track{animation-duration:55s}
 .iw-home .iw-strip{margin:0 0 6px}
+
+/* very top strip */
+.topstrip{background:linear-gradient(90deg,#0d1a4d,#2a1260 50%,#4a0f2a);border-bottom:1px solid rgba(255,255,255,.1);overflow:hidden;white-space:nowrap;height:26px;display:flex;align-items:center;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.topstrip:empty{display:none}
+.ts-track{display:flex;width:max-content;animation:tsTick 32s linear infinite}
+.ts-track>div{display:flex;align-items:center;gap:22px;padding-right:22px}
+.ts-track span{font:700 11px Inter;letter-spacing:.05em;color:#fff;text-transform:uppercase;display:inline-flex;align-items:center;gap:8px}
+.ts-track i{font-style:normal;color:#ffc400;font-size:10px}
+.ts-track .pl{height:16px}.ts-track .pl svg{height:11px}
+@keyframes tsTick{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.ts-track{animation:none}}
+/* thin instant winners scroller (home) */
+.iwthin{max-width:100%;padding:6px 0;background:linear-gradient(90deg,rgba(20,40,110,.5),rgba(60,30,120,.5));border-bottom:1px solid rgba(255,255,255,.08)}
+.iwthin .iws-row{padding:0;margin:0}
+.iwthin .iws{width:auto;min-width:210px;height:40px;padding:3px 10px 3px 4px;gap:8px;border-radius:99px;align-items:center}
+.iwthin .iws-ic{width:32px;height:32px;font-size:15px;box-shadow:none;border:2px solid #22d36b;background-size:cover;background-position:center}
+.iwthin .iws-t{display:flex;flex-direction:column;justify-content:center;line-height:1.15;min-width:0}
+.iwthin .iws-t b{font-size:13px}.iwthin .iws-t span{font:600 10.5px Inter;color:#cfd8ff;white-space:nowrap}
+.iwthin .iws>em{font:400 9px "Russo One",Inter;font-style:normal;letter-spacing:.1em;color:#06210f;background:#22d36b;border-radius:99px;padding:2px 7px}
+/* prize ideas page */
+.idea-new{display:grid;gap:8px;padding:14px;border-radius:18px;border:2px solid transparent;background:linear-gradient(160deg,#0d1640,#14092a) padding-box,linear-gradient(110deg,#2f6bff,#8a3dff 45%,#ff2846 75%,#ffc400) border-box}
+.idea-new h3{margin:0}
+.idea{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:8px;border-radius:16px;border:1px solid var(--line2,#26336a);background:rgba(255,255,255,.03)}
+.idea.run{border-color:#22d36b;background:rgba(34,211,107,.07)}
+.id-rank{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:400 15px "Russo One",Inter;background:var(--grad);color:#fff}
+.id-b{flex:1;min-width:0}.id-b b{display:block;font-size:16px}.id-b p{margin:2px 0 4px;color:#cfd8ff;font-size:13px}.id-b small{color:var(--muted)}.id-b em{font-style:normal;color:#22d36b;font-weight:800}
+.id-vote{flex:none;min-width:64px;padding:8px 6px;border-radius:14px;border:2px solid #2f6bff;background:rgba(47,107,255,.1);color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.id-vote b{font:400 20px "Russo One",Inter}.id-vote small{font-size:10px;color:#aab3d8}
+.id-vote.on{background:linear-gradient(135deg,#2f6bff,#8a3dff);border-color:#fff}

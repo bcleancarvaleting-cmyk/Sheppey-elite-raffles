@@ -106,7 +106,7 @@ function renderMenu() {
       <div class="menu-links">
         <a href="#home">🏠 Home</a><a href="#competitions">🎟️ All competitions</a><a href="#free">🎁 Free draws</a>
         ${me ? `<a href="#account-tickets">🎫 My tickets</a><a href="#account-wins">🏆 My wins</a><a href="#account-details">👤 My details</a>` : ''}
-        <a href="#winners">🥇 Winners</a><a href="#charity">❤️ Charity donations</a><a href="#" data-openchat>💬 Community chat</a><a href="#how">❓ How it works</a>
+        <a href="#winners">🥇 Winners</a><a href="#ideas">💡 Prize ideas</a><a href="#charity">❤️ Charity donations</a><a href="#" data-openchat>💬 Community chat</a><a href="#how">❓ How it works</a>
         ${site.facebookUrl ? `<a href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">👥 Join our ${esc(site.facebookGroupName)}</a>` : ''}
       </div>
     </div>
@@ -123,7 +123,7 @@ function setNav(key) { $$('#quicknav a').forEach(a => a.classList.toggle('on', a
 // ---------- loading ----------
 async function loadSite() {
   try {
-    site = await api('/api/site'); document.body.classList.toggle('no-postal', site.postalOn === false); setTimeout(flashBar, 0); setTimeout(cookieBar, 1200);
+    site = await api('/api/site'); renderTopStrip(); document.body.classList.toggle('no-postal', site.postalOn === false); setTimeout(flashBar, 0); setTimeout(cookieBar, 1200);
     $('#fTerms').textContent = site.terms || '';
     $('#fContact').innerHTML = site.contactEmail ? `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>` : '';
   } catch {}
@@ -332,6 +332,19 @@ function waShareText(c, entered) {
 }
 const waHref = (c, entered) => 'https://wa.me/?text=' + encodeURIComponent(waShareText(c, entered));
 const PAY_LOGOS = `<span class="pl pl-visa" aria-label="Visa"><svg viewBox="0 0 48 16"><text x="24" y="13" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-style="italic" font-size="15" fill="#1a1f71">VISA</text></svg></span><span class="pl" aria-label="Mastercard"><svg viewBox="0 0 40 24"><circle cx="15" cy="12" r="9" fill="#eb001b"/><circle cx="25" cy="12" r="9" fill="#f79e1b"/><path d="M20 4.6a9 9 0 0 1 0 14.8 9 9 0 0 1 0-14.8z" fill="#ff5f00"/></svg></span><span class="pl" aria-label="American Express"><svg viewBox="0 0 48 16"><rect width="48" height="16" rx="2" fill="#2e77bb"/><text x="24" y="12" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="9" fill="#fff">AMEX</text></svg></span><span class="pl pl-dark" aria-label="Apple Pay"><svg viewBox="0 0 52 16"><text x="26" y="12.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#fff"> Pay</text></svg></span><span class="pl" aria-label="Google Pay"><svg viewBox="0 0 52 16"><text x="26" y="12.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#5f6368"><tspan fill="#4285f4">G</tspan> Pay</text></svg></span><span class="pl" aria-label="Maestro"><svg viewBox="0 0 40 24"><circle cx="15" cy="12" r="9" fill="#0099df"/><circle cx="25" cy="12" r="9" fill="#e6212a"/><path d="M20 4.6a9 9 0 0 1 0 14.8 9 9 0 0 1 0-14.8z" fill="#6c6bbd"/></svg></span>`;
+function renderTopStrip() {
+  const el = $('#topStrip'); if (!el) return;
+  const items = ['📍 Competitions in Kent', '❤️ Charity Donations'];
+  if (site.cardPayments) items.push(`💳 All Major Cards Accepted <span class="pl-row">${PAY_LOGOS}</span>`, '⚡ Instant Wins');
+  const row = items.map(x => `<span>${x}</span>`).join('<i>✦</i>');
+  el.innerHTML = `<div class="ts-track"><div>${row}<i>✦</i></div><div aria-hidden="true">${row}<i>✦</i></div></div>`;
+}
+function iwThin() {
+  if (!winInstant.length) return '';
+  const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} · ${timeAgo(w.at)}</span></span><em>WON</em></a>`;
+  const list = winInstant.length > 2 ? [...winInstant, ...winInstant] : winInstant;
+  return `<div class="iwthin"><div class="iws-row ${winInstant.length > 2 ? 'iws-tick' : ''}"><div class="iws-track">${list.map(card).join('')}</div></div></div>`;
+}
 function payStrip() { return `<div class="paystrip"><div class="wrap"><b>💳 CARD PAYMENTS ACTIVATED – INCLUDING APPLE PAY</b><span class="pl-row">${PAY_LOGOS}</span><small>All major cards</small></div></div>`; }
 function viewHome(scrollTo) {
   clearInterval(tickTimer);
@@ -341,7 +354,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `<div id="autoWins"></div>${site.cardPayments ? payStrip() : ''}<div id="nextLive"></div><div id="welcome"></div>
+  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div><div id="welcome"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
@@ -416,7 +429,6 @@ function viewHome(scrollTo) {
     <p class="sec-sub">Real people, real prizes – straight from the Isle of Sheppey &amp; Kent</p>
     <div class="ww-grid">${ph.map((w, i) => `<a class="ww" href="#comp-${w.compId}" style="--r:${[-3, 2, -1.5, 3, -2, 1.5, -2.5, 2.5][i]}deg"><span class="ww-ph" style="${img(w.photo)}"></span><span class="ww-prize">${esc(w.prize)}</span><b>${esc(w.name)}</b><small>📍 ${esc(w.town || '')} · ${fd(w.at)}</small>${w.quote ? `<q>${esc(w.quote)}</q>` : ''}</a>`).join('')}</div>
   </div></section>` : ''; })()}
-  ${winInstant.length ? `<section class="iw-home"><div class="wrap">${iwStrip()}</div></section>` : ''}
   <section id="recent-winners"><div class="wrap">
     <div class="sec-head"><h2 class="d win-big sec-big" style="margin:0"><span class="chrome">RECENT</span><span class="rb">WINNERS</span></h2><a class="pill-btn" href="#winners">See all</a></div>
     ${winners.length ? `<div class="wmarquee"><div class="wm-track" style="--n:${Math.min(16, winners.length)}">${winners.slice(0, 16).map(winCard).join('')}${winners.slice(0, 16).map(winCard).join('')}</div></div>` : '<div class="empty">Our first winners will appear here.</div>'}
@@ -447,6 +459,23 @@ async function viewResults() {
     ${d.items.length ? d.items.map(card).join('') : '<div class="empty">No winners to show yet – they appear here as each prize is drawn.</div>'}
     <p class="sec-sub" style="margin-top:20px">All winners are also on our <a href="#winners">Winners page</a>.</p></div>`;
   toTop(); if (d.on) setTimeout(() => /^#results/.test(location.hash) && viewResults(), 8000);
+}
+async function viewIdeas() {
+  clearInterval(tickTimer);
+  setCrumbs([['Home', '#home'], ['Prize ideas', '#ideas']]); setNav('');
+  let d; try { d = await api('/api/ideas'); } catch (e) { d = { list: [], loggedIn: false }; }
+  const logged = d.loggedIn && me;
+  const card = (i, n) => `<div class="idea ${i.status === 'running' ? 'run' : ''}" data-id="${i.id}"><div class="id-rank">${i.status === 'running' ? '🎉' : n}</div><div class="id-b"><b>${esc(i.title)}</b>${i.desc ? `<p>${esc(i.desc)}</p>` : ''}<small>by ${esc(i.name)} · ${timeAgo(i.at)}${i.status === 'running' ? ' · <em>We’re running this!</em>' : i.status === 'done' ? ' · <em>Done ✅</em>' : ''}</small></div>
+    <button type="button" class="id-vote ${i.mine ? 'on' : ''}" data-vote="${i.id}"><span>${i.mine ? '✓' : '👍'}</span><b>${i.votes}</b><small>vote${i.votes === 1 ? '' : 's'}</small></button></div>`;
+  $('#view').innerHTML = `<div class="wrap narrow">${bigHead('PRIZE', 'IDEAS', 'clamp(34px,9vw,60px)')}
+    <p class="sec-sub">Tell us what you’d love to win. Everyone votes – the most popular ideas become real competitions.</p>
+    <div class="idea-new">${logged ? `<h3 class="d">💡 Suggest a prize</h3><input id="ideaT" maxlength="80" placeholder="e.g. PlayStation 5, a week in Spain, £1,000 cash…"><textarea id="ideaD" rows="2" maxlength="300" placeholder="Anything else? (optional)"></textarea><button class="btn block" id="ideaGo">Add my idea</button><div class="err" id="ideaE"></div>`
+      : `<h3 class="d">💡 Got a prize in mind?</h3><p class="muted">Log in to suggest a prize and vote on other people’s ideas.</p><div style="display:flex;gap:8px"><button class="btn ghost block" data-auth="login">Log in</button><button class="btn block" data-auth="register">Register</button></div>`}</div>
+    <h3 class="d" style="margin:18px 0 8px">🗳️ Vote for the next prize</h3>
+    <div id="ideaList">${d.list.length ? d.list.map((i, n) => card(i, n + 1)).join('') : '<div class="empty">No ideas yet – be the first to suggest one!</div>'}</div></div>`;
+  toTop();
+  const go = $('#ideaGo'); if (go) go.onclick = async () => { go.disabled = true; $('#ideaE').textContent = ''; try { await api('/api/ideas', { title: $('#ideaT').value, desc: $('#ideaD').value }); toast('Thanks – your idea is in the poll! 🎉'); viewIdeas(); } catch (e) { $('#ideaE').textContent = e.message; go.disabled = false; } };
+  $$('[data-vote]').forEach(b => b.onclick = async () => { if (!me) { toast('Log in to vote'); return; } try { const r = await api(`/api/ideas/${b.dataset.vote}/vote`, {}); b.classList.toggle('on', r.mine); b.querySelector('span').textContent = r.mine ? '✓' : '👍'; b.querySelector('b').textContent = r.votes; b.querySelector('small').textContent = r.votes === 1 ? 'vote' : 'votes'; } catch (e) { toast(e.message); } });
 }
 async function viewWinners() {
   clearInterval(tickTimer);
@@ -2032,6 +2061,7 @@ async function route() {
   let m;
   if (h === 'results') return viewResults();
   if (h === 'winners') return viewWinners();
+  if (h === 'ideas') return viewIdeas();
   if (h === 'games') return viewGames();
   if ((m = /^paid-([A-Z0-9-]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewPayProcessing(m[1]); }
   if ((m = /^payfail-([A-Z0-9-]+)$/.exec(h))) return viewPayFail(m[1]);
