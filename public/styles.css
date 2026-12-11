@@ -3010,7 +3010,10 @@ body.stream .recentbar{display:none!important}
 .ctags .csub{text-align:center}
 /* Coin Dropper */
 .igd-wrap{width:100%;max-width:400px;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,216,77,.5),0 10px 30px rgba(0,0,0,.5)}
-.igd-cv{display:block;width:100%;height:auto;aspect-ratio:360/556}
+.igd-a{display:block;width:100%;height:auto;aspect-ratio:360/250;position:relative;z-index:2}
+.igd-3d{position:relative;perspective:620px;perspective-origin:50% -10%;margin-top:-14px;background:#07061a}
+.igd-b{display:block;width:100%;height:auto;aspect-ratio:360/306;transform:rotateX(16deg);transform-origin:50% 100%;will-change:transform}
+.igd-gloss{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.13) 0,rgba(255,255,255,.04) 28%,transparent 40%,transparent 62%,rgba(255,255,255,.07) 74%,transparent 86%);mix-blend-mode:screen}
 /* competition cards: bigger chips */
 .ctags .ct.sm{height:34px;font-size:12.5px;border-radius:10px;padding:0 10px}
 @media(max-width:560px){.ctags .ct.sm{height:32px;font-size:11.5px;padding:0 6px}}

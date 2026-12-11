@@ -877,14 +877,15 @@
   function Dropper(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-dropper');
     const prizes = (o.prizes && o.prizes.length) ? o.prizes : [{ i: 0, prize: 'WIN', icon: '⭐', cash: 0 }];
-    const F = frame(host, o, `<div class="igd-wrap"><canvas class="igd-cv"></canvas></div>`, 'Drop the coin – and watch where it lands');
-    const cv = F.play.querySelector('.igd-cv'), c = cv.getContext('2d'), d = DPR(); cv.width = DW * d; cv.height = DH * d; c.setTransform(d, 0, 0, d, 0, 0);
+    const F = frame(host, o, `<div class="igd-wrap"><canvas class="igd-a"></canvas><div class="igd-3d"><canvas class="igd-b"></canvas><i class="igd-gloss"></i></div></div>`, 'Drop the coin – and watch where it lands');
+    const SP = 250, ca = F.play.querySelector('.igd-a'), cb = F.play.querySelector('.igd-b'), a = ca.getContext('2d'), c = cb.getContext('2d'), d = DPR();
+    ca.width = DW * d; ca.height = SP * d; cb.width = DW * d; cb.height = (DH - SP) * d; a.setTransform(d, 0, 0, d, 0, 0); c.setTransform(d, 0, 0, d, 0, -SP * d);
     const msg = F.msg;
     const tokText = p => { if (p.cash) return gbp(p.cash); const m = String(p.prize || '').match(/£[\d,.]+[kK]?/); if (m) return m[0]; return String(p.prize || 'WIN').split(/\s+/)[0].slice(0, 6).toUpperCase(); };
     const emo = p => isImg(p.icon) ? '⭐' : (p.icon || '⭐');
     const rank = p => { const top = topPrize(prizes); return top && p.i === top.i ? 'top' : p.cash ? 'cash' : 'item'; };
-    // ---- static scenery
-    const bg = document.createElement('canvas'); bg.width = DW * d; bg.height = DH * d; const b = bg.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0);
+    // ---- static scenery, drawn once onto one tall canvas and then split into the board (top) and the tilted plate (bottom)
+    const full = document.createElement('canvas'); full.width = DW * d; full.height = DH * d; const b = full.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0);
     (() => { const gr = b.createLinearGradient(0, 0, 0, 270); gr.addColorStop(0, '#2a0f5e'); gr.addColorStop(0.6, '#150b3d'); gr.addColorStop(1, '#0a0724'); b.fillStyle = gr; b.fillRect(0, 0, DW, DH);
       for (let k = 0; k < 80; k++) { b.globalAlpha = rnd(0.12, 0.5); b.fillStyle = pick(['#fff', '#8fb4ff', '#ff8fb0', '#ffe28a']); b.fillRect(rnd(10, DW - 10), rnd(24, 240), 1.4, 1.4); } b.globalAlpha = 1;
       b.strokeStyle = 'rgba(120,90,255,.18)'; b.lineWidth = 2; for (let k = 1; k < 5; k++) { b.beginPath(); b.arc(180, 120, 30 + k * 34, 0, TAU); b.stroke(); }
@@ -892,92 +893,132 @@
       b.fillStyle = goldGrad(b, 0, 0, 0, 36); b.font = '400 14px "Russo One", Inter, sans-serif'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('SHEPPEY ELITE  •  COIN DROPPER', 180, 28);
       b.save(); b.shadowColor = '#2fd8ff'; b.shadowBlur = 10; b.strokeStyle = '#59e0ff'; b.lineWidth = 3; b.lineCap = 'round'; DWORLD.segs.forEach(s => { b.beginPath(); b.moveTo(s.x1, s.y1); b.lineTo(s.x2, s.y2); b.stroke(); }); b.restore();
       b.fillStyle = 'rgba(255,72,140,.55)'; [[8, 150, 50, 190], [352, 150, 310, 190]].forEach(([x1, y1, x2, y2]) => { b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.lineTo(x1, y2); b.closePath(); b.fill(); });
-      // the slot light
-      b.fillStyle = 'rgba(255,216,77,.25)'; b.fillRect(150, 248, 60, 18); b.fillStyle = '#ffd84d'; b.font = '900 9px Inter, sans-serif'; b.fillText('COIN SLOT', 180, 258);
-      // cabinet body + plate (steel, brushed) with chrome side rails
-      const cg = b.createLinearGradient(0, 266, 0, DH); cg.addColorStop(0, '#15102c'); cg.addColorStop(1, '#07061a'); b.fillStyle = cg; b.fillRect(0, 266, DW, DH - 266);
-      const pl = b.createLinearGradient(0, 266, 0, EDGE); pl.addColorStop(0, '#6b7287'); pl.addColorStop(0.5, '#aab2c6'); pl.addColorStop(1, '#8a92a8'); b.fillStyle = pl; b.fillRect(20, 266, 320, EDGE - 266);
-      b.globalAlpha = 0.12; for (let k = 0; k < 320; k += 3) { b.fillStyle = k % 6 ? '#fff' : '#000'; b.fillRect(20 + k, 266, 1, EDGE - 266); } b.globalAlpha = 1;
-      [[0, 20], [340, 20]].forEach(([x, w]) => { const rg = b.createLinearGradient(x, 0, x + w, 0); rg.addColorStop(0, '#3a3f55'); rg.addColorStop(0.5, '#e8ecf6'); rg.addColorStop(1, '#4a5069'); b.fillStyle = rg; b.fillRect(x, 248, w, EDGE - 248);
-        for (let y = 262; y < EDGE - 6; y += 20) { b.fillStyle = (y / 20 | 0) % 2 ? '#ffd84d' : '#ff5a8a'; b.beginPath(); b.arc(x + w / 2, y, 3, 0, TAU); b.fill(); } });
-      // front lip + checker strip, then the prize tray
-      b.fillStyle = goldGrad(b, 0, EDGE, DW, EDGE + 8); b.fillRect(0, EDGE, DW, 8); for (let k = 0; k < DW; k += 16) { b.fillStyle = '#111'; b.fillRect(k + (0), EDGE + 1, 8, 6); }
+      // pins and bumpers (unlit) – baked in so only a lit bumper costs anything while playing
+      DWORLD.circles.forEach(q => { if (q.kick) { b.save(); b.shadowColor = '#ff2d7a'; b.shadowBlur = 8; const g = b.createRadialGradient(q.x - 5, q.y - 6, 2, q.x, q.y, q.r); g.addColorStop(0, '#ff8fb8'); g.addColorStop(0.6, '#e02068'); g.addColorStop(1, '#6a0b3a'); b.fillStyle = g; b.beginPath(); b.arc(q.x, q.y, q.r, 0, TAU); b.fill(); b.restore();
+          b.strokeStyle = '#ffd84d'; b.lineWidth = 2.5; b.beginPath(); b.arc(q.x, q.y, q.r - 3.5, 0, TAU); b.stroke(); b.font = `${q.r * 1.05}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillStyle = '#fff'; b.fillText(emo(prizes[q.bump % prizes.length]), q.x, q.y + 1); }
+        else { b.save(); b.fillStyle = '#cfd6ff'; b.shadowColor = '#7aa0ff'; b.shadowBlur = 4; b.beginPath(); b.arc(q.x, q.y, q.r, 0, TAU); b.fill(); b.restore(); } });
+      // cabinet + steel plate with chrome rails, coin slot, front lip and the prize tray
+      const cg = b.createLinearGradient(0, 250, 0, DH); cg.addColorStop(0, '#15102c'); cg.addColorStop(1, '#07061a'); b.fillStyle = cg; b.fillRect(0, 250, DW, DH - 250);
+      b.fillStyle = 'rgba(255,216,77,.25)'; b.fillRect(150, 248, 60, 18); b.fillStyle = '#ffd84d'; b.font = '900 9px Inter, sans-serif'; b.textAlign = 'center'; b.fillText('COIN SLOT', 180, 258);
+      b.strokeStyle = '#59e0ff'; b.lineWidth = 3; [150, 210].forEach(x => { b.beginPath(); b.moveTo(x, 248); b.lineTo(x, 268); b.stroke(); });
+      const pl = b.createLinearGradient(0, 268, 0, EDGE); pl.addColorStop(0, '#5d647a'); pl.addColorStop(0.5, '#a3abbf'); pl.addColorStop(1, '#8a92a8'); b.fillStyle = pl; b.fillRect(20, 268, 320, EDGE - 268);
+      b.globalAlpha = 0.12; for (let k = 0; k < 320; k += 3) { b.fillStyle = k % 6 ? '#fff' : '#000'; b.fillRect(20 + k, 268, 1, EDGE - 268); } b.globalAlpha = 1;
+      [[0, 20], [340, 20]].forEach(([x, w]) => { const rg = b.createLinearGradient(x, 0, x + w, 0); rg.addColorStop(0, '#3a3f55'); rg.addColorStop(0.5, '#e8ecf6'); rg.addColorStop(1, '#4a5069'); b.fillStyle = rg; b.fillRect(x, 266, w, EDGE - 266);
+        for (let y = 280; y < EDGE - 6; y += 20) { b.fillStyle = (y / 20 | 0) % 2 ? '#ffd84d' : '#ff5a8a'; b.beginPath(); b.arc(x + w / 2, y, 3, 0, TAU); b.fill(); } });
+      b.fillStyle = goldGrad(b, 0, EDGE, DW, EDGE + 8); b.fillRect(0, EDGE, DW, 8); for (let k = 0; k < DW; k += 16) { b.fillStyle = '#111'; b.fillRect(k, EDGE + 1, 8, 6); }
       const tg = b.createLinearGradient(0, EDGE + 8, 0, DH - 14); tg.addColorStop(0, '#1b1840'); tg.addColorStop(1, '#2a2460'); b.fillStyle = tg; b.fillRect(14, EDGE + 14, DW - 28, DH - EDGE - 30); b.strokeStyle = '#ffd84d'; b.lineWidth = 2.5; b.strokeRect(14, EDGE + 14, DW - 28, DH - EDGE - 30);
       b.fillStyle = 'rgba(255,216,77,.8)'; b.font = '400 10px "Russo One", Inter, sans-serif'; b.fillText('PRIZE TRAY', 180, DH - 24);
       for (let k = 0; k < 19; k++) { b.fillStyle = k % 2 ? '#ffd84d' : '#ff5a8a'; b.beginPath(); b.arc(10 + k * 19.6, DH - 8, 3, 0, TAU); b.fill(); } })();
 
-    // ---- tokens
-    const COPPER = ['#e0a070', '#c77b4a', '#8a4a22'], GOLDC = ['#fff0b8', '#e0b030', '#8a6514'], SILV = ['#f2f4fa', '#b4bccd', '#6a7186'];
-    const st = { toks: [], tray: [], front: HOME, coin: null, parts: [], hang: true };
-    const mkPlain = (x, y) => { const m = pick([COPPER, COPPER, COPPER, GOLDC, SILV]); return { x, y, r: TRR, m, rot: rnd(0, TAU) }; };
-    const layout = r => { const win = r.win ? (prizes.find(p => p.i === r.win.i) || r.win) : null, pool = shuffle(prizes.slice()), ROWS = 5, COLS = 9; const g = [];
-      for (let ro = 0; ro < ROWS; ro++) for (let k = 0; k < COLS; k++) g.push({ ro, k, x: 180 + (k - 4) * 33 + (ro % 2 ? 7 : -7) + rnd(-1, 1), y: EDGE - 18 - ro * 31 + rnd(-1, 1) });
-      const toks = g.map(q => mkPlain(q.x, q.y)); const at = (ro, k) => toks[ro * COLS + k]; const setP = (tk, p, keep) => { tk.p = p; tk.keep = keep; };
-      if (win) { const w = at(rint(0, 1), rint(2, 6)); setP(w, win, false); w.win = true; const rows = [3, 4, 3, 4, 3]; shuffle(rows.slice()).forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[n % pool.length], true); }); }
+    // ---- pre-drawn coin / token sprites (drawing gradients for 50 coins every frame is what makes phones lag)
+    const sc = {};
+    const sprite = (key, r, fn) => sc[key] || (sc[key] = (() => { const m = Math.ceil(r + 7), cv = document.createElement('canvas'); cv.width = cv.height = m * 2 * d; const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, m * d, m * d); fn(g); return { cv, m }; })());
+    const COPPER = ['#e0a070', '#c77b4a', '#6a3515'], GOLDC = ['#fff0b8', '#e0b030', '#7a5810'], SILV = ['#f2f4fa', '#b4bccd', '#58607a'];
+    // a coin seen from above with a visible rim thickness and a soft shadow, so the pile reads as solid metal
+    const plainSpr = (m, ri) => sprite('p' + m[1] + ri, TRR, g => { const r = TRR; g.fillStyle = 'rgba(0,0,0,.34)'; g.beginPath(); g.ellipse(2.5, 5.5, r, r * 0.95, 0, 0, TAU); g.fill();
+      g.fillStyle = m[2]; g.beginPath(); g.arc(0, 2.6, r, 0, TAU); g.fill(); const gr = g.createRadialGradient(-r * 0.35, -r * 0.4, 1, 0, 0, r); gr.addColorStop(0, m[0]); gr.addColorStop(0.55, m[1]); gr.addColorStop(1, mix(m[1], -0.35)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(40,20,5,.5)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 2.6, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(0, 0, r - 0.6, Math.PI * 1.05, Math.PI * 1.7); g.stroke();
+      g.rotate(ri * 1.05); g.fillStyle = 'rgba(50,25,8,.38)'; g.fillRect(-1.2, -5.5, 2.4, 11); g.fillRect(-5.5, -1.2, 11, 2.4); });
+    const prizeSpr = p => { const k = rank(p), tx = tokText(p); return sprite('z' + p.i + tx + k, TRR, g => { const r = TRR, col = k === 'top' ? ['#fff4c2', '#e0a21a', '#7a1fff'] : k === 'cash' ? ['#fff0b8', '#d9a21f', '#16a05a'] : ['#f3f6ff', '#aab4cc', '#2f6bff'];
+      g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(2.5, 6, r, r * 0.95, 0, 0, TAU); g.fill(); g.fillStyle = mix(col[1], -0.5); g.beginPath(); g.arc(0, 3, r, 0, TAU); g.fill();
+      const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, col[0]); gr.addColorStop(0.5, col[1]); gr.addColorStop(1, mix(col[1], -0.4)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+      g.fillStyle = col[2]; g.beginPath(); g.arc(0, 0, r - 3.4, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 3.4, 0, TAU); g.stroke();
+      const fs = tx.length > 4 ? 8.6 : tx.length > 3 ? 10.5 : 13; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px Inter, sans-serif`; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.strokeText(tx, 0, 0.5); g.fillText(tx, 0, 0.5); }); };
+    const faceSpr = () => sprite('face', DR, g => { const r = DR; g.fillStyle = '#8a6514'; g.beginPath(); g.arc(0, 1.5, r, 0, TAU); g.fill(); g.fillStyle = goldGrad(g, -r, -r, r, r); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(110,79,14,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r * 0.72, 0, TAU); g.stroke(); g.fillStyle = 'rgba(110,79,14,.85)'; g.font = `900 ${r * 1.05}px Inter, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('£', 0, 1); });
+    const stamp2 = (g, s, x, y, k = 1, sx = 1) => { const w = s.m * 2 * k; g.drawImage(s.cv, x - w * sx / 2, y - w / 2, w * sx, w); };
+    const plain = (x, y) => { const m = pick([COPPER, COPPER, COPPER, GOLDC, SILV]); return { x, y, m, ri: rint(0, 5) }; };
+
+    // ---- state
+    const st = { toks: [], front: HOME, coins: [], parts: [], hang: true, glow: false, landed: 0, lastClack: 0 };
+    const COLS = 9, ROWS = 5, cellX = (k, ro) => 180 + (k - 4) * 33 + (ro % 2 ? 7 : -7), cellY = ro => EDGE - 18 - ro * 31;
+    const layout = (r, pure) => { const win = r && r.win ? (prizes.find(p => p.i === r.win.i) || r.win) : null, pool = shuffle(prizes.slice()), toks = [];
+      for (let ro = 0; ro < ROWS; ro++) for (let k = 0; k < COLS; k++) toks.push(plain(cellX(k, ro) + rnd(-1, 1), cellY(ro) + rnd(-1, 1)));
+      const at = (ro, k) => toks[ro * COLS + k], setP = (tk, p, keep) => { tk.p = p; tk.keep = keep; };
+      if (win && !pure) { const w = at(rint(0, 1), rint(2, 6)); setP(w, win, false); w.win = true; [3, 4, 3, 4, 3].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[n % pool.length], true); }); }
+      else if (pure) { [2, 3, 3, 4, 4, 3, 4, 2].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[n % pool.length], true); }); }
       else { setP(at(1, rint(2, 6)), pool[0], true); [2, 3, 3, 4, 4].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[(n + 1) % pool.length], true); }); }
-      st.toks = toks; st.tray = []; st.front = HOME; st.coin = null; st.parts = []; st.hang = true; };
-    const token = (x, y, r, tk, glow = 0) => { c.save(); c.translate(x, y); if (glow) { c.shadowColor = '#ffd84d'; c.shadowBlur = glow; }
-      if (!tk.p) { c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.arc(1.5, 2.5, r, 0, TAU); c.fill(); c.shadowBlur = 0; const g = c.createRadialGradient(-r * 0.35, -r * 0.4, 1, 0, 0, r); g.addColorStop(0, tk.m[0]); g.addColorStop(0.55, tk.m[1]); g.addColorStop(1, tk.m[2]); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
-        c.strokeStyle = 'rgba(60,30,10,.45)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r - 2.6, 0, TAU); c.stroke(); c.rotate(tk.rot); c.fillStyle = 'rgba(60,30,10,.35)'; c.fillRect(-1.2, -5, 2.4, 10); c.fillRect(-5, -1.2, 10, 2.4); }
-      else { const k = rank(tk.p), col = k === 'top' ? ['#fff4c2', '#e0a21a', '#7a1fff'] : k === 'cash' ? ['#fff0b8', '#d9a21f', '#16a05a'] : ['#f3f6ff', '#aab4cc', '#2f6bff'];
-        c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(1.5, 3, r, 0, TAU); c.fill(); c.shadowBlur = glow; const g = c.createLinearGradient(-r, -r, r, r); g.addColorStop(0, col[0]); g.addColorStop(0.5, col[1]); g.addColorStop(1, mix(col[1], -0.4)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.shadowBlur = 0;
-        c.fillStyle = col[2]; c.beginPath(); c.arc(0, 0, r - 3.4, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r - 3.4, 0, TAU); c.stroke();
-        const tx = tokText(tk.p), fs = tx.length > 4 ? 8.6 : tx.length > 3 ? 10.5 : 13; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${fs * r / 16}px Inter, sans-serif`; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2; c.strokeText(tx, 0, 0.5); c.fillText(tx, 0, 0.5); }
-      c.restore(); };
-    const draw = () => { c.clearRect(0, 0, DW, DH); c.drawImage(bg, 0, 0, DW, DH);
-      DWORLD.circles.forEach(q => { const lit = q.lit > 0 ? q.lit : 0;
-        if (q.kick) { c.save(); c.shadowColor = '#ff2d7a'; c.shadowBlur = 8 + lit * 22; const g = c.createRadialGradient(q.x - 5, q.y - 6, 2, q.x, q.y, q.r); g.addColorStop(0, lit ? '#fff' : '#ff8fb8'); g.addColorStop(0.6, lit ? '#ffd84d' : '#e02068'); g.addColorStop(1, '#6a0b3a'); c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, q.r + lit * 3, 0, TAU); c.fill(); c.restore();
-          c.strokeStyle = '#ffd84d'; c.lineWidth = 2.5; c.beginPath(); c.arc(q.x, q.y, q.r - 3.5, 0, TAU); c.stroke(); c.font = `${q.r * 1.05}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(emo(prizes[q.bump % prizes.length]), q.x, q.y + 1); }
-        else { c.fillStyle = lit ? '#fff' : '#cfd6ff'; c.shadowColor = '#7aa0ff'; c.shadowBlur = lit ? 14 : 4; c.beginPath(); c.arc(q.x, q.y, q.r, 0, TAU); c.fill(); c.shadowBlur = 0; } });
-      if (st.hang) drawCoin(c, 180, 36, DR, 0);
-      // coins on the plate, then the pusher, then anything falling into the tray
-      st.toks.forEach(tk => { if (!tk.fall) token(tk.x, tk.y, TRR, tk, tk.win && st.glow ? 16 : 0); });
+      st.toks = toks; st.front = HOME; st.coins = []; st.parts = []; st.hang = true; st.glow = false; st.landed = 0; };
+    // ---- drawing
+    const drawCoinOn = (g, x, y, r, ph) => { const s = faceSpr(), sx = Math.max(0.14, Math.abs(Math.cos(ph))); stamp2(g, s, x, y, r / DR, sx); };
+    const draw = () => { a.clearRect(0, 0, DW, SP); c.clearRect(0, SP, DW, DH - SP); a.drawImage(full, 0, 0, DW * d, SP * d, 0, 0, DW, SP); c.drawImage(full, 0, SP * d, DW * d, (DH - SP) * d, 0, SP, DW, DH - SP);
+      DWORLD.circles.forEach(q => { if (q.lit > 0) { a.save(); a.globalCompositeOperation = 'lighter'; const gl = a.createRadialGradient(q.x, q.y, 2, q.x, q.y, q.r + 14); gl.addColorStop(0, `rgba(255,230,140,${0.7 * q.lit})`); gl.addColorStop(1, 'rgba(255,60,140,0)'); a.fillStyle = gl; a.beginPath(); a.arc(q.x, q.y, q.r + 14, 0, TAU); a.fill(); a.restore(); } });
+      if (st.hang) drawCoinOn(a, 180, 36, DR, 0);
+      // coins and tokens on the plate
+      for (const tk of st.toks) { if (tk.fall) continue; const k = tk.pop !== undefined && tk.pop < 1 ? Math.max(0.05, tk.pop) : 1; stamp2(c, tk.p ? prizeSpr(tk.p) : plainSpr(tk.m, tk.ri), tk.x, tk.y, k);
+        if (tk.win && st.glow) { c.save(); c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(tk.x, tk.y, 4, tk.x, tk.y, 34); gl.addColorStop(0, 'rgba(255,220,100,.7)'); gl.addColorStop(1, 'rgba(255,200,0,0)'); c.fillStyle = gl; c.beginPath(); c.arc(tk.x, tk.y, 34, 0, TAU); c.fill(); c.restore(); } }
+      // pusher: chrome face with a hazard strip, piston arms, and the shadow it throws on the pile
       const f = st.front, pg = c.createLinearGradient(0, f - 32, 0, f); pg.addColorStop(0, '#f4f6fc'); pg.addColorStop(0.5, '#a8b0c6'); pg.addColorStop(1, '#585f78');
-      c.fillStyle = '#2e3248'; c.fillRect(30, 248, 12, f - 248); c.fillRect(318, 248, 12, f - 248);
-      c.fillStyle = pg; c.fillRect(20, f - 30, 320, 30); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(20, f - 30, 320, 2.5);
-      for (let k = 20; k < 340; k += 20) { c.fillStyle = (k / 20) % 2 ? '#ffd84d' : '#15151f'; c.fillRect(k, f - 6, 20, 6); }
-      if (st.coin) { const p = st.coin, s = p.s || 1; drawCoin(c, p.x, p.y, DR * s, p.ph); }
-      st.toks.forEach(tk => { if (!tk.fall) return; const fl = tk.fall, z = 1 + Math.min(0.5, Math.max(0, fl.y - EDGE) / 140); c.save(); c.globalAlpha = 0.3; c.fillStyle = '#000'; c.beginPath(); c.ellipse(fl.x + 4, Math.max(fl.y, EDGE + 20) + 16, TRR, TRR * 0.4, 0, 0, TAU); c.fill(); c.restore(); token(fl.x, fl.y, TRR * z, tk, tk.p ? 18 : 0); });
-      st.parts.forEach(q => { c.globalAlpha = Math.max(0, q.l / 40); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y, q.s, 0, TAU); c.fill(); }); c.globalAlpha = 1; };
+      const sh = c.createLinearGradient(0, f, 0, f + 22); sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sh; c.fillRect(20, f, 320, 22);
+      c.fillStyle = '#2e3248'; c.fillRect(30, 250, 12, f - 250); c.fillRect(318, 250, 12, f - 250);
+      c.fillStyle = pg; c.fillRect(20, f - 30, 320, 30); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(20, f - 30, 320, 2.5); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(20, f - 4, 320, 4);
+      for (let k = 20; k < 340; k += 20) { c.fillStyle = (k / 20) % 2 ? '#ffd84d' : '#15151f'; c.fillRect(k, f - 11, 20, 6); }
+      // coins in flight (board + slot + plate)
+      for (const cn of st.coins) { if (cn.delay > 0 || cn.done) continue; const rr = DR * (cn.s || 1); drawCoinOn(a, cn.x, cn.y, rr, cn.ph); drawCoinOn(c, cn.x, cn.y, rr, cn.ph); }
+      // tokens falling into the tray get bigger as they come towards you
+      for (const tk of st.toks) { if (!tk.fall) continue; const fl = tk.fall, z = 1 + Math.min(0.5, Math.max(0, fl.y - EDGE) / 140); c.save(); c.globalAlpha = 0.3; c.fillStyle = '#000'; c.beginPath(); c.ellipse(fl.x + 4, Math.max(fl.y, EDGE + 20) + 16, TRR, TRR * 0.4, 0, 0, TAU); c.fill(); c.restore(); stamp2(c, tk.p ? prizeSpr(tk.p) : plainSpr(tk.m, tk.ri), fl.x, fl.y, z); }
+      for (const q of st.parts) { const g = q.y < SP ? a : c; g.globalAlpha = Math.max(0, q.l / 40); g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, q.s, 0, TAU); g.fill(); g.globalAlpha = 1; } };
     const burstAt = (x, y, n, cols) => { for (let k = 0; k < n; k++) st.parts.push({ x, y, vx: rnd(-3, 3), vy: rnd(-5, -0.5), s: rnd(1.5, 3.4), l: rint(26, 40), c: pick(cols) }); };
-    let raf = 0, dead = false, rep = null;
+    let raf = 0, dead = false, rep = null, SPD = 1;
+    // coins: each one falls through the pinball board, drops from the slot onto the plate in front of the pusher and joins the pile
+    const spawnCoin = delay => st.coins.push({ x: rnd(120, 240), y: 36, vx: rnd(-50, 50), vy: 0, ph: 0, stage: 0, delay, t: 0, slow: 0 });
+    const tickCoins = dt => { const sp = SPD; for (const cn of st.coins) { if (cn.done) continue; if (cn.delay > 0) { cn.delay -= dt; continue; }
+        if (cn.stage === 0) { const n = Math.ceil(dt * sp / (1 / 120)); for (let k = 0; k < n; k++) dropStep(cn, dt * sp / n, q => { q.lit = 1; const now = performance.now(); if (now - st.lastClack > 45) { st.lastClack = now; q.kick ? (Snd.pop(), buzz(8)) : Snd.peg(); if (q.kick) burstAt(q.x, q.y, 5, ['#ffd84d', '#ff8fb8', '#fff']); } });
+          cn.t += dt * sp; if (Math.hypot(cn.vx, cn.vy) < 16 && cn.y > 100 && cn.y < 246) { cn.slow += dt; if (cn.slow > 0.5) { cn.vx += cn.x > 180 ? -90 : 90; cn.vy -= 60; cn.slow = 0; } } else cn.slow = 0;
+          if (cn.t > 9 && cn.y < 246) { cn.x += (180 - cn.x) * 0.15; cn.y += 3; cn.vx = 0; cn.vy = 80; }
+          if (cn.y >= 264) { cn.stage = 1; cn.vy = 160; cn.tx = 180 + rnd(-6, 6); cn.y0 = cn.y; } }
+        else { cn.vy += 900 * dt * sp; cn.y += cn.vy * dt * sp; cn.x += (cn.tx - cn.x) * 0.25; const ty = st.front + 17; cn.s = 1 + 0.45 * Math.min(1, (cn.y - 248) / (ty - 248));
+          if (cn.y >= ty) { cn.done = 1; st.landed++; const nt = plain(cn.x, ty); nt.m = GOLDC; st.toks.push(nt); if (performance.now() - st.lastClack > 60) { st.lastClack = performance.now(); Snd.clack(); } } } }
+      if (st.coins.length && st.coins.every(cn => cn.done)) st.coins = []; };
     const frameLoop = fn => new Promise(res => { let last = performance.now(); const step = now => { if (dead) return res(); const dt = Math.min(0.05, (now - last) / 1000); last = now; DWORLD.circles.forEach(q => { if (q.lit > 0) q.lit = Math.max(0, q.lit - dt * 4); });
-        st.parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.l--; }); st.parts = st.parts.filter(q => q.l > 0);
+        st.parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.l--; }); st.parts = st.parts.filter(q => q.l > 0); for (const tk of st.toks) if (tk.pop !== undefined && tk.pop < 1) tk.pop += dt * 4; if (st.coins.length) tickCoins(dt);
         const done = fn(dt); draw(); if (done) res(); else raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); });
     layout({}); draw();
+    const waitLanded = n => frameLoop(() => st.landed >= n);
+    // the pusher sweeps forward and back; wins fall, everything else is held back at the lip
+    async function sweep(A, T, fast) { let el = 0, nPlain = 0, nPrize = 0; if (!fast) Snd.whirr(T + 0.4); const winners = st.toks.filter(x => x.win && !x.fall);
+      await frameLoop(dt => { el += dt * (fast ? 1 : 1); const u = Math.min(1, el / T), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; st.front = HOME + A * e; pileStep(st.toks, st.front, true);
+        winners.forEach(w => { if (!w.fall && u > 0.55 && w.y < EDGE + 2) w.y += Math.min(1.6, (EDGE + 4) - w.y); });
+        for (const tk of st.toks) { if (tk.fall || tk.y <= EDGE) continue; if (tk.p && !tk.win) continue; tk.fall = { x: tk.x, y: tk.y, vy: 40 + A, vx: rnd(-14, 14) }; if (tk.p) { nPrize++; Snd.thud(); buzz(30); } else { nPlain++; if (nPlain < 6) Snd.clack(); } }
+        for (const tk of st.toks) { const fl = tk.fall; if (!fl || fl.done) continue; fl.vy += 700 * dt; fl.y += fl.vy * dt; fl.x += fl.vx * dt; const floor = 500 + (tk.p ? 6 : rnd(-10, 14)); if (fl.y >= floor) { fl.y = floor; if (fl.vy > 120) { fl.vy *= -0.3; fl.vx *= 0.4; Snd.clack(); } else { fl.done = 1; fl.vy = 0; fl.vx = 0; } } }
+        if (u >= 1) winners.forEach(w => { if (!w.fall) { w.y = Math.min(w.y, EDGE + 1); w.fall = { x: w.x, y: w.y, vy: 60, vx: rnd(-10, 10) }; nPrize++; Snd.thud(); } });
+        return u >= 1 && st.toks.every(tk => !tk.fall || tk.fall.done); });
+      return { nPlain, nPrize, winners }; }
+    const retract = async fast => { let back = 0; const f0 = st.front; await frameLoop(dt => { back += dt; const u = Math.min(1, back / (fast ? 0.3 : 0.8)); st.front = f0 + (HOME - f0) * u; return u >= 1; }); };
+    // ---- the pile is topped up behind the pusher, and prize tokens are swapped around so only this sweep's winners are in reach
+    const live = () => st.toks.filter(x => !x.fall), dist = x => EDGE - x.y;
+    const swapPos = (p, q) => { [p.x, q.x] = [q.x, p.x]; [p.y, q.y] = [q.y, p.y]; };
+    function prep(wins, A) { const reach = A + 8; for (const x of st.toks) x.win = false;
+      const L = live(), isP = x => x.p, plains = () => L.filter(x => !x.p);
+      L.filter(x => x.p && dist(x) < reach + 6).forEach(x => { const q = plains().filter(z => dist(z) > reach + 36).sort(() => Math.random() - 0.5)[0]; if (q) swapPos(x, q); else { x.p = null; x.m = COPPER; x.ri = 0; } });
+      wins.forEach(w => { const used = L.filter(x => x.win); const cand = L.filter(x => x.p && x.p.i === w.i && !x.win).sort((u, v) => dist(u) - dist(v))[0]; const zone = plains().filter(z => dist(z) > 14 && dist(z) < 48 && !z.win).sort(() => Math.random() - 0.5)[0];
+        if (cand && zone) { swapPos(cand, zone); cand.win = true; cand.keep = false; } else if (zone) { zone.p = w; zone.win = true; zone.keep = false; } else if (cand) { cand.win = true; cand.keep = false; } });
+      L.filter(x => x.p && !x.win).forEach(x => { x.keep = true; }); }
+    function refill() { const L = live(); let n = 0; for (let ro = 0; ro < ROWS; ro++) for (let k = 0; k < COLS; k++) { const x = cellX(k, ro), y = cellY(ro); if (y < st.front + TRR + 36) continue; if (L.some(q => Math.hypot(q.x - x, q.y - y) < 29)) continue;
+        const tk = plain(x, y); tk.pop = 0; if (ro >= 3 && Math.random() < 0.12) { tk.p = pick(prizes); tk.keep = true; } st.toks.push(tk); L.push(tk); n++; }
+      const gone = st.toks.filter(x => x.fall); if (gone.length > 30) { const drop = new Set(gone.slice(0, gone.length - 30)); st.toks = st.toks.filter(x => !drop.has(x)); } return n; }
 
     async function one(r, fast) {
-      F.start(r); msg.textContent = fast ? '' : 'Dropping the coin…'; msg.className = 'ign-msg'; layout(r); st.glow = false; draw();
-      const sp = fast ? 2.2 : 1; Snd.whoosh();
-      // 1) the coin drops through the pinball back-board
-      const p = { x: rnd(120, 240), y: 36, vx: rnd(-50, 50), vy: 0, ph: 0 }; st.coin = p; st.hang = false; let tt = 0, slow = 0, lastTick = 0;
-      await frameLoop(dt => { const n = Math.ceil(dt * sp / (1 / 120)); for (let k = 0; k < n; k++) { dropStep(p, dt * sp / n, q => { q.lit = 1; const now = performance.now(); if (now - lastTick > 45) { lastTick = now; q.kick ? (Snd.pop(), buzz(8)) : Snd.peg(); if (q.kick) burstAt(q.x, q.y, 6, ['#ffd84d', '#ff8fb8', '#fff']); } }); }
-        tt += dt * sp; if (Math.hypot(p.vx, p.vy) < 16 && p.y > 100 && p.y < 246) { slow += dt; if (slow > 0.5) { p.vx += p.x > 180 ? -90 : 90; p.vy -= 60; slow = 0; } } else slow = 0;
-        if (tt > 9 && p.y < 246) { p.x += (180 - p.x) * 0.15; p.y += 3; p.vx = 0; p.vy = 80; }
-        return p.y >= 264; });
-      // 2) it falls from the slot onto the plate in front of the pusher
-      const cx = Math.max(176, Math.min(184, p.x)) + rnd(-4, 4), cy = HOME + 17; let vy = 160;
-      await frameLoop(dt => { vy += 900 * dt; p.y += vy * dt * sp; p.x += (cx - p.x) * 0.25; p.s = 1 + 0.45 * Math.min(1, (p.y - 248) / (cy - 248)); if (p.y >= cy) { p.y = cy; p.s = 1.45; return true; } return false; });
-      Snd.clack(); Snd.thud(); buzz(15); st.coin = null; const mine = mkPlain(p.x, cy); mine.m = GOLDC; st.toks.push(mine); msg.textContent = fast ? '' : 'The pusher moves…'; await sleep(fast ? 100 : 400);
-      // 3) the pusher sweeps forward, shoving the pile towards the edge
-      const A = r.win ? 76 : 42, T = fast ? 0.8 : (r.win ? 2.4 : 2.0); let el = 0, fellPrize = false, nPlain = 0; if (!fast) Snd.whirr(T + 0.4);
-      const winTk = st.toks.find(x => x.win);
-      await frameLoop(dt => { el += dt; const u = Math.min(1, el / T), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; st.front = HOME + A * e; const n = Math.max(1, Math.round(dt * sp * 60 / 2));
-        pileStep(st.toks, st.front, !r.win || true);
-        // the winner is always carried over the edge, whatever the pile did
-        if (r.win && winTk && !winTk.fall && u > 0.55 && winTk.y < EDGE + 2) winTk.y += Math.min(1.6, (EDGE + 4) - winTk.y);
-        st.toks.forEach(tk => { if (tk.fall || tk.y <= EDGE) return; if (tk.p && !tk.win) return; tk.fall = { x: tk.x, y: tk.y, vy: 40 + A, vx: rnd(-14, 14), land: 0 }; if (tk.p) { fellPrize = true; Snd.thud(); buzz(30); } else { nPlain++; Snd.clack(); } });
-        st.toks.forEach(tk => { const fl = tk.fall; if (!fl || fl.done) return; fl.vy += 700 * dt; fl.y += fl.vy * dt; fl.x += fl.vx * dt; const floor = 500 + (tk.p ? 6 : rnd(-10, 14)); if (fl.y >= floor) { fl.y = floor; if (fl.vy > 120) { fl.vy *= -0.3; fl.vx *= 0.4; Snd.clack(); } else { fl.done = 1; fl.vy = 0; fl.vx = 0; } } });
-        return u >= 1 && st.toks.every(tk => !tk.fall || tk.fall.done); });
-      if (r.win) { st.glow = true; const w = winTk && winTk.fall ? winTk.fall.x : 180; Snd.coin(); burstAt(w, 500, 28, ['#ffd84d', '#fff', t.win || '#22d36b']); if (!fast) { const rc = cv.getBoundingClientRect(); coins(root, t, 14, rc.left + w / DW * rc.width, rc.top + 500 / DH * rc.height); } msg.textContent = winText(r.win) + '!'; msg.className = 'ign-msg win'; }
-      else { Snd.stop(); msg.textContent = nPlain ? 'Only coppers fell – no prize token' : 'So close – nothing fell'; msg.className = 'ign-msg lose'; }
+      F.start(r); msg.textContent = fast ? '' : 'Dropping the coin…'; msg.className = 'ign-msg'; layout(r); SPD = fast ? 2.2 : 1; draw(); Snd.whoosh(); st.hang = false; spawnCoin(0);
+      await waitLanded(1); buzz(15); Snd.thud(); msg.textContent = fast ? '' : 'The pusher moves…'; await sleep(fast ? 100 : 400);
+      const res = await sweep(r.win ? 76 : 42, fast ? 0.8 : (r.win ? 2.4 : 2.0), fast); const winTk = res.winners[0];
       rep = { win: !!r.win, winnerFell: !!(winTk && winTk.fall), otherPrizeFell: st.toks.some(tk => tk.fall && tk.p && !tk.win) };
-      F.end(r); await frameLoop(dt => { el += dt; return el > T + (fast ? 0.3 : 0.9); });
-      // 4) the pusher pulls back
-      let back = 0; const f0 = st.front; await frameLoop(dt => { back += dt; const u = Math.min(1, back / (fast ? 0.3 : 0.8)); st.front = f0 + (HOME - f0) * u; return u >= 1; });
-      await sleep(fast ? 120 : 450); return r;
+      if (r.win) { st.glow = true; const w = winTk && winTk.fall ? winTk.fall.x : 180; Snd.coin(); burstAt(w, 500, 28, ['#ffd84d', '#fff', t.win || '#22d36b']); if (!fast) { const rc = cb.getBoundingClientRect(); coins(root, t, 14, rc.left + w / DW * rc.width, rc.top + rc.height * 0.85); } msg.textContent = winText(r.win) + '!'; msg.className = 'ign-msg win'; }
+      else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell – no prize token' : 'So close – nothing fell'; msg.className = 'ign-msg lose'; }
+      F.end(r); await sleep(fast ? 300 : 900); await retract(fast); await sleep(fast ? 120 : 450); return r;
     }
-    return { mode: 'spin', labels: { one: '🪙 Drop the coin', all: '🪙 Drop all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
+    // drop all: every ticket is a coin, they pour through the board together and the pusher works through them in a few sweeps
+    async function dropAll(R) {
+      layout({}, true); SPD = 1.15; draw(); st.hang = false; const N = R.length, sweeps = Math.min(N, 6), size = Math.ceil(N / sweeps), groups = []; for (let i = 0; i < N; i += size) groups.push(R.slice(i, i + size));
+      msg.textContent = `Dropping ${N} coins…`; msg.className = 'ign-msg'; const gap = Math.max(0.05, Math.min(0.28, 2.4 / N)); Snd.whoosh(); for (let k = 0; k < N; k++) spawnCoin(k * gap); let done = 0, wonN = 0; rep = null;
+      for (const g of groups) { done += g.length; await waitLanded(done); const wins = g.filter(r => r.win).map(r => prizes.find(p => p.i === r.win.i) || r.win), A = wins.length ? 76 : 42;
+        F.start(g[g.length - 1]); msg.textContent = 'The pusher moves…'; msg.className = 'ign-msg'; prep(wins, A); await sleep(120);
+        const res = await sweep(A, wins.length ? 1.5 : 1.1, false); wonN += wins.length; (rep = rep && rep.batch ? rep : { batch: [] }).batch.push({ n: wins.length, fell: res.winners.filter(x => x.fall).length, other: st.toks.some(x => x.fall && x.p && !x.win && !x.was), nPrize: res.nPrize });
+        if (wins.length) { st.glow = true; Snd.coin(); const w = res.winners.filter(x => x.fall); w.forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `${wins.length} prize${wins.length > 1 ? 's' : ''} dropped!`; msg.className = 'ign-msg win'; g.filter(r => r.win).forEach(r => F.end(r)); }
+        else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell' : 'Nothing fell this time'; msg.className = 'ign-msg lose'; }
+        await sleep(380); st.glow = false; st.toks.forEach(x => { if (x.fall && x.p) x.was = true; }); await retract(false); refill(); await sleep(60); }
+      await sleep(300); await summary(root, t, R); msg.textContent = wonN ? `${wonN} instant win${wonN > 1 ? 's' : ''}!` : 'No wins this time'; msg.className = 'ign-msg ' + (wonN ? 'win' : 'lose'); }
+    return { mode: 'batch', labels: { one: '🪙 Drop a coin', all: '🪙 Drop all' }, play: (R, auto) => (R.length > 1 && !auto) ? dropAll(R) : finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
   }
 
   const CAB = new Set(['slots', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper']);
