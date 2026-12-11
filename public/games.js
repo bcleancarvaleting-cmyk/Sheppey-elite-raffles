@@ -1304,5 +1304,121 @@ async function scratchReveal(host, w, dur) {
   await wait(700);
 }
 
-window.SERGames = { runRace, BankerShow, LmsShow, HiloShow, plinkoDigits, slotsDigits, lmsAnim, scratchReveal, cardHTML, LABEL, COLORS, gbp, Sound, confetti };
+// ================= LIVE BINGO (90 ball) =================
+// Same card maker as the server (core.js) – a ticket number + the game's seed always give the same card.
+function bingoCard(seed, ticket) {
+  let a = (seed ^ Math.imul(ticket + 1, 0x9E3779B1)) >>> 0;
+  const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ri = n => Math.floor(rnd() * n);
+  for (let tries = 0; tries < 400; tries++) {
+    const cnt = Array(9).fill(1); let extra = 6;
+    while (extra) { const k = ri(9); if (cnt[k] < 3) { cnt[k]++; extra--; } }
+    const room = [5, 5, 5], cols = [...Array(9).keys()].sort((x, y) => cnt[y] - cnt[x] || rnd() - 0.5); let good = true;
+    const put = Array.from({ length: 9 }, () => []);
+    for (const k of cols) {
+      const cand = [0, 1, 2].filter(r => room[r] > 0).sort((x, y) => room[y] - room[x] || rnd() - 0.5);
+      if (cand.length < cnt[k]) { good = false; break; }
+      const take = cand.slice(0, cnt[k]).sort((x, y) => x - y); take.forEach(r => room[r]--); put[k] = take;
+    }
+    if (!good || room.some(x => x !== 0)) continue;
+    const grid = [Array(9).fill(0), Array(9).fill(0), Array(9).fill(0)];
+    for (let k = 0; k < 9; k++) {
+      const lo = k === 0 ? 1 : k * 10, hi = k === 8 ? 90 : k * 10 + 9, pool = []; for (let n = lo; n <= hi; n++) pool.push(n);
+      for (let i = pool.length - 1; i > 0; i--) { const j = ri(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const nums = pool.slice(0, put[k].length).sort((x, y) => x - y); put[k].forEach((r, i) => { grid[r][k] = nums[i]; });
+    }
+    return grid;
+  }
+  return [[1, 10, 20, 0, 40, 0, 60, 70, 0], [2, 0, 21, 30, 0, 50, 0, 71, 80], [0, 11, 0, 31, 41, 0, 61, 0, 81]];
+}
+const BG_CALL = { 1: 'Kelly’s eye', 2: 'One little duck', 3: 'Cup of tea', 4: 'Knock at the door', 5: 'Man alive', 6: 'Tom Mix', 7: 'Lucky seven', 8: 'Garden gate', 9: 'Doctor’s orders', 11: 'Legs eleven', 13: 'Unlucky for some', 16: 'Sweet sixteen', 21: 'Key of the door', 22: 'Two little ducks', 26: 'Pick and mix', 45: 'Halfway there', 50: 'Bullseye', 57: 'Heinz varieties', 66: 'Clickety click', 77: 'Sunset strip', 88: 'Two fat ladies', 90: 'Top of the shop' };
+const BG_COL = ['#e53935', '#fb8c00', '#f2c200', '#2e9e4f', '#00a3b8', '#1e6fe0', '#6a3fd0', '#d3207a', '#8a6a55'];
+const BG_KIND = { one: 'ONE LINE', two: 'TWO LINES', full: 'FULL HOUSE' };
+// how many numbers a card still needs for the next prize
+function bgToGo(card, called, kind) {
+  const rows = card.map(r => r.filter(n => n && !called.has(n)).length);
+  if (kind === 'full') return rows[0] + rows[1] + rows[2];
+  const s = rows.slice().sort((a, z) => a - z); return kind === 'one' ? s[0] : s[0] + s[1];
+}
+// B = the game from the server { seed, interval, startAt, order, field, stages }, opts { offset, mine, prizes, stream, onEnd }
+function BingoShow(el, B, opts = {}) {
+  const offset = opts.offset || 0, nowS = () => Date.now() + offset, start = Date.parse(B.startAt), iv = B.interval;
+  const mine = new Set((opts.mine || []).filter(t => B.field.includes(t))), prizeNames = opts.prizes || [];
+  const cards = new Map(), card = t => { let c = cards.get(t); if (!c) { c = bingoCard(B.seed, t); cards.set(t, c); } return c; };
+  const called = new Set(), announced = new Set(); let shown = 0, latest = 0, stopped = false, timer = null, winTimer = null, lastKey = '', endAt = 0;
+  el.innerHTML = `<div class="bg ${opts.stream ? 'stream' : ''}">
+    <div class="bg-ladder">${B.stages.map((s, i) => `<div class="bg-pz" data-i="${i}"><small>${BG_KIND[s.kind]}</small><b>${esc(prizeNames[i] || '')}</b><em>to be won</em></div>`).join('')}</div>
+    <div class="bg-left">
+      <div class="bg-call"><div class="bg-ballwrap"><div class="bg-ball"><span>–</span></div></div>
+        <div class="bg-callr"><div class="bg-nick">Eyes down…</div><div class="bg-trail"></div><div class="bg-cnt"></div></div></div>
+      <div class="bg-board">${Array.from({ length: 90 }, (_, i) => `<i data-n="${i + 1}">${i + 1}</i>`).join('')}</div>
+    </div>
+    <div class="bg-right"><div class="bg-ch2"></div><div class="bg-cards"></div></div>
+    <div class="bg-win"></div></div>`;
+  const q = s => el.querySelector(s), root = q('.bg'), ball = q('.bg-ball'), bspan = ball.querySelector('span'), nick = q('.bg-nick'), trail = q('.bg-trail'), cnt = q('.bg-cnt'), cardsEl = q('.bg-cards'), head = q('.bg-ch2'), winEl = q('.bg-win');
+  const cells = [...root.querySelectorAll('.bg-board i')], pz = [...root.querySelectorAll('.bg-pz')];
+  const nextKind = () => { const i = B.stages.findIndex((_, k) => !announced.has(k)); return i < 0 ? 'full' : B.stages[i].kind; };
+  const cardHTML = (t, label, win) => {
+    const c = card(t), rows = c.map(r => r.filter(n => n && !called.has(n)).length), kind = nextKind(), tg = win ? 0 : bgToGo(c, called, kind);
+    return `<div class="bg-card ${mine.has(t) ? 'mine' : ''} ${tg === 1 ? 'one' : ''} ${tg === 0 ? 'hit' : ''}"><div class="bg-ct"><b>#${t}</b><span>${label}</span><em>${tg === 0 ? 'BINGO!' : tg === 1 ? 'ONE TO GO!' : tg + ' to go'}</em></div>
+      <div class="bg-cg">${c.map((r, ri) => r.map(n => n ? `<i class="${called.has(n) ? 'mk' : ''}${n === latest ? ' new' : ''}${rows[ri] === 0 ? ' rd' : ''}">${n}</i>` : '<i class="bl"></i>').join('')).join('')}</div></div>`;
+  };
+  function featured() {
+    const kind = nextKind(), gone = new Set(B.stages.filter((_, k) => announced.has(k)).map(s => s.ticket));
+    const rank = B.field.filter(t => !gone.has(t)).map(t => [t, bgToGo(card(t), called, kind)]).sort((a, z) => a[1] - z[1] || a[0] - z[0]);
+    const max = opts.stream ? 6 : 4, pick = [], seen = new Set();
+    for (const [t] of rank.filter(x => mine.has(x[0])).slice(0, opts.stream ? 3 : 2)) { pick.push([t, 'YOUR CARD']); seen.add(t); }
+    for (const [t] of rank) { if (pick.length >= max) break; if (!seen.has(t)) { pick.push([t, mine.has(t) ? 'YOUR CARD' : 'LEADING']); seen.add(t); } }
+    return pick;
+  }
+  function drawCards() {
+    const f = featured(), mineN = [...mine].filter(t => B.field.includes(t)).length;
+    head.innerHTML = mineN ? `<b>🎟️ You have ${mineN} card${mineN > 1 ? 's' : ''} in play</b> <span>numbers are stamped for you automatically</span>` : `<b>🃏 ${B.field.length.toLocaleString()} cards in play</b> <span>the closest cards are shown</span>`;
+    cardsEl.innerHTML = f.map(([t, l]) => cardHTML(t, l)).join('');
+  }
+  function render(n) {
+    let mineHit = false;
+    for (let k = shown; k < n; k++) { const b = B.order[k]; called.add(b); const c = cells[b - 1]; c.classList.add('on'); for (const m of mine) if (card(m).some(r => r.includes(b))) mineHit = true; }
+    if (n > shown) {
+      latest = B.order[n - 1]; cells.forEach(c => c.classList.remove('now')); cells[latest - 1].classList.add('now');
+      ball.style.setProperty('--bc', BG_COL[Math.min(8, Math.floor((latest - 1) / 10))]); bspan.textContent = latest; ball.classList.remove('drop'); void ball.offsetWidth; ball.classList.add('drop');
+      nick.textContent = BG_CALL[latest] ? `${BG_CALL[latest]} – ${latest}` : `Number ${latest}`;
+      trail.innerHTML = B.order.slice(Math.max(0, n - 7), n - 1).reverse().map(x => `<i style="--bc:${BG_COL[Math.min(8, Math.floor((x - 1) / 10))]}">${x}</i>`).join('');
+      Sound.tick(); if (mineHit && n - shown === 1) Sound.chime(true);
+    }
+    shown = n; cnt.textContent = `Ball ${n} of 90`; drawCards();
+  }
+  function announce(i, quiet) {
+    announced.add(i); const s = B.stages[i], p = pz[i]; p.classList.add('won'); p.querySelector('em').textContent = `#${s.ticket} ${s.name}`; drawCards();
+    if (quiet) return;
+    winEl.innerHTML = `<div class="bg-wc"><small>${BG_KIND[s.kind]}!</small><h3>BINGO!</h3><div class="bg-wcard">${cardHTML(s.ticket, mine.has(s.ticket) ? 'YOUR CARD – YOU WON!' : 'WINNING CARD', true)}</div>
+      <b>#${s.ticket} · ${esc(s.name)}</b><span>📍 ${esc(s.town || '')}</span>${prizeNames[i] ? `<div class="bg-wp">🏆 ${esc(prizeNames[i])}</div>` : ''}${s.tie > 1 ? '<small class="bg-tie">Several cards completed on the same ball – the winner was picked by the provable random number.</small>' : ''}</div>`;
+    root.classList.add('win'); Sound.fanfare(); confetti(root, 220);
+    clearTimeout(winTimer); winTimer = setTimeout(() => root.classList.remove('win'), i === B.stages.length - 1 ? 9000 : 6500);
+  }
+  const lastBall = B.stages[B.stages.length - 1].ball, endMs = start + lastBall * iv + 1400 + 9500;
+  let resolve; const done = new Promise(r => { resolve = r; });
+  const stop = () => { if (stopped) return; stopped = true; clearInterval(timer); clearTimeout(winTimer); };
+  function tick() {
+    if (!el.isConnected) { stop(); resolve(); return; }
+    const t = nowS();
+    if (t < start) { const s = Math.ceil((start - t) / 1000); nick.textContent = `Eyes down – first ball in ${s}…`; cnt.textContent = ''; if (!shown) drawCards(); return; }
+    const n = Math.max(0, Math.min(B.order.length, Math.floor((t - start) / iv) + 1)); if (n !== shown) render(n);
+    B.stages.forEach((s, i) => { if (!announced.has(i) && t >= start + s.ball * iv + 1400) announce(i, t > start + s.ball * iv + iv * 2 + 7000); });
+    if (announced.size === B.stages.length && t >= endMs) { stop(); nick.textContent = 'Thanks for playing – congratulations to our winners!'; if (opts.onEnd) opts.onEnd(); resolve(); }
+  }
+  drawCards(); tick(); timer = setInterval(tick, 250);
+  return { done, destroy() { stop(); resolve(); } };
+}
+
+// a customer's own cards, stamped with every ball called so far (account page)
+function bingoStatic(g) {
+  const called = new Set(g.order || []), won = new Map((g.stages || []).filter(x => g.mine.includes(x.ticket)).map(x => [x.ticket, x]));
+  return g.mine.map(t => {
+    const c = bingoCard(g.seed, t), left = c.flat().filter(n => n && !called.has(n)).length, rows = c.map(r => r.filter(n => n && !called.has(n)).length), w = won.get(t);
+    return `<div class="bg-card ${w ? 'hit mine' : ''}"><div class="bg-ct"><b>#${t}</b><span>${w ? 'WINNER 🏆' : 'YOUR CARD'}</span><em>${w ? esc(BG_KIND[w.kind]) : (15 - left) + ' of 15'}</em></div>
+      <div class="bg-cg">${c.map((r, ri) => r.map(n => n ? `<i class="${called.has(n) ? 'mk' : ''}${rows[ri] === 0 ? ' rd' : ''}">${n}</i>` : '<i class="bl"></i>').join('')).join('')}</div>${w && w.prize ? `<div class="bg-cw">🏆 ${esc(w.prize)}</div>` : ''}</div>`;
+  }).join('');
+}
+window.SERGames = { runRace, BingoShow, bingoStatic, BG_KIND, BankerShow, LmsShow, HiloShow, plinkoDigits, slotsDigits, lmsAnim, scratchReveal, cardHTML, LABEL, COLORS, gbp, Sound, confetti };
 })();

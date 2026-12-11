@@ -38,7 +38,7 @@
     terms: 'Entrants must be 18+ and UK residents. Every competition is drawn once all tickets are sold (or at its end date if one is shown). A free postal entry route is available for every competition. Entry lists show entrants’ names and towns.'
   };
 
-  const DRAW_METHODS = ['number', 'wheel', 'reel', 'plinko', 'scratch', 'lms', 'marble', 'rocket', 'tower'];
+  const DRAW_METHODS = ['number', 'wheel', 'reel', 'plinko', 'scratch', 'lms', 'marble', 'rocket', 'tower', 'bingo'];
   function emptyDb() {
     return { settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), comps: [], users: [], orders: [], sessions: [],
       admins: [], adminSessions: [], audit: [], emails: [], seq: 0, chat: [], mutes: [], live: { on: false }, withdrawals: [], pushSubs: [], installs: [], private: {}, boards: [], points: [], refRewards: [], levelPayouts: [], levelMonths: {}, promos: [], charitySugs: [], charities: [], messages: [] };
@@ -789,6 +789,7 @@ ${name} ${phone || ''} ${town || ''}
         if (!(f.hiloMax >= 100)) return { error: 'Set the top prize for Higher or Lower (at least £1).' };
         f.prizes = Array.from({ length: f.hiloPlayers }, (_, i) => `Higher or Lower – player ${i + 1}`);
       }
+      if (f.drawMethod === 'bingo' && f.prizes.length > 3) return { error: 'Bingo has up to three prizes – one line, two lines and full house (in that order, one per line).' };
       if (f.gameMode === 'duck' || f.gameMode === 'race') {
         const what = f.gameMode === 'duck' ? 'ducks' : 'cars';
         if (type === 'free' && b.unlimited) return { error: 'Races need a set number of tickets (up to 25 per race).' };
@@ -1026,13 +1027,34 @@ ${name} ${phone || ''} ${town || ''}
           drand: { chain: DRAND.chain, genesis: DRAND.genesis, period: DRAND.period, url: 'https://api.drand.sh/' + DRAND.chain + '/public/' },
           proofs: (c.proofs || []).map(({ voidBy, ...x }) => x), winners: shownWinners(c).map(w => ({ prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, video: w.video || c.videoUrl || null })) }, fresh ? { dirty: true } : undefined);
       }
+      if (p === '/api/me/bingo' && M === 'GET') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const t = now(), out = [];
+        for (const { c, mine } of bingoGames(db, u)) {
+          const prizes = c.prizes.length ? c.prizes : [c.title], bw = (c.winners || []).find(w => w.bingo);
+          if (!bw) { out.push({ compId: c.id, title: c.title, image: c.image || '', mine, started: false, prizes }); continue; }
+          const B = bw.bingo, start = Date.parse(B.startAt), over = t > start + bw.show.dur, called = over ? B.order.length : Math.max(0, Math.min(B.order.length, Math.floor((t - start) / B.interval) + 1));
+          const stages = B.stages.map((s, i) => ({ ...s, prize: prizes[i] || '' })).filter(s => over || t >= start + s.ball * B.interval + 3500);
+          out.push({ compId: c.id, title: c.title, image: c.image || '', mine, started: true, over, seed: B.seed, interval: B.interval, startAt: B.startAt, order: B.order.slice(0, called), stages, prizes });
+        }
+        return ok({ games: out, serverNow: t });
+      }
+      if ((m = /^\/api\/comps\/([a-f0-9]{16})\/bingo-replay$/.exec(p)) && M === 'GET') {
+        const c = db.comps.find(x => x.id === m[1] && x.status !== 'hidden'), bw = c && (c.winners || []).find(w => w.bingo);
+        if (!bw) return err(404, 'There is no bingo game to replay.');
+        if (now() < Date.parse(bw.bingo.startAt) + bw.show.dur) return err(403, 'The bingo is still being played – the replay opens when it finishes.');
+        return ok({ serverNow: now(), title: c.title, prizes: c.prizes.length ? c.prizes : [c.title], bingo: bw.bingo });
+      }
       if ((m = /^\/api\/comps\/([a-f0-9]{16})\/drawview$/.exec(p)) && M === 'GET') {
         const c = db.comps.find(x => x.id === m[1] && x.status !== 'hidden'); if (!c) return err(404, 'Not found.');
         const pool = entrantPool(db, c), groups = pool.groups.map(g => ({ name: g.name, town: g.town })), tickets = pool.tickets.slice();
         const shown = shownWinners(c), hidden = (c.winners || []).filter(w => !shown.includes(w));
         for (const w of hidden) { groups.push({ name: w.name, town: w.town }); tickets.push([w.ticket, groups.length - 1]); }
         const prizes = c.prizes.length ? c.prizes : [c.title];
-        return ok({ serverNow: now(), comp: publicComp(db, c), method: c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.drawMethod || (c.type === 'free' ? 'wheel' : 'number')), prizes, lms: lmsPublic(c),
+        const bw = (c.winners || []).find(w => w.bingo), bingo = bw && Date.parse(bw.show.startAt) + bw.show.dur + 20000 > now() ? bw.bingo : null;
+        let mine = [];
+        if (bingo) { const u = await currentUser(db, req.userToken); if (u) for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) if (it.compId === c.id) mine.push(...it.tickets); }
+        return ok({ bingo, mine, serverNow: now(), comp: publicComp(db, c), method: c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.drawMethod || (c.type === 'free' ? 'wheel' : 'number')), prizes, lms: lmsPublic(c),
           winners: shown.map(w => ({ prizeIndex: w.prizeIndex, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town })),
           pending: hidden.filter(w => w.show || w.race).map(w => ({ prizeIndex: w.prizeIndex, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, method: w.method, show: w.show || { kind: 'race', startAt: w.race.startAt, dur: w.race.dur + 6000 }, race: w.race || null })),
           pool: { tickets, groups, total: unl(c) ? Math.max(1, ...tickets.map(t => t[0])) : c.totalTickets } });
@@ -1190,7 +1212,7 @@ ${name} ${phone || ''} ${town || ''}
         ensureRef(db, u); const inv = invitedBy(db, u);
         return ok({ user: publicUser(u), orders, wins, bank: bankOf(s), reservationHours: s.reservationHours,
           referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, friendReward: s.refFriendReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
-          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
+          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
           myComps: (() => { const ids = new Set(); for (const o of db.orders) if (o.userId === u.id) for (const i of o.items) ids.add(i.compId); const out = {};
             for (const id of ids) { const c = db.comps.find(x => x.id === id); if (!c) continue; const ws = shownWinners(c);
               out[id] = { status: c.status, image: c.image || '', gameMode: c.gameMode || 'standard', drawnAt: ws.length ? ws[ws.length - 1].at : null, winners: ws.length, won: ws.filter(w => w.userId === u.id).map(w => ({ prize: w.prize, ticket: w.ticket })), held: userHeld(db, u.id, id) }; }
@@ -2664,12 +2686,13 @@ ${name} ${phone || ''} ${town || ''}
         if (gmode === 'banker') return err(400, 'Elite Banker is played from the game board.');
         if (gmode === 'hilo') return err(400, 'Higher or Lower is played from the game board.');
         if (gmode !== 'standard' && b.method !== 'game') return err(400, 'Use the race start button for this game.');
-        if (gmode === 'standard' && !['number', 'wheel', 'reel', 'plinko', 'slots', 'lms', 'scratch', 'race', 'duck', 'marble', 'rocket', 'tower'].includes(b.method)) return err(400, 'Choose how to reveal the winner.');
+        if (gmode === 'standard' && !['number', 'wheel', 'reel', 'plinko', 'slots', 'lms', 'scratch', 'race', 'duck', 'marble', 'rocket', 'tower', 'bingo'].includes(b.method)) return err(400, 'Choose how to reveal the winner.');
         if (c.winners.some(w => (w.race && Date.parse(w.race.endAt) > now()) || (w.show && Date.parse(w.revealAt) > now()))) return err(400, 'Wait for the current reveal to finish.');
         if (c.game && c.game.kind === 'lms' && c.game.phase === 'running') return err(400, 'Finish the Last Man Standing game first.');
         { const ub = unpaidBlock(db, c); if (ub) return err(409, ub, { unpaid: true }); }
         const pool = entrantPool(db, c);
         if (!pool.tickets.length) return err(400, 'There are no confirmed tickets left to draw from.');
+        if (b.method === 'bingo') return await bingoDraw(db, c, b, admin, pool, prizes);
         let pick, gameRange = null;
         if (b.method === 'number') {
           const n = int(b.number);
@@ -3019,6 +3042,77 @@ ${name} ${phone || ''} ${town || ''}
     const drandRoundAt = t => Math.floor((t / 1000 - DRAND.genesis) / DRAND.period) + 1;
     const hexMod = (hex, n) => Number(BigInt('0x' + hex) % BigInt(n));
     async function ensureSeed(c) { if (!c.seed) { c.seed = Array.from({ length: 32 }, () => h.randInt(256).toString(16).padStart(2, '0')).join(''); c.seedHash = await h.sha(c.seed); c.seedAt = iso(now()); } }
+    // ---------- live bingo (90 ball, UK style) ----------
+    // One ticket = one card (3 rows x 9 columns, 15 numbers). The ball order and every card come from one provable random
+    // number, so the whole game can be re-played and checked. The same card maker runs in public/games.js.
+    function bingoCard(seed, ticket) {
+      let a = (seed ^ Math.imul(ticket + 1, 0x9E3779B1)) >>> 0;
+      const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const ri = n => Math.floor(rnd() * n);
+      for (let tries = 0; tries < 400; tries++) {
+        const cnt = Array(9).fill(1); let extra = 6;
+        while (extra) { const k = ri(9); if (cnt[k] < 3) { cnt[k]++; extra--; } }
+        const rows = [[], [], []], room = [5, 5, 5], cols = [...Array(9).keys()].sort((x, y) => cnt[y] - cnt[x] || rnd() - 0.5); let good = true;
+        const put = Array.from({ length: 9 }, () => []);
+        for (const k of cols) {
+          const cand = [0, 1, 2].filter(r => room[r] > 0).sort((x, y) => room[y] - room[x] || rnd() - 0.5);
+          if (cand.length < cnt[k]) { good = false; break; }
+          const take = cand.slice(0, cnt[k]).sort((x, y) => x - y); take.forEach(r => room[r]--); put[k] = take;
+        }
+        if (!good || room.some(x => x !== 0)) continue;
+        const grid = [Array(9).fill(0), Array(9).fill(0), Array(9).fill(0)];
+        for (let k = 0; k < 9; k++) {
+          const lo = k === 0 ? 1 : k * 10, hi = k === 8 ? 90 : k * 10 + 9, pool = []; for (let n = lo; n <= hi; n++) pool.push(n);
+          for (let i = pool.length - 1; i > 0; i--) { const j = ri(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+          const nums = pool.slice(0, put[k].length).sort((x, y) => x - y); put[k].forEach((r, i) => { grid[r][k] = nums[i]; });
+        }
+        return grid;
+      }
+      return [[1, 10, 20, 0, 40, 0, 60, 70, 0], [2, 0, 21, 30, 0, 50, 0, 71, 80], [0, 11, 0, 31, 41, 0, 61, 0, 81]];
+    }
+    // competitions this customer holds bingo cards in (confirmed tickets only)
+    function bingoGames(db, u) {
+      const by = new Map();
+      for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) { const c = db.comps.find(x => x.id === it.compId); if (c && c.drawMethod === 'bingo' && c.status !== 'hidden') { if (!by.has(c.id)) by.set(c.id, { c, mine: [] }); by.get(c.id).mine.push(...it.tickets); } }
+      return [...by.values()].map(x => ({ c: x.c, mine: x.mine.sort((a, z) => a - z) })).sort((a, z) => Date.parse(z.c.createdAt || 0) - Date.parse(a.c.createdAt || 0));
+    }
+    async function bingoDraw(db, c, b, admin, pool, prizes) {
+      if (c.winners.length) return err(400, 'Bingo plays every prize in one game, so it has to start before any prize has been drawn.');
+      if (prizes.length > 3) return err(400, 'Bingo has up to three prizes: one line, two lines and full house.');
+      if (pool.tickets.length < prizes.length) return err(400, 'Bingo needs at least as many tickets as prizes.');
+      if (pool.tickets.length > 2000) return err(400, `Bingo takes up to 2,000 tickets – this draw has ${pool.tickets.length.toLocaleString()}. Choose another reveal.`);
+      const kinds = prizes.length === 1 ? ['full'] : prizes.length === 2 ? ['one', 'full'] : ['one', 'two', 'full'];
+      const { rand } = await provablePick(db, c, pool.tickets, pool, 'Bingo – random seed for the ball order and every card');
+      c.proofs[c.proofs.length - 1].note = 'This number seeds the bingo ball order and every card. The ticket shown is just the seed’s pick – the bingo prizes are won on the cards, by the balls called.';
+      const seed = parseInt(rand.slice(0, 8), 16) >>> 0;
+      const order = seededShuffle(Array.from({ length: 90 }, (_, i) => i + 1), rand);
+      const field = pool.tickets.map(x => x[0]).sort((a, z) => a - z), gi = new Map(pool.tickets.map(x => [x[0], x[1]]));
+      const st = new Map();
+      for (const t of field) { const where = new Map(); bingoCard(seed, t).forEach((row, r) => row.forEach(n => { if (n) where.set(n, r); })); st.set(t, { where, rows: [5, 5, 5], left: 15 }); }
+      const won = new Set(), stages = []; let si = 0;
+      for (let k = 0; k < 90 && si < kinds.length; k++) {
+        for (const s of st.values()) { const r = s.where.get(order[k]); if (r !== undefined) { s.rows[r]--; s.left--; } }
+        while (si < kinds.length) {
+          const need = kinds[si], hit = s => need === 'full' ? s.left === 0 : s.rows.filter(x => x === 0).length >= (need === 'one' ? 1 : 2);
+          const cand = field.filter(t => !won.has(t) && hit(st.get(t)));
+          if (!cand.length) break;
+          const t = cand.length > 1 ? cand[hexMod(await h.hmac(rand, 'bingo-tie:' + si), cand.length)] : cand[0];
+          won.add(t); stages.push({ kind: need, ball: k, ticket: t, tie: cand.length }); si++;
+        }
+      }
+      if (stages.length < kinds.length) return err(500, 'The bingo game could not be completed – choose another reveal.');
+      const interval = Math.max(3, Math.min(12, int(b.speed) || 5)) * 1000, startAt = now() + 6000, last = stages[stages.length - 1].ball, dur = (last + 1) * interval + 9000;
+      const bingo = { seed, interval, startAt: iso(startAt), order: order.slice(0, last + 1), field, stages: stages.map(s => { const g = pool.groups[gi.get(s.ticket)]; return { kind: s.kind, ball: s.ball, ticket: s.ticket, tie: s.tie, name: g.name, town: g.town }; }) };
+      const ws = [];
+      for (let i = 0; i < stages.length; i++) {
+        const sg = stages[i], g = pool.groups[gi.get(sg.ticket)];
+        const extra = { method: 'bingo', stage: sg.kind, revealAt: iso(startAt + sg.ball * interval + 3500), show: { kind: 'bingo', startAt: iso(startAt), dur, number: null, digits: 0, seed } };
+        if (i === 0) extra.bingo = bingo;
+        const w = recordWin(db, c, g, sg.ticket, extra, admin); ws.push(w);
+        audit(db, admin, 'drew winner', `${c.title} – ${w.prize}: #${w.ticket} ${w.name} (bingo ${sg.kind === 'one' ? 'one line' : sg.kind === 'two' ? 'two lines' : 'full house'})`, '');
+      }
+      return ok({ winner: ws[0], winners: ws, bingo, remaining: 0, status: c.status, pool, serverNow: now() });
+    }
     async function provablePick(db, c, list, pool, label) {
       const lines = list.map(([t, gi]) => `${t}|${pool.groups[gi].name}`).sort((a, z) => parseInt(a) - parseInt(z));
       const fp = await h.sha(lines.join('\n')); c.proofs = c.proofs || []; const n = c.proofs.length + 1;

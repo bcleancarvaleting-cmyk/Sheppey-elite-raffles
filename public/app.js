@@ -257,9 +257,9 @@ function iwSection(I) {
 }
 const compType = c => c.type === 'free' ? 'free' : c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.instant || []).length ? 'instant' : 'draw';
 // game style shown in the ——[ NAME ]—— badge at the top of each card
-const GAME_STYLE = { duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', lms: '☠️ Last Man Standing' };
+const GAME_STYLE = { duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', bingo: '🎱 Live Bingo', lms: '☠️ Last Man Standing' };
 const GAME_SHORT = { rocket: '🚀 To the Moon', hilo: '🃏 Hi-Lo', lms: '☠️ Last Man' }; // phone-width labels
-const gameStyle = c => c.gameMode && c.gameMode !== 'standard' ? c.gameMode : ['marble', 'rocket', 'tower', 'lms'].includes(c.drawMethod) ? c.drawMethod : null;
+const gameStyle = c => c.gameMode && c.gameMode !== 'standard' ? c.gameMode : ['marble', 'rocket', 'tower', 'lms', 'bingo'].includes(c.drawMethod) ? c.drawMethod : null;
 const TYPE_TAG = { draw: '🎟️ Prize draw', game: '🎮 Live game', instant: '⚡ Instant wins', free: '🎁 Free draw' };
 function card(c) {
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
@@ -378,7 +378,7 @@ function viewHome(scrollTo) {
     const ending = L.filter(c => c.endsAt && Date.parse(c.endsAt) > Date.now()).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
     const strip = (id, kind, a, bTxt, sub, list) => list.length ? `<section id="${id}" class="strip-sec mini"><div class="wrap"><div class="strip-head"><h2 class="d strip-title"><span class="chrome">${a}</span> <span class="rb">${bTxt}</span></h2><span class="strip-sub">${sub}</span><span class="strip-nav"><button data-strip="${id}" data-dir="-1" aria-label="Back">‹</button><button data-strip="${id}" data-dir="1" aria-label="More">›</button></span></div><div class="hstrip mini">${list.map(c => miniCard(c, kind)).join('')}</div></div></section>` : '';
     const soon = comps.filter(c => c.status === 'scheduled').sort((a, b) => Date.parse(a.goLiveAt) - Date.parse(b.goLiveAt));
-    const gms = comps.filter(c => ['live', 'soldout', 'ended', 'drawing'].includes(c.status) && ((c.gameMode && c.gameMode !== 'standard') || ['marble', 'lms', 'rocket', 'tower'].includes(c.drawMethod)) && !c.auto).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
+    const gms = comps.filter(c => ['live', 'soldout', 'ended', 'drawing'].includes(c.status) && ((c.gameMode && c.gameMode !== 'standard') || ['marble', 'lms', 'rocket', 'tower', 'bingo'].includes(c.drawMethod)) && !c.auto).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
     return strip('almost-gone', 'almost', 'ALMOST', 'SOLD OUT 🔥', '75%+ sold', almost) + strip('ending-soon', 'ending', 'ENDING', 'SOON ⏰', 'Closing soonest first', ending) + strip('coming-soon', 'soon', 'COMING', 'SOON 🚀', 'Save them for an alert when they launch', soon) + strip('live-games', 'game', 'LIVE STREAMED', 'GAMES 🎮', 'Played live on stream', gms); })()}
 
   <section id="competitions"><div class="wrap">
@@ -837,7 +837,7 @@ async function viewComp(id) {
   $$('#iwSec [data-iwp]').forEach(b => b.onclick = () => { const r = b.closest('.iwp'); r.classList.toggle('open'); b.setAttribute('aria-expanded', r.classList.contains('open')); });
   wireBuy(c, d, maxQ, qty);
   if ($('#gameBox')) watchGame(c);
-  else if (['soldout', 'ended', 'drawing'].includes(c.status)) watchLms(c);
+  else if (['soldout', 'ended', 'drawing'].includes(c.status) || (c.status === 'drawn' && c.drawMethod === 'bingo')) watchLms(c);
   tickCds();
 }
 let gameTimer = null, gameShows = {};
@@ -874,7 +874,7 @@ function gameController(box, c, first, o = {}) {
   return ctl;
 }
 // ---------- stream: every end-draw reveal, synced with the draw studio ----------
-const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
+const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', bingo: '🎱 Live Bingo', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
 function drawShow(box) {
   let dv = null, busy = false, wheel = null, reel = null, played = new Set(), first = true, lms = null, host, num, rev;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -907,6 +907,11 @@ function drawShow(box) {
       box.innerHTML = '<div class="race-el" style="position:absolute;inset:0"></div>';
       await G.runRace(box.firstElementChild, p.race, p.ticket, { live: true, offset, fill: true });
       await sleep(5000); build(); busy = false; idleView(); panel(); return;
+    }
+    if (k === 'bingo' && dv.bingo) {
+      box.innerHTML = '';
+      const bs = G.BingoShow(box, dv.bingo, { stream: true, offset, mine: dv.mine || [], prizes: dv.prizes }); window.dispatchEvent(new Event('resize'));
+      await bs.done; await sleep(1500); build(); busy = false; idleView(); panel(); return;
     }
     if (lms || !host) { build(); idleView(); }
     panel(p.prizeIndex);
@@ -1052,7 +1057,7 @@ async function viewResults() {
   setCrumbs([['Home', '#home'], ['Results', '#results']]); setNav('winners'); document.title = 'Draw results | Sheppey Elite Raffles';
   $('#view').innerHTML = '<div class="wrap"><div class="empty">Loading…</div></div>';
   const d = await api('/api/results');
-  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
+  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', bingo: '🎱 Live Bingo', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
   $('#view').innerHTML = `<div class="wrap">${bigHead('DRAW', 'RESULTS', 'clamp(32px,8vw,56px)')}<p class="sec-sub">Every finished draw, its winners and its provably fair certificate</p>
     <input class="faq-search" id="rsQ" placeholder="🔍 Search by prize, name or town…" style="max-width:520px;margin:0 auto 14px;display:block">
     <div class="rs-list">${d.list.map(r => `<div class="rs" data-txt="${esc((r.title + ' ' + r.winners.map(w => w.name + ' ' + w.town).join(' ')).toLowerCase())}">
@@ -1149,7 +1154,7 @@ function viewStream(id) {
   const stage = $('#stStage'); fsButton($('.st-wrap'), 'st-fs');
   let fit = () => { if (!stage.isConnected) return window.removeEventListener('resize', fit); const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16; stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.style.setProperty('--u', (w / 1920).toFixed(4)); stage.style.setProperty('--z', (w / 1600).toFixed(4)); };
   const fitBank = () => {
-    for (const [sel, w, h] of [['.bk2-wrap.stream', 1600, 900], ['.st-draw .sd', 1600, 820]]) { const el = stage.querySelector(sel); if (!el) continue; const r = el.parentElement.getBoundingClientRect(); el.style.zoom = Math.min(r.width / w, r.height / h).toFixed(4); }
+    for (const [sel, w, h] of [['.bk2-wrap.stream', 1600, 900], ['.st-draw .sd', 1600, 820], ['.st-draw .bg.stream', 1600, 820]]) { const el = stage.querySelector(sel); if (!el) continue; const r = el.parentElement.getBoundingClientRect(); el.style.zoom = Math.min(r.width / w, r.height / h).toFixed(4); }
   };
   const fit0 = fit; fit = () => { fit0(); fitBank(); };
   fit(); window.addEventListener('resize', fit);
@@ -1204,11 +1209,19 @@ function viewStream(id) {
 }
 async function watchLms(c) {
   clearInterval(gameTimer);
-  let show = null, k = 0;
+  let show = null, k = 0, bingoOn = false; const bingoDone = new Set();
   const tick = async () => {
     const dv = await api(`/api/comps/${c.id}/drawview`).catch(() => null); if (!dv) return;
     if (dv.lms && !show) { const panel = $('.cp-info') || $('#view .wrap'); if (!panel) return; panel.insertAdjacentHTML('afterend', '<div class="wrap"><section id="lmsSec" style="padding-bottom:0"><h2 class="d chrome">☠️ Last Man Standing – live</h2><div id="lmsBox"></div></section></div>'); show = G.LmsShow($('#lmsBox'), { mine: [] }); }
     if (show) show.update(dv.lms);
+    if (dv.bingo && !bingoOn && !bingoDone.has(dv.bingo.startAt)) {
+      const panel = $('.cp-info') || $('#view .wrap'); if (panel) { bingoOn = true; bingoDone.add(dv.bingo.startAt); panel.insertAdjacentHTML('afterend', '<div class="wrap"><section id="bgSec" style="padding:6px 0 0"><h2 class="d chrome">🎱 Live Bingo</h2><div id="bgBox"></div></section></div>');
+        const off = dv.serverNow - Date.now(); G.BingoShow($('#bgBox'), dv.bingo, { offset: off, mine: dv.mine || [], prizes: dv.prizes, onEnd: () => { const r = $('#cpResult'), w = $('#cpWinners'); api(`/api/comps/${c.id}/drawview`).then(x => { c = x.comp; if (r) r.innerHTML = drawResult(c); if (w) w.innerHTML = winnersList(c); }).catch(() => { }); } }).done.then(() => { bingoOn = false; }); }
+    }
+    if (c.status === 'drawn' && c.drawMethod === 'bingo' && !dv.bingo && !bingoOn) {
+      if (!$('#bgReplay')) { const panel = $('.cp-info') || $('#view .wrap'); if (panel) panel.insertAdjacentHTML('afterend', `<div class="wrap" id="bgReplay" style="text-align:center;padding:6px 0 14px"><a class="btn gold" href="#replay-${c.id}">🎬 Watch the bingo replay</a></div>`); }
+      clearInterval(gameTimer); return;
+    }
     if (++k % 3 === 0 && dv.winners.length !== c.winners.length && !(show && show.busy)) { const r = $('#cpResult'), w = $('#cpWinners'); c = dv.comp; if (r) r.innerHTML = drawResult(c); if (w) w.innerHTML = winnersList(c); }
   };
   tick(); gameTimer = setInterval(() => { if (!location.hash.startsWith('#comp-')) return clearInterval(gameTimer); tick(); }, 1500);
@@ -1626,13 +1639,47 @@ async function payByCard(orderId) {
 }
 
 // ---------- account ----------
+// ---------- my bingo cards (account) ----------
+async function loadBingoAcc() {
+  const box = $('#bgAcc'); if (!box) return;
+  let d; try { d = await api('/api/me/bingo'); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!d.games.length) { box.innerHTML = '<div class="bx-empty"><div class="be-ico">🎱</div><b>No bingo cards yet</b><p>Every ticket you buy in a Live Bingo competition is its own bingo card.</p><a class="btn" href="#competitions">See competitions</a></div>'; return; }
+  box.innerHTML = d.games.map(g => {
+    const live = g.started && !g.over, st = !g.started ? `🎟️ ${g.mine.length} card${g.mine.length > 1 ? 's' : ''} ready – your numbers are dealt and stamped automatically when the bingo starts` : live ? '🔴 The bingo is being played right now' : `✅ Finished · ${g.order.length} balls called`;
+    const wins = (g.stages || []).filter(x => g.mine.includes(x.ticket));
+    return `<section class="panel bgacc" style="margin-bottom:14px"><div class="bga-h"><span class="w2-img" style="${img(g.image)}"></span><div><b>${esc(g.title)}</b><small>${st}</small>${wins.length ? `<div class="bga-win">${wins.map(w => `🏆 ${esc(BGK[w.kind] || '')} – <b>${esc(w.prize)}</b> (ticket #${w.ticket})`).join('<br>')}</div>` : ''}</div></div>
+      ${g.started ? `<div class="bg-cards" style="margin-top:10px">${G.bingoStatic(g)}</div>` : `<div class="bga-tk">${g.mine.map(t => `<i>#${t}</i>`).join('')}</div>`}
+      <div class="bga-act">${live ? `<a class="btn sm" href="#comp-${g.compId}">▶ Watch live</a><a class="btn sm ghost" href="#stream-${g.compId}">📺 Full-screen</a>` : g.over ? `<a class="btn sm" href="#replay-${g.compId}">🎬 Watch the replay</a>` : `<a class="btn sm ghost" href="#comp-${g.compId}">View competition</a>`}</div></section>`;
+  }).join('');
+  if (d.games.some(g => g.started && !g.over)) setTimeout(() => { if ($('#bgAcc')) loadBingoAcc(); }, 5000);
+}
+const BGK = { one: 'One line', two: 'Two lines', full: 'Full house' };
+// ---------- replay of a finished bingo (full screen 16:9 – shareable, and clean enough to screen-record) ----------
+async function viewReplay(id, clean) {
+  clearInterval(tickTimer); clearInterval(gameTimer); clearInterval(streamTimer); clearInterval(streamClock);
+  let d; try { d = await api(`/api/comps/${id}/bingo-replay`); } catch (e) { document.body.classList.remove('stream'); $('#view').innerHTML = `<div class="wrap narrow"><div class="empty">${esc(e.message)}</div><p style="text-align:center"><a class="btn" href="#comp-${id}">← Back to the competition</a></p></div>`; return; }
+  document.body.classList.add('stream'); closeChat(); G.Sound.forceOn();
+  const host = (site.siteUrl || location.origin).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  $('#view').innerHTML = `<div class="st-wrap"><div class="st-stage" id="stStage">
+    <header class="st-head"><img src="logo-sm.jpg" alt=""><div class="st-brand"><b>SHEPPEY <i>ELITE</i> RAFFLES</b><span>${esc(d.title)} · replay</span></div><div class="st-live rp"><span class="rec"></span>REPLAY</div></header>
+    <div class="st-body"><div class="st-draw" id="rpBox"></div></div>
+    <footer class="st-foot"><span>Enter at <b>${esc(host)}</b></span><span>Every prize drawn live · Supporting our local community, one prize at a time</span></footer></div>
+    ${clean ? '' : `<div class="rp-bar"><button class="btn sm gold" data-rp="1">▶ Replay</button><button class="btn sm ghost" data-rp="2">⏩ 2×</button><button class="btn sm ghost" data-rp="4">⏩ 4×</button><a class="btn sm ghost" href="#comp-${id}">← Back</a></div>`}</div>`;
+  const stage = $('#stStage'), box = $('#rpBox'); let cur = null;
+  const fit = () => { if (!stage.isConnected) return window.removeEventListener('resize', fit); const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16; stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.style.setProperty('--u', (w / 1920).toFixed(4)); stage.style.setProperty('--z', (w / 1600).toFixed(4));
+    const el = stage.querySelector('.bg.stream'); if (el) { const r = el.parentElement.getBoundingClientRect(); el.style.zoom = Math.min(r.width / 1600, r.height / 820).toFixed(4); } };
+  const play = speed => { if (cur) cur.destroy(); const B = JSON.parse(JSON.stringify(d.bingo)); B.interval = Math.round(B.interval / speed); B.startAt = new Date(Date.now() + 4000).toISOString(); box.innerHTML = '';
+    cur = G.BingoShow(box, B, { stream: true, prizes: d.prizes, mine: [], offset: 0 }); fit(); };
+  window.addEventListener('resize', fit); document.addEventListener('pointerdown', () => G.Sound.unlock(), { once: true });
+  $$('[data-rp]').forEach(b => b.onclick = () => play(+b.dataset.rp)); fit(); play(1);
+}
 async function viewAccount(tab) {
   clearInterval(tickTimer);
   if (!me) { await loadMe(); }
   if (!me) { location.hash = 'home'; pendingAction = () => { location.hash = 'account-' + tab; }; return authDialog('login', 'Log in to see your account'); }
   await loadMe();
-  const TABS0 = [['tickets', 'My tickets', '🎟️'], ['wins', 'My wins', '🏆'], ['withdraw', 'Cash & credit', '💷'], ['payouts', 'My payouts', '🏦'], ['identity', 'My identity', '🪪'], ['level', 'My level', '🥇'], ['badges', 'Badges', '🎖️'], ['favs', 'Favourites', '❤️'], ['safe', 'Safe play', '🛡️'], ['refer', 'Refer a friend', '🤝'], ['details', 'My details', '👤']];
-  const TABS = TABS0.filter(t => t[0] !== 'level' || me.level);
+  const TABS0 = [['tickets', 'My tickets', '🎟️'], ['bingo', 'Bingo cards', '🎱'], ['wins', 'My wins', '🏆'], ['withdraw', 'Cash & credit', '💷'], ['payouts', 'My payouts', '🏦'], ['identity', 'My identity', '🪪'], ['level', 'My level', '🥇'], ['badges', 'Badges', '🎖️'], ['favs', 'Favourites', '❤️'], ['safe', 'Safe play', '🛡️'], ['refer', 'Refer a friend', '🤝'], ['details', 'My details', '👤']];
+  const TABS = TABS0.filter(t => (t[0] !== 'level' || me.level) && (t[0] !== 'bingo' || me.hasBingo));
   if (!TABS.some(t => t[0] === tab)) tab = 'tickets';
   setCrumbs([['Home', '#home'], ['My account', '#account'], [TABS.find(t => t[0] === tab)[1], '#account-' + tab]]); setNav('');
   const u = me.user, os = me.orders, W = me.wallet || { balance: 0, ledger: [] }, SF = me.safe || { limits: {} }, ID = me.identity || { status: 'none' };
@@ -1669,6 +1716,8 @@ async function viewAccount(tab) {
           <div class="tix hidden" id="mt-${g.compId}">${g.tickets.slice(10).map(x => `<span class="${x.st}">#${x.t}</span>`).join('')}</div>
           ${extra > 0 ? `<button class="pill-btn" data-more-t="${g.compId}">View all ${g.tickets.length}</button>` : ''}</div></div></details>`;
       }).join('') : `<div class="bx-empty"><div class="be-ico">🎟️</div><b>No tickets yet</b><p>Your entries will show here – orange while pending, green once confirmed.</p><a class="btn" href="#competitions">Find a competition</a></div>`);
+  } else if (tab === 'bingo') {
+    body = '<div id="bgAcc"><div class="muted" style="padding:14px">Loading your bingo cards…</div></div>';
   } else if (tab === 'wins') {
     body = me.wins.length ? me.wins.map((w, k) => segBox(`<div class="win2"><div class="w2-img" style="${img(w.image)}"></div><div><span class="sb-top">🏆 You won</span><b class="sb-val rbt">${esc(w.prize)}</b><div class="w2-sub">${w.prize === w.title ? '' : esc(w.title) + ' · '}ticket #${w.ticket}</div><div class="w2-sub">${fdt(w.at)} · ${w.choice ? (w.choice.state === 'pending' ? 'choose your prize below 👇' : w.choice.state === 'cash' ? 'you took the cash – it’s in your balance' : 'you took the tickets – they’re in My tickets') : 'we\'ll be in touch to arrange your prize'}</div>${w.choice && w.choice.state === 'pending' ? `<div class="pc-choose"><button class="btn block" data-choose="cash" data-comp="${w.compId}" data-tk="${w.ticket}">💷 Take ${gbp2(w.choice.cash)} cash</button><button class="btn block ghost" data-choose="tickets" data-comp="${w.compId}" data-tk="${w.ticket}">🎟️ Take ${w.choice.qty} tickets${w.choice.ticketsIn ? ' in ' + esc(w.choice.ticketsIn) : ''}</button><small class="muted">You can only choose once.</small></div>` : ''}</div></div>`, 'wincard', 10 + k)).join('')
       : `<div class="bx-empty"><div class="be-ico">🏆</div><b>No wins yet</b><p>Your luck could change today – every prize is drawn live.</p><a class="btn" href="#competitions">Enter now</a></div>`;
@@ -1794,6 +1843,7 @@ async function viewAccount(tab) {
     ${body}</div>`;
   { const at = $('.acc-tabs2 .on'); if (at) at.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   wireAccount(tab);
+  if (tab === 'bingo') loadBingoAcc();
   startPayTimers();
   toTop(); welcomeBack();
 }
@@ -2084,6 +2134,7 @@ async function route() {
   if (!['competitions', 'free', 'how', 'postal'].includes(h)) toTop();
   if (h === 'watch') { viewStream(); document.body.classList.add('watchmode'); $('#view').insertAdjacentHTML('beforeend', `<div class="watch-bar"><a href="#">← Back to site</a><button data-openchat-live>💬 Live chat</button><a class="wb-win hidden" id="wbWin" href="#results">🏆 See winners</a></div>`); const wb = async () => { if (!/^#watch/.test(location.hash)) return; try { const r = await api('/api/live/results'); const b = $('#wbWin'); if (b) b.classList.toggle('hidden', !(r.items.length || r.ended)); b && b.classList.toggle('pulse', !!r.ended); } catch { } setTimeout(wb, 6000); }; wb(); return; }
   if ((sm = /^stream(?:-([a-f0-9]{16}))?$/.exec(h))) return viewStream(sm[1]);
+  if ((sm = /^replay-([a-f0-9]{16})(-clean)?$/.exec(h))) return viewReplay(sm[1], !!sm[2]);
   document.body.classList.remove('stream', 'watchmode');
   updateChrome(h);
   let m;
@@ -2109,7 +2160,7 @@ async function route() {
   if ((m = /^verify-([a-f0-9]{48})$/.exec(h))) return doVerify(m[1]);
   if ((m = /^unsub-([a-f0-9]{16})-([a-f0-9]{24})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home');
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
-  if ((m = /^account(?:-(tickets|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
+  if ((m = /^account(?:-(tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);
   return viewHome(['competitions', 'free', 'how', 'postal'].includes(h) ? h : 'home');
@@ -2117,7 +2168,7 @@ async function route() {
 async function viewGames() {
   clearInterval(tickTimer); clearInterval(gameTimer); setCrumbs([['Home', '#home'], ['Live games', '#games']]); setNav('games');
   const gs = comps.filter(c => c.gameMode && c.gameMode !== 'standard' && c.status !== 'hidden');
-  const how = [['🦆', 'Duck Race', 'Every entry is a numbered duck. Up to 25 ducks race around the island in the sea, under Kingsferry Bridge – first home wins.'], ['🏁', 'Race Around Sheppey', 'Every entry is a numbered car. They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.'], ['💼', 'Elite Banker', 'Players are picked live at random. 22 boxes, the Banker rings with offers – deal or no deal?'], ['🃏', 'Higher or Lower', 'A player picked at random calls higher or lower to climb the prize ladder – cash out any time.'], ['🔮', 'Marble Run', 'Every ticket is a numbered marble. They all race down the track together – first marble home wins.'], ['🚀', 'Race to the Moon', 'Every ticket gets its own rocket. They blast off together – first rocket to reach the moon wins.'], ['🧱', 'Tower Drop', 'Every ticket is a numbered block in the tower. Blocks crumble away wave by wave – the last block standing rises to the WIN LINE and wins.'], ['☠️', 'Last Man Standing', 'Every ticket goes on the board. Each round knocks names out at random – the last one left standing wins.']];
+  const how = [['🦆', 'Duck Race', 'Every entry is a numbered duck. Up to 25 ducks race around the island in the sea, under Kingsferry Bridge – first home wins.'], ['🏁', 'Race Around Sheppey', 'Every entry is a numbered car. They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.'], ['💼', 'Elite Banker', 'Players are picked live at random. 22 boxes, the Banker rings with offers – deal or no deal?'], ['🃏', 'Higher or Lower', 'A player picked at random calls higher or lower to climb the prize ladder – cash out any time.'], ['🔮', 'Marble Run', 'Every ticket is a numbered marble. They all race down the track together – first marble home wins.'], ['🚀', 'Race to the Moon', 'Every ticket gets its own rocket. They blast off together – first rocket to reach the moon wins.'], ['🧱', 'Tower Drop', 'Every ticket is a numbered block in the tower. Blocks crumble away wave by wave – the last block standing rises to the WIN LINE and wins.'], ['🎱', 'Live Bingo', 'Every ticket is its own bingo card. We call the balls live, one by one, and your card is stamped for you automatically. Prizes for one line, two lines and a full house.'], ['☠️', 'Last Man Standing', 'Every ticket goes on the board. Each round knocks names out at random – the last one left standing wins.']];
   let d = { live: [], results: [] }; try { d = await api('/api/games'); } catch {}
   const upcoming = gs.filter(c => ['soldout', 'ended'].includes(c.status) && !d.live.some(l => l.id === c.id));
   const resLine = r => `<a href="#comp-${r.compId}"><span class="gi" style="${img(r.image)}"></span><span><b>${esc(r.name)}</b><small>${r.mode === 'banker' ? '💼 Ticket' : r.mode === 'hilo' ? '🃏 Ticket' : r.mode === 'duck' ? '🦆 Duck' : '🏁 Car'} #${r.ticket} · ${esc(r.town || '')}</small><small>${esc(r.title)} · ${fd(r.at)}</small></span><em>${r.amount ? gbp2(r.amount) : '🏆'}<small>${r.mode === 'hilo' ? (r.how === 'cash' ? 'cashed out' : r.how === 'top' ? 'top of the ladder' : 'safe level') : r.mode === 'banker' ? (r.dealt ? 'took the deal' : 'opened own box') : /^Race \d+/.test(r.prize) ? esc(r.prize.split(' – ')[0]) : 'winner'}</small></em></a>`;
