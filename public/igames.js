@@ -574,7 +574,7 @@
   function frame(host, o, playHTML, hint, brand) {
     const t = o.theme, prizes = o.prizes || [], top = topPrize(prizes);
     const head = brand ? `<div class="sl-top igt-top"><div class="igt-brand"><img src="${esc(o.logo || 'logo-sm.jpg')}" alt=""><span class="igt-bt">SHEPPEY <i>EL</i><b>ITE</b><br>RAFFLES<small>PLAY • WIN • BE ELITE</small></span></div><div class="igt-game"><u></u><span>${esc(brand)}</span><u></u></div>` : `<div class="sl-top"><div class="sl-title">${esc(t.title || 'INSTANT WINS')}</div>`;
-    const cab = put(host, `<div class="sl-cab ign-cab">${head}${top ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
+    const cab = put(host, `<div class="sl-cab ign-cab">${head}${top && !brand ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
       <div class="ign-mw"><div class="ign-msg">${hint}</div></div><div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-play">${playHTML}</div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
       ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b>${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
