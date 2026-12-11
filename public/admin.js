@@ -60,14 +60,19 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['iwwins', '⚡', 'Instant winners'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['iwwins', '⚡', 'Instant winners'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { analytics: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
+const NAV_GROUPS = [['Overview', ['dashboard', 'analytics']], ['Sales', ['orders', 'comps', 'draws', 'iwwins', 'choices', 'flash', 'jackpot', 'promos']], ['Customers', ['customers', 'board', 'inbox', 'chat', 'import']], ['Money', ['payouts', 'donations']],
+  ['Marketing', ['marketing', 'emails', 'app', 'social', 'ideas']], ['Site', ['games', 'hold', 'site-settings', 'security']]];
+const navOpen = new Set(['Overview', 'Sales']);
 function shell(active, pending, D) {
   const todo = D?.todo || {}, payN = (todo.withdrawals || 0) + (todo.ids || 0), live = !!D?.live;
   return `<div class="shell"><aside class="side" id="side">
     <div class="logo"><img src="logo-sm.jpg" alt=""><span>SHEPPEY ELITE<br><small class="muted" style="font:700 10px Inter;letter-spacing:.2em">ADMIN</small></span></div>
-    ${NAV.filter(([k]) => navOk(k)).map(([k, i, l]) => `<a href="#${k}" class="${active === k ? 'on' : ''}">${i} ${l}${k === 'orders' && pending ? `<span class="b">${pending}</span>` : ''}${k === 'payouts' && payN ? `<span class="b">${payN}</span>` : ''}${k === 'iwwins' && todo.iwToPay ? `<span class="b">${todo.iwToPay}</span>` : ''}</a>`).join('')}
+    ${NAV_GROUPS.map(([g, keys]) => { const items = keys.map(k => NAV.find(n => n[0] === k)).filter(n => n && navOk(n[0])); if (!items.length) return '';
+      const badge = k => (k === 'orders' && pending ? pending : k === 'payouts' && payN ? payN : k === 'iwwins' && todo.iwToPay ? todo.iwToPay : 0), gb = items.reduce((a, [k]) => a + badge(k), 0), has = items.some(([k]) => k === active);
+      return `<details class="nv-g" data-ng="${g}" ${has || navOpen.has(g) ? 'open' : ''}><summary>${g}${gb ? `<span class="b">${gb}</span>` : ''}</summary>${items.map(([k, i, l]) => `<a href="#${k}" class="${active === k ? 'on' : ''}">${i} ${l}${badge(k) ? `<span class="b">${badge(k)}</span>` : ''}</a>`).join('')}</details>`; }).join('')}
     <div class="live-sw ${live ? 'on' : ''}"><div><b>${live ? '🔴 LIVE NOW' : 'Live mode'}</b><small>${live ? 'Chat & live banner on for everyone' : 'Turn on for the whole live draw'}</small></div><button class="sw-btn" data-golive="${live ? 0 : 1}" aria-label="Toggle live mode"><i></i></button></div>
     <a href="#live" class="${active === 'live' ? 'on' : ''}">📺 Stream screen</a>
     <a href="./#stream" target="_blank" rel="noopener">🎥 OBS output</a>
@@ -86,6 +91,7 @@ async function route() {
   if (h.startsWith('customer')) key = 'customers';
   if (h.startsWith('payouts')) key = 'payouts';
   if (h === 'iwwins') key = 'iwwins';
+  if (h === 'analytics') key = 'analytics';
   if (h.startsWith('app')) key = 'app';
   if (h.startsWith('board')) key = 'board';
   if (h === 'site-settings') key = 'site-settings';
@@ -110,6 +116,7 @@ async function route() {
     if (h === 'emails') return await vEmails();
     if (h === 'payouts') return await vPayouts();
     if (h === 'iwwins') return await vIwWins();
+    if (h === 'analytics') return await vAnalytics();
     if (h === 'choices') return await vChoices();
     if (h === 'ideas') return await vIdeas();
     if (h === 'board') return await vBoard();
@@ -144,30 +151,33 @@ function vStaffDash(d) {
   <div class="card"><h3>Newest customers</h3><table class="t">${d.users.latest.map(u => `<tr><td><a href="#customer-${u.id}" style="color:var(--text);font-weight:700">${esc(u.name)}</a></td><td class="muted">${esc(u.town)}</td><td class="muted">${dt(u.at)}</td></tr>`).join('')}</table></div>`;
 }
 async function vDashboard() {
-  const [d, CL] = await Promise.all([api('/api/admin/dashboard'), api('/api/admin/comps').catch(() => [])]);
+  const money = can('money');
+  const [d, CL, A] = await Promise.all([api('/api/admin/dashboard'), api('/api/admin/comps').catch(() => []), money ? api('/api/admin/analytics?days=14').catch(() => null) : null]);
   const ready = (Array.isArray(CL) ? CL : []).filter(c => ['soldout', 'ended', 'drawing'].includes(c.status) && (c.confirmed || 0) > 0);
-  const diff = d.salesSameTimeLastWeek ? Math.round((d.salesToday - d.salesSameTimeLastWeek) / d.salesSameTimeLastWeek * 100) : null;
-  $('#main').innerHTML = `
-  <div class="ph"><h1 class="d">Dashboard</h1><div class="row"><span class="muted">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="btn ghost sm" data-export="summary">⬇️ Monthly summary (CSV)</button></div></div>
-  <div class="kpis">
-    <div class="kpi"><small>Revenue (confirmed)</small><b>${gbp(d.revenue.total)}</b><span>Today <b style="display:inline;font:inherit;color:var(--text)">${gbp(d.revenue.today)}</b> · 7 days ${gbp0(d.revenue.week)}</span></div>
-    <div class="kpi"><small>Awaiting payment</small><b style="color:var(--orange)">${gbp(d.pending.value)}</b><span><a href="#orders">${d.pending.count} pending order${d.pending.count === 1 ? '' : 's'} →</a></span></div>
-    <div class="kpi"><small>Top seller</small><b style="font-size:20px;line-height:1.4">${d.topSeller ? esc(d.topSeller.title) : '—'}</b><span>${d.topSeller ? `${gbp(d.topSeller.revenue)} · ${d.topSeller.pct}% sold` : 'No sales yet'}</span></div>
-    <div class="kpi"><small>New users</small><b>${d.users.week}</b><span>this week · ${d.users.today} today · ${d.users.total} total</span></div>
-  </div>
-  ${(() => { const t = d.todo || {}; const items = [
+  const diff = d.salesSameTimeLastWeek ? Math.round((d.salesToday - d.salesSameTimeLastWeek) / d.salesSameTimeLastWeek * 100) : null, V = d.visitors || { today: 0, views: 0, yesterday: 0, online: 0 };
+  const todos = (() => { const t = d.todo || {}; return [
       t.withdrawals ? `<a class="todo" href="#payouts">💷 <b>${t.withdrawals}</b> withdrawal${t.withdrawals > 1 ? 's' : ''} to pay · ${gbp(t.withdrawValue)}</a>` : '',
       t.iwToPay ? `<a class="todo" href="#iwwins">⚡ <b>${t.iwToPay}</b> instant winner${t.iwToPay > 1 ? 's' : ''} to pay out</a>` : '',
       t.ids ? `<a class="todo" href="#payouts">🪪 <b>${t.ids}</b> ID document${t.ids > 1 ? 's' : ''} to check</a>` : '',
       t.cardReported ? `<a class="todo" href="#orders">💳 <b>${t.cardReported}</b> card payment${t.cardReported > 1 ? 's' : ''} to check in DNA</a>` : '',
-      `<a class="todo soft" href="#app">📱 <b>${d.app?.installs || 0}</b> app downloads · <b>${d.app?.push || 0}</b> with notifications</a>`].filter(Boolean);
-    return `<div class="todos">${items.join('')}</div>`; })()}
+      d.pending.count ? `<a class="todo" href="#orders">🧾 <b>${d.pending.count}</b> order${d.pending.count > 1 ? 's' : ''} awaiting payment · ${gbp(d.pending.value)}</a>` : ''].filter(Boolean); })();
+  $('#main').innerHTML = `
+  <div class="ph"><h1 class="d">Dashboard</h1><div class="row"><span class="muted">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>${money ? '<a class="btn ghost sm" href="#analytics">📈 Analytics</a><button class="btn ghost sm" data-export="summary">⬇️ Monthly summary</button>' : ''}</div></div>
+  <div class="todos ${todos.length ? '' : 'clear'}">${todos.length ? todos.join('') : '<span class="todo ok">✅ All clear – nothing needs your attention right now</span>'}<a class="todo soft" href="#app">📱 <b>${d.app?.installs || 0}</b> app installs</a></div>
+  <div class="kpis k4">
+    <div class="kpi"><small>Revenue today</small><b>${gbp(d.revenue.today)}</b><span>${d.salesSameTimeLastWeek || d.salesToday ? (diff === null ? '' : `<i class="dl ${diff >= 0 ? 'up' : 'dn'}">${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%</i> vs this time last week`) : ''} · 7 days ${gbp0(d.revenue.week)}</span></div>
+    <div class="kpi"><small>Orders today</small><b>${d.ordersToday}</b><span><a href="#orders">${d.pending.count} awaiting payment →</a></span></div>
+    <div class="kpi"><small>Visitors today</small><b>${V.today.toLocaleString()}</b><span><span class="onl sm"><i></i> ${V.online} on now</span> · ${V.views.toLocaleString()} views</span></div>
+    <div class="kpi"><small>New sign-ups</small><b>${d.users.today}</b><span>${d.users.week} this week · ${d.users.total.toLocaleString()} total</span></div>
+  </div>
   ${ready.length ? `<div class="drawnow"><div class="dn-h">🎡 <b>Ready to draw</b><small>${ready.length} prize${ready.length > 1 ? 's' : ''} sold out or closed</small><a class="btn gold sm" href="#live" style="margin-left:auto">📺 Live stream mode</a></div>${ready.slice(0, 6).map(c => `<a class="dn" href="#draw-${c.id}"><span class="th" style="${img(c.image)}"></span><span class="dn-t"><b>${esc(c.title)}</b><small>${c.confirmed} confirmed tickets · ${c.status === 'drawing' ? 'draw in progress' : c.status === 'ended' ? 'closed' : 'sold out'}</small></span><span class="btn sm">Draw now →</span></a>`).join('')}${ready.length > 6 ? `<a class="dn-more" href="#draws">See all ${ready.length} →</a>` : ''}</div>` : ''}
   <div class="cards2">
-    <div class="card chart"><h3>Today's sales vs last week <span class="muted" style="font-size:13px">${gbp(d.salesToday)} so far ${diff === null ? '' : `<span class="${diff >= 0 ? 'up' : 'down'}" style="color:${diff >= 0 ? 'var(--green)' : 'var(--red2)'}">${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%</span>`}</span></h3>
+    <div class="card chart"><h3>Today's sales vs last week <span class="muted" style="font-size:13px">${gbp(d.salesToday)} so far</span></h3>
       <div class="lg"><span><i style="background:var(--red)"></i>Today</span><span><i style="background:var(--blue2)"></i>Same day last week</span></div>${chartSvg(d.chart)}</div>
-    <div class="card"><h3>New sign-ups <a href="#customers" class="muted" style="font-size:13px">All →</a></h3>
-      ${d.users.latest.length ? `<table class="t">${d.users.latest.map(u => `<tr><td><a href="#customer-${u.id}" style="color:var(--text);font-weight:700">${esc(u.name)}</a><br><small class="muted">${esc(u.town)}</small></td><td class="muted" style="text-align:right">${ago(u.at)}</td></tr>`).join('')}</table>` : '<p class="muted">No sign-ups yet.</p>'}</div>
+    ${A ? `<div class="card"><h3>Last 14 days <a href="#analytics" class="muted" style="font-size:13px">Full analytics →</a></h3>
+      <div class="lg"><span><i style="background:#ff1f3d"></i>Revenue</span><span><i style="background:#5b8cff"></i>Visitors</span></div>${anaChart(A.days, { bars: { key: 'revenue', color: '#ff1f3d' }, lines: [], fmt: v => '£' + Math.round(v / 100).toLocaleString(), h: 210, W: 480, tip: r => `${gbp(r.revenue)} · ${r.orders} orders · ${r.visitors} visitors` })}
+      <p class="muted" style="font-size:12px;margin-top:8px">${gbp0(A.totals.revenue)} · ${A.totals.orders} orders · ${A.totals.visitors.toLocaleString()} visitors</p></div>` : `<div class="card"><h3>New sign-ups <a href="#customers" class="muted" style="font-size:13px">All →</a></h3>
+      ${d.users.latest.length ? `<table class="t">${d.users.latest.map(u => `<tr><td><a href="#customer-${u.id}" style="color:var(--text);font-weight:700">${esc(u.name)}</a><br><small class="muted">${esc(u.town)}</small></td><td class="muted" style="text-align:right">${ago(u.at)}</td></tr>`).join('')}</table>` : '<p class="muted">No sign-ups yet.</p>'}</div>`}
   </div>
   <div class="card" style="margin-bottom:14px"><h3>Recent orders <a href="#orders" class="muted" style="font-size:13px">All orders →</a></h3>
     <div class="tw"><table class="t"><thead><tr><th>Reference</th><th>Name</th><th>Value</th><th>Paid</th><th></th></tr></thead><tbody>
@@ -175,8 +185,10 @@ async function vDashboard() {
       <td style="text-align:right;white-space:nowrap">${o.status === 'pending' ? `<button class="btn sm" data-confirm="${o.id}">Confirm</button> ` : ''}${o.userId ? `<a class="btn ghost sm" href="#customer-${o.userId}">View user</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No orders yet.</td></tr>'}
     </tbody></table></div></div>
   <div class="cards2 even">
-    <div class="card"><h3>Live competitions</h3>${d.comps.length ? `<table class="t">${d.comps.map(c => `<tr><td><div class="mini"><div class="th" style="${img(c.image)}"></div><div><b>${esc(c.title)}</b><br><small class="muted">${c.unlimited ? c.taken + ' entries · open-ended' : c.taken + '/' + c.total + ' · ' + gbp(c.revenue)}</small></div></div></td><td style="width:34%"><div class="prog"><i style="width:${c.pct}%"></i></div><small class="muted">${c.pct}% ${c.status !== 'live' ? '· <span class="badge2 b-' + c.status + '">' + c.status + '</span>' : ''}</small></td></tr>`).join('')}</table>` : '<p class="muted">No live competitions.</p>'}</div>
-    <div class="card"><h3>Where players are from</h3>${d.towns.length ? `<table class="t"><thead><tr><th>Town</th><th>Registered</th><th>Playing</th><th>Revenue</th></tr></thead>${d.towns.map(t => `<tr><td><b>${esc(t.town)}</b></td><td>${t.users}</td><td>${t.players}</td><td>${gbp(t.revenue)}</td></tr>`).join('')}</table>` : '<p class="muted">No users yet.</p>'}</div>
+    <div class="card"><h3>Live competitions</h3>${d.comps.length ? `<table class="t">${d.comps.map(c => `<tr><td><div class="mini"><div class="th" style="${img(c.image)}"></div><div><b>${esc(c.title)}</b><br><small class="muted">${c.unlimited ? c.taken + ' entries · open-ended' : c.taken + '/' + c.total + ' · ' + gbp(c.revenue)}</small></div></div></td><td style="text-align:right;white-space:nowrap"><b>${c.pct}%</b></td></tr>`).join('')}</table>` : '<p class="muted">No live competitions.</p>'}</div>
+    <div class="card"><h3>New sign-ups <a href="#customers" class="muted" style="font-size:13px">All →</a></h3>
+      ${d.users.latest.length ? `<table class="t">${d.users.latest.map(u => `<tr><td><a href="#customer-${u.id}" style="color:var(--text);font-weight:700">${esc(u.name)}</a><br><small class="muted">${esc(u.town)}</small></td><td class="muted" style="text-align:right">${ago(u.at)}</td></tr>`).join('')}</table>` : '<p class="muted">No sign-ups yet.</p>'}
+      <details class="more"><summary>Where players are from</summary>${d.towns.length ? `<table class="t"><thead><tr><th>Town</th><th>Registered</th><th>Playing</th><th>Revenue</th></tr></thead>${d.towns.map(t => `<tr><td><b>${esc(t.town)}</b></td><td>${t.users}</td><td>${t.players}</td><td>${gbp(t.revenue)}</td></tr>`).join('')}</table>` : '<p class="muted">No users yet.</p>'}</details></div>
   </div>`;
 }
 function chartSvg(c) {
@@ -1686,12 +1698,93 @@ async function vSecurity() {
   $('#allOut').onclick = () => confirmDlg('Sign out everywhere?', 'Ends every admin session, including this one.', 'Sign out all', async () => { await api('/api/admin/logout-all', {}); ME = null; renderLogin(); });
 }
 
+
+// ================= ANALYTICS =================
+let anaDays = 30;
+const dayS = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const dayL = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const niceMax = v => { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+const pctD = (cur, prev) => prev > 0 ? Math.round((cur - prev) / prev * 100) : null;
+const deltaChip = (cur, prev) => { const d = pctD(cur, prev); if (d === null) return cur > 0 ? '<i class="dl up">new</i>' : ''; return `<i class="dl ${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</i>`; };
+// one SVG chart: bars and/or lines over the days, with a hover tooltip on every day
+function anaChart(rows, { bars, lines = [], fmt = v => v, h = 230, tip, noX, W = 720 }) {
+  const H = h, P = { l: 54, r: 10, t: 12, b: 26 }, n = rows.length, iw = W - P.l - P.r, ih = H - P.t - P.b;
+  const all = [...(bars ? rows.map(r => r[bars.key]) : []), ...lines.flatMap(l => rows.map(r => r[l.key]))], max = niceMax(Math.max(...all, 1));
+  const x = i => P.l + (n === 1 ? iw / 2 : i / (n - 1) * iw), bw = Math.max(2, iw / n * 0.7), y = v => P.t + ih - v / max * ih;
+  const grid = [0, .25, .5, .75, 1].map(f => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(max * f).toFixed(1)}" y2="${y(max * f).toFixed(1)}" stroke="#1e2b57"/><text x="${P.l - 8}" y="${(y(max * f) + 4).toFixed(1)}" text-anchor="end" fill="#94a0c4" font-size="11">${fmt(max * f)}</text>`).join('');
+  const step = Math.max(1, Math.ceil(n / (W < 600 ? 5 : 7))), xl = noX ? '' : rows.map((r, i) => (i % step === 0 && (n - 1 - i >= step * 0.6 || i === n - 1)) || i === n - 1 ? `<text x="${x(i).toFixed(1)}" y="${H - 7}" text-anchor="${i === n - 1 && n > 8 ? 'end' : 'middle'}" fill="#94a0c4" font-size="11">${dayS(r.d)}</text>` : '').join('');
+  const barSvg = bars ? rows.map((r, i) => { const v = r[bars.key], hh = Math.max(v > 0 ? 1.5 : 0, v / max * ih); return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(P.t + ih - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="${bw > 5 ? 2 : 0}" fill="${bars.color}"/>`; }).join('') : '';
+  const lineSvg = lines.map(l => { const pts = rows.map((r, i) => `${x(i).toFixed(1)},${y(r[l.key]).toFixed(1)}`); return `${l.area ? `<path d="M${x(0).toFixed(1)},${y(0)} L${pts.join(' L')} L${x(n - 1).toFixed(1)},${y(0)}Z" fill="${l.color}" opacity=".13"/>` : ''}<polyline fill="none" stroke="${l.color}" stroke-width="${l.w || 2.4}" ${l.dash ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}"/>`; }).join('');
+  const hot = rows.map((r, i) => `<rect class="hov" x="${(x(i) - iw / n / 2).toFixed(1)}" y="${P.t}" width="${(iw / n).toFixed(1)}" height="${ih}" fill="#fff" opacity="0"><title>${esc(dayL(r.d))}\n${esc(tip(r))}</title></rect>`).join('');
+  return `<svg class="anac" viewBox="0 0 ${W} ${H}" role="img">${grid}${xl}${barSvg}${lineSvg}${hot}</svg>`;
+}
+const hbars = (items, fmt) => { const max = Math.max(1, ...items.map(i => i.v)); return items.length ? `<div class="hb">${items.map(i => `<div class="hbr"><span class="hbl" title="${esc(i.l)}">${i.img ? `<s class="th" style="${img(i.img)}"></s>` : ''}${esc(i.l)}</span><span class="hbt"><i style="width:${Math.max(2, i.v / max * 100)}%"></i></span><b>${fmt(i.v)}</b></div>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'; };
+const stack = (parts) => { const tot = parts.reduce((a, p) => a + p.v, 0); return tot ? `<div class="stk">${parts.filter(p => p.v).map(p => `<i style="width:${p.v / tot * 100}%;background:${p.c}" title="${esc(p.l)}"></i>`).join('')}</div><div class="stkl">${parts.filter(p => p.v).map(p => `<span><i style="background:${p.c}"></i>${esc(p.l)} <b>${Math.round(p.v / tot * 100)}%</b></span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'; };
+async function vAnalytics() {
+  const A = await api('/api/admin/analytics?days=' + anaDays), T = A.totals, P = A.prev, rows = A.days;
+  const conv = T.visitors ? T.orders / T.visitors * 100 : 0, convP = P.visitors ? P.orders / P.visitors * 100 : 0, aov = T.orders ? T.revenue / T.orders : 0, aovP = P.orders ? P.revenue / P.orders : 0;
+  const best = rows.reduce((a, r) => r.revenue > a.revenue ? r : a, rows[0]), hrMax = A.hours.rev.indexOf(Math.max(...A.hours.rev)), vMax = A.hours.views.indexOf(Math.max(...A.hours.views));
+  const hr = h => `${String(h).padStart(2, '0')}:00`, trackOn = A.since && A.days.some(r => r.views);
+  const ma = rows.map((r, i) => ({ ...r, avg: rows.slice(Math.max(0, i - 6), i + 1).reduce((a, x) => a + x.revenue, 0) / Math.min(7, i + 1) }));
+  const hrRows = A.hours.rev.map((v, i) => ({ d: '2000-01-01', i, revenue: v, views: A.hours.views[i] }));
+  const PAYL = { card: ['💳 Card / Apple Pay', '#5b8cff'], bank: ['🏦 Bank transfer', '#22d36b'], balance: ['🎟️ Account balance', '#ffc400'], postal: ['📮 Postal', '#b07cff'], other: ['🎫 Free / prize entries', '#94a0c4'] };
+  const kpi = (l, v, ch, sub) => `<div class="kpi"><small>${l}</small><b>${v}</b><span>${ch || ''} ${sub || ''}</span></div>`;
+  $('#main').innerHTML = `
+  <div class="ph"><h1 class="d">Analytics</h1><div class="row"><span class="onl" title="Visitors on the site in the last 5 minutes"><i></i> <b>${A.online}</b> on the site now</span>
+    <div class="seg">${[7, 30, 90, 365].map(d => `<button class="${anaDays === d ? 'on' : ''}" data-ana="${d}">${d === 365 ? '1 year' : d + ' days'}</button>`).join('')}</div></div></div>
+  <div class="kpis k4">
+    ${kpi('Revenue', gbp(T.revenue), deltaChip(T.revenue, P.revenue), `vs previous ${anaDays}d`)}
+    ${kpi('Paid orders', T.orders.toLocaleString(), deltaChip(T.orders, P.orders), `${T.tickets.toLocaleString()} tickets sold`)}
+    ${kpi('Visitors', trackOn ? T.visitors.toLocaleString() : '—', trackOn ? deltaChip(T.visitors, P.visitors) : '', trackOn ? `${T.views.toLocaleString()} page views` : 'tracking starting')}
+    ${kpi('Conversion', trackOn && T.visitors ? conv.toFixed(1) + '%' : '—', trackOn ? deltaChip(conv, convP) : '', 'visitors who bought')}
+    ${kpi('Average order', gbp(aov), deltaChip(aov, aovP), T.orders ? `${(T.tickets / T.orders).toFixed(1)} tickets each` : '')}
+    ${kpi('New sign-ups', T.signups.toLocaleString(), deltaChip(T.signups, P.signups), `${A.users.toLocaleString()} registered in total`)}
+    ${kpi('Buyers', A.buyers.total.toLocaleString(), '', `${A.buyers.fresh} new · ${A.buyers.repeat} returning`)}
+    ${kpi('Paid out', gbp(A.paidOut), '', 'withdrawals paid')}
+  </div>
+  <div class="card"><h3>💷 Daily revenue <span class="muted" style="font-size:13px">${gbp(T.revenue)} · best day ${best && best.revenue ? dayL(best.d) + ' (' + gbp(best.revenue) + ')' : '—'}</span></h3>
+    <div class="lg"><span><i style="background:#ff1f3d"></i>Revenue</span><span><i style="background:#ffc400"></i>7-day average</span></div>
+    ${anaChart(ma, { bars: { key: 'revenue', color: '#ff1f3d' }, lines: [{ key: 'avg', color: '#ffc400', dash: true, w: 2 }], fmt: v => '£' + Math.round(v / 100).toLocaleString(), tip: r => `${gbp(r.revenue)} · ${r.orders} order${r.orders === 1 ? '' : 's'} · ${r.tickets} tickets` })}</div>
+  <div class="cards2 even">
+    <div class="card"><h3>👀 Visitors <span class="muted" style="font-size:13px">${trackOn ? T.visitors.toLocaleString() + ' people · ' + T.views.toLocaleString() + ' views' : ''}</span></h3>
+      ${trackOn ? `<div class="lg"><span><i style="background:#5b8cff"></i>Visitors</span><span><i style="background:#8a93b5"></i>Page views</span></div>${anaChart(rows, { lines: [{ key: 'views', color: '#8a93b5', w: 1.6 }, { key: 'visitors', color: '#5b8cff', area: true }], h: 220, W: 480, tip: r => `${r.visitors} visitors · ${r.views} page views` })}` : '<p class="muted">Visits are counted from now on – this fills in as people use the site. It uses no cookies and stores nothing personal.</p>'}</div>
+    <div class="card"><h3>🧾 Orders &amp; sign-ups</h3>
+      <div class="lg"><span><i style="background:#22d36b"></i>Paid orders</span><span><i style="background:#b07cff"></i>New sign-ups</span></div>${anaChart(rows, { lines: [{ key: 'orders', color: '#22d36b', area: true }, { key: 'signups', color: '#b07cff' }], h: 220, W: 480, tip: r => `${r.orders} order${r.orders === 1 ? '' : 's'} · ${r.signups} sign-up${r.signups === 1 ? '' : 's'}` })}</div>
+  </div>
+  <div class="cards2 even">
+    <div class="card"><h3>🔻 Funnel</h3>${trackOn ? (() => { const f = [['Visitors', T.visitors], ['Signed up', T.signups], ['Bought', A.buyers.total]]; return `<div class="fun">${f.map(([l, v], i) => `<div class="fnr"><span>${l}</span><div class="fnb"><i style="width:${f[0][1] ? Math.max(3, v / f[0][1] * 100) : 3}%"></i></div><b>${v.toLocaleString()}${i && f[i - 1][1] ? ` <small class="muted">${(v / f[i - 1][1] * 100).toFixed(1)}%</small>` : ''}</b></div>`).join('')}</div>`; })() : '<p class="muted">Needs visitor data first.</p>'}
+      <p class="muted" style="font-size:12px;margin-top:10px">Sign-ups and buyers in the period – not all of them visited in the period, so treat this as a guide.</p></div>
+    <div class="card"><h3>💡 At a glance</h3><ul class="ins">
+      <li>Best day: <b>${best && best.revenue ? dayL(best.d) : '—'}</b>${best && best.revenue ? ' · ' + gbp(best.revenue) : ''}</li>
+      <li>Biggest sales hour: <b>${Math.max(...A.hours.rev) ? hr(hrMax) + '–' + hr((hrMax + 1) % 24) : '—'}</b></li>
+      <li>Busiest browsing hour: <b>${Math.max(...A.hours.views) ? hr(vMax) + '–' + hr((vMax + 1) % 24) : '—'}</b></li>
+      <li>Revenue per visitor: <b>${trackOn && T.visitors ? gbp(T.revenue / T.visitors) : '—'}</b></li>
+      <li>Returning buyers: <b>${A.buyers.total ? Math.round(A.buyers.repeat / A.buyers.total * 100) + '%' : '—'}</b> of ${A.buyers.total}</li>
+      <li>Sessions started: <b>${trackOn ? A.sessions.toLocaleString() : '—'}</b></li></ul></div>
+  </div>
+  <div class="cards2 even">
+    <div class="card"><h3>⏰ Sales by hour of day</h3>${anaChart(hrRows.map(r => ({ ...r, d: '2000-01-01' })), { bars: { key: 'revenue', color: '#ff7a1f' }, fmt: v => '£' + Math.round(v / 100).toLocaleString(), h: 200, W: 480, noX: true, tip: r => `${hr(r.i)} · ${gbp(r.revenue)}` })}
+      <div class="hrl">${[0, 6, 12, 18, 23].map(h => `<span>${hr(h)}</span>`).join('')}</div></div>
+    <div class="card"><h3>🏆 Top competitions by revenue</h3>${hbars(A.comps.map(c => ({ l: c.title, v: c.rev, img: c.image })), gbp)}</div>
+  </div>
+  <div class="cards2 even">
+    <div class="card"><h3>📄 Most viewed pages</h3>${trackOn ? hbars(A.pages.map(p => ({ l: p.label, v: p.n })), v => v.toLocaleString()) : '<p class="muted">Fills in as visitors browse.</p>'}</div>
+    <div class="card"><h3>🔗 Where visitors come from</h3>${trackOn ? hbars(A.refs.map(r => ({ l: r.r === 'direct' ? 'Direct / bookmarks / apps' : r.r, v: r.n })), v => v.toLocaleString()) : '<p class="muted">Fills in as visitors arrive.</p>'}
+      <h3 style="margin-top:18px">📱 Devices</h3>${stack([{ l: 'Phone', v: A.devices.m, c: '#ff1f3d' }, { l: 'Tablet', v: A.devices.t, c: '#ffc400' }, { l: 'Desktop', v: A.devices.d, c: '#5b8cff' }])}</div>
+  </div>
+  <div class="card"><h3>💳 How people pay</h3>${(() => { const o = Object.entries(A.pay); return o.length ? stack(o.map(([k, v]) => ({ l: `${(PAYL[k] || [k])[0]} · ${gbp(v.rev)}`, v: v.rev, c: (PAYL[k] || [0, '#888'])[1] }))) : '<p class="muted">No paid orders in this period.</p>'; })()}</div>
+  ${A.since ? `<p class="muted" style="font-size:12px;text-align:center;margin:6px 0 18px">Visitor tracking started ${dayL(A.since)}. Visitors are counted once a day without cookies or stored IP addresses. Times are UK time.</p>` : ''}`;
+  $$('[data-ana]').forEach(b => b.onclick = () => { anaDays = +b.dataset.ana; vAnalytics(); });
+}
+
 // ================= EVENTS / BOOT =================
 document.addEventListener('click', async e => {
+  { const sm = e.target.closest('.nv-g > summary'); if (sm) { const g = sm.parentElement.dataset.ng; setTimeout(() => { sm.parentElement.open ? navOpen.add(g) : navOpen.delete(g); }, 0); return; } }
   const t = e.target.closest('button, a'); if (!t) return;
   if (t.hasAttribute('data-close')) closeDlg();
   if (t.hasAttribute('data-logout')) { try { await api('/api/admin/logout', {}); } catch {} ME = null; renderLogin(); }
   if (t.hasAttribute('data-side')) $('#side').classList.toggle('on');
+  if (t.closest && t.closest('#side a[href^="#"]')) $('#side').classList.remove('on');
   if (t.closest('.side') && t.tagName === 'A') $('#side').classList.remove('on');
   if (t.dataset.confirm) { if (!cache.orders || !cache.orders.some(o => o.id === t.dataset.confirm)) cache.orders = await api('/api/admin/orders'); orderAction(t.dataset.confirm, 'confirm'); }
   if (t.dataset.cancel) orderAction(t.dataset.cancel, 'cancel');
@@ -1741,7 +1834,7 @@ const ROLE_INFO = { owner: ['👑 Owner', 'Everything, including staff accounts'
 async function boot() {
   try { ME = await api('/api/admin/me'); } catch { return renderLogin(); }
   if (ME.mustChange) return renderChangePw();
-  if (!location.hash) location.hash = 'dashboard';
+  if (location.hash !== '#dashboard') history.replaceState(null, '', location.pathname + location.search + '#dashboard');
   route();
 }
 boot();

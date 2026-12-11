@@ -813,6 +813,63 @@ ${name} ${phone || ''} ${town || ''}
       return { f };
     }
 
+    // ---------- site visits (anonymous: no cookies, no stored IPs) ----------
+    // A visitor is a salted one-way hash of connection + browser + day, so the same person counts once a day and can't be traced.
+    const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hour12: false });
+    const ukDay = t => dayFmt.format(new Date(t)), ukHour = t => (+hourFmt.format(new Date(t))) % 24;
+    const recentVisit = new Map(); let hitSaved = 0;
+    const fnv = str => { let a = 0x811c9dc5, b = 0x1b873593; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; b ^= b >>> 13; } return a.toString(36) + b.toString(36); };
+    const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|lighthouse|monitor|uptime|curl|wget|python|node-fetch|go-http|java\//i;
+    function statsHit(db, req, b) {
+      const ua = String(req.ua || ''); if (!ua || BOT.test(ua)) return ok({ ok: true });
+      if (throttle('hit:' + req.ip, 240, HOUR)) return ok({ ok: true });
+      const st = db.stats = db.stats || { days: {}, seen: {}, salt: '' }; if (!st.salt) st.salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const t = now(), day = ukDay(t), D = st.days[day] = st.days[day] || { v: 0, u: 0, s: 0, pg: {}, rf: {}, dv: { m: 0, t: 0, d: 0 }, hr: new Array(24).fill(0) };
+      const vid = fnv(`${req.ip}|${ua}|${day}|${st.salt}`), seen = st.seen[day] = st.seen[day] || {};
+      D.v++; D.hr[ukHour(t)]++;
+      if (!seen[vid] && Object.keys(seen).length < 60000) { seen[vid] = 1; D.u++; const w = Number(b.w) || 0; D.dv[w && w < 600 ? 'm' : w && w < 1000 ? 't' : 'd']++; }
+      let pg = String(b.p || 'home').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 50) || 'home'; if (!(pg in D.pg) && Object.keys(D.pg).length >= 150) pg = 'other'; D.pg[pg] = (D.pg[pg] || 0) + 1;
+      if (b.n) { D.s++; const rf = String(b.r || '').toLowerCase().replace(/^www\./, ''); const k = /^[a-z0-9.-]{3,60}$/.test(rf) ? rf : 'direct'; D.rf[k] = (D.rf[k] || 0) + 1; }
+      recentVisit.set(vid, t); if (recentVisit.size > 3000) for (const [k, v] of recentVisit) if (t - v > 3e5) recentVisit.delete(k);
+      const keep = new Set([day, ukDay(t - DAY)]); for (const k of Object.keys(st.seen)) if (!keep.has(k)) delete st.seen[k];
+      const old = Object.keys(st.days).sort(); while (old.length > 400) delete st.days[old.shift()];
+      const due = t - hitSaved > 60000; if (due) hitSaved = t; return ok({ ok: true }, due ? { dirty: true } : undefined);
+    }
+    const onlineNow = () => { const t = now(); let n = 0; for (const v of recentVisit.values()) if (t - v < 3e5) n++; return n; };
+    const payKind = o => { const by = String(o.confirmedBy || ''); if (o.source === 'free' || o.source === 'prize') return 'other'; if (o.source !== 'online') return 'postal';
+      if (o.card?.verified || /^(DNA Payments|Cashflows)$/.test(by) || o.cardOnly || o.cardIntent || o.card?.reported) return 'card'; if (by === 'credit') return 'balance'; return 'bank'; };
+    function analytics(db, nDays) {
+      nDays = Math.max(1, Math.min(365, int(nDays) || 30)); const t = now(), st = db.stats || { days: {} };
+      const all = []; for (let i = nDays * 2 + 1; i >= 0; i--) { const k = ukDay(t - i * DAY); if (all[all.length - 1] !== k) all.push(k); }
+      const keys = all.slice(-nDays), prevKeys = all.slice(-nDays * 2, -nDays), idx = new Map(), pidx = new Set(prevKeys);
+      const mk = d => ({ d, views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0 }); const rows = keys.map(mk); rows.forEach((r, i) => idx.set(r.d, i));
+      const P = { views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0 };
+      const pages = {}, refs = {}, dev = { m: 0, t: 0, d: 0 }, hrRev = new Array(24).fill(0), hrViews = new Array(24).fill(0), compRev = new Map(), pay = {}, buyers = new Set(), firstOrder = new Map();
+      let sessions = 0;
+      for (const k of all) { const D = st.days[k]; if (!D) continue;
+        if (idx.has(k)) { const r = rows[idx.get(k)]; r.views = D.v; r.visitors = D.u; sessions += D.s || 0; for (const [a, n] of Object.entries(D.pg)) pages[a] = (pages[a] || 0) + n; for (const [a, n] of Object.entries(D.rf)) refs[a] = (refs[a] || 0) + n; for (const a of ['m', 't', 'd']) dev[a] += D.dv[a] || 0; D.hr.forEach((n, h) => { hrViews[h] += n; }); }
+        else if (pidx.has(k)) { P.views += D.v; P.visitors += D.u; } }
+      const conf = db.orders.filter(o => o.status === 'confirmed'); const when = o => Date.parse(o.confirmedAt || o.createdAt);
+      for (const o of conf) { const key = o.userId || (o.email || o.ref); if (!firstOrder.has(key) || when(o) < firstOrder.get(key)) firstOrder.set(key, when(o)); }
+      for (const o of conf) { const k = ukDay(when(o)), q = o.items.reduce((a, i) => a + (i.qty || 0), 0);
+        if (idx.has(k)) { const r = rows[idx.get(k)]; if (o.total > 0) { r.revenue += o.total; r.orders++; r.tickets += q; hrRev[ukHour(when(o))] += o.total; buyers.add(o.userId || o.email || o.ref); const pk = payKind(o); (pay[pk] = pay[pk] || { n: 0, rev: 0 }); pay[pk].n++; pay[pk].rev += o.total;
+            for (const i of o.items) { const e = compRev.get(i.compId) || { rev: 0, tickets: 0 }; e.rev += i.amount || 0; e.tickets += i.qty || 0; compRev.set(i.compId, e); } } }
+        else if (pidx.has(k) && o.total > 0) { P.revenue += o.total; P.orders++; P.tickets += q; } }
+      for (const u of db.users) { const k = ukDay(Date.parse(u.createdAt)); if (idx.has(k)) rows[idx.get(k)].signups++; else if (pidx.has(k)) P.signups++; }
+      const T = rows.reduce((a, r) => { for (const k of ['views', 'visitors', 'revenue', 'orders', 'tickets', 'signups']) a[k] += r[k]; return a; }, { views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0 });
+      let newBuyers = 0; for (const b of buyers) if (idx.has(ukDay(firstOrder.get(b) || 0))) newBuyers++;
+      const label = pg => { const m = /([a-f0-9]{16})/.exec(pg); const c = m && db.comps.find(x => x.id === m[1]); if (c) return c.title; const n = { home: 'Home', competitions: 'All competitions', results: 'Winners', how: 'How it works', free: 'Free entry', postal: 'Postal entry', account: 'My account', 'instant-wins': 'Instant wins', cart: 'Basket', checkout: 'Checkout', club: 'Elite Club', faq: 'FAQ', charity: 'Charity', contact: 'Contact', stream: 'Live stream', login: 'Log in', register: 'Sign up' }; return n[pg] || pg.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()); };
+      const wdPaid = db.withdrawals.filter(w => w.status === 'paid' && idx.has(ukDay(Date.parse(w.paidAt || w.at)))).reduce((a, w) => a + w.amount, 0);
+      return { days: rows, totals: T, prev: P, sessions, online: onlineNow(), since: Object.keys(st.days).sort()[0] || null,
+        pages: Object.entries(pages).sort((a, z) => z[1] - a[1]).slice(0, 12).map(([p, n]) => ({ p, label: label(p), n })),
+        refs: Object.entries(refs).sort((a, z) => z[1] - a[1]).slice(0, 8).map(([r, n]) => ({ r, n })), devices: dev,
+        hours: { rev: hrRev, views: hrViews }, pay,
+        comps: [...compRev].map(([id, e]) => { const c = db.comps.find(x => x.id === id); return { id, title: c ? c.title : 'Deleted competition', image: c ? c.image : '', rev: e.rev, tickets: e.tickets }; }).sort((a, z) => z.rev - a.rev).slice(0, 8),
+        buyers: { total: buyers.size, fresh: newBuyers, repeat: buyers.size - newBuyers }, paidOut: wdPaid,
+        users: db.users.length };
+    }
+
     // ---------- analytics ----------
     function dashboard(db) {
       const t = now(), d0 = new Date(t); d0.setHours(0, 0, 0, 0); const today = d0.getTime();
@@ -841,6 +898,7 @@ ${name} ${phone || ''} ${town || ''}
         pending: { count: db.orders.filter(o => o.status === 'pending').length, value: sum(db.orders.filter(o => o.status === 'pending')) },
         todo: { iwToPay: db.comps.reduce((a, c) => a + (c.iwTickets || []).filter(x => x.won && !x.won.pending && !x.won.paidOut && x.won.choice !== 'pending' && !(x.won.choice === 'cash' || x.won.choice === 'tickets') && (!c.instant[x.i].cash || !x.won.userId || c.instant[x.i].choose)).length, 0), withdrawals: db.withdrawals.filter(w => w.status === 'pending').length, withdrawValue: db.withdrawals.filter(w => w.status === 'pending').reduce((a, w) => a + w.amount, 0), ids: db.users.filter(u => u.idStatus === 'pending').length, cardReported: db.orders.filter(o => o.status === 'pending' && o.card?.reported).length },
         app: { installs: db.installs.length, push: db.pushSubs.length }, live: !!(db.live && db.live.on),
+        visitors: (() => { const D = (db.stats && db.stats.days[ukDay(t)]) || { u: 0, v: 0 }, Y = (db.stats && db.stats.days[ukDay(t - DAY)]) || { u: 0 }; return { today: D.u, views: D.v, yesterday: Y.u, online: onlineNow() }; })(),
         salesToday: todaySeries[nowHour] || 0, salesSameTimeLastWeek: sameTimeLastWeek,
         ordersToday: db.orders.filter(o => Date.parse(o.createdAt) >= today && o.total > 0).length,
         users: { total: db.users.length, today: db.users.filter(u => Date.parse(u.createdAt) >= today).length, week: db.users.filter(u => Date.parse(u.createdAt) >= t - 7 * DAY).length,
@@ -885,6 +943,7 @@ ${name} ${phone || ''} ${town || ''}
       const b = req.body || {};
       const s = db.settings;
       let m;
+      if (p === '/api/hit' && M === 'POST') return statsHit(db, req, b);
       // closed (launch countdown / maintenance): customers can only see the holding page, register, log in and ask to be told when we open
       if (s.holdOn && /^\/api\//.test(p) && !/^\/api\/admin\b/.test(p) && !holdAllowed(M, p) && !holdPass(db, req.previewToken))
         return err(503, s.holdMode === 'launch' ? 'We’re not open yet – register now and we’ll tell you the moment we launch.' : 'We’re closed for a short while – we’ll let you know the moment we’re back.', { hold: true });
@@ -1631,7 +1690,7 @@ ${name} ${phone || ''} ${town || ''}
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
         if (/^\/api\/admin\/import/.test(p) && !P.staff) return no('Only the owner can import customers.');
         if (!P.money) {
-          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay)/.test(p)) return no();
+          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
           if (/^\/api\/admin\/users\/[a-f0-9]{16}\/(credit|iddoc|identity|payout)/.test(p)) return no();
           if (/\/donation$/.test(p)) return no();
@@ -1715,6 +1774,7 @@ ${name} ${phone || ''} ${town || ''}
       }
 
       if (p === '/api/admin/dashboard' && M === 'GET') return ok(dashboard(db));
+      if (p === '/api/admin/analytics' && M === 'GET') return ok(analytics(db, req.query && req.query.get ? req.query.get('days') : 30));
 
       // ---- orders ----
       if (p === '/api/admin/orders/remind-info' && M === 'GET') return ok({ siteName: s.siteName, siteUrl: s.siteUrl || '', bank: bankOf(s), hours: s.reservationHours || 12 });
