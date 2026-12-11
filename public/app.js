@@ -70,6 +70,12 @@ function cookieBar(force) {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-cookies]')) { e.preventDefault(); cookieBar(true); } });
 window.addEventListener('hashchange', () => track('PageView'));
+// anonymous visit counter (no cookies, nothing personal stored) – feeds the Analytics page in admin
+(() => { if (navigator.doNotTrack === '1' || /^\/admin/.test(location.pathname)) return; let first = true;
+  const send = () => { try { const h = (location.hash || '#home').slice(1).split('?')[0].slice(0, 60) || 'home'; let ref = ''; if (first && document.referrer) { try { ref = new URL(document.referrer).hostname.replace(/^www\./, ''); } catch { } if (ref === location.hostname) ref = ''; }
+      const body = JSON.stringify({ p: h, r: ref, w: innerWidth, n: first ? 1 : 0 }); first = false;
+      fetch('/api/hit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'SER' }, body, keepalive: true }).catch(() => { }); } catch { } };
+  setTimeout(send, 800); let t = 0; window.addEventListener('hashchange', () => { clearTimeout(t); t = setTimeout(send, 600); }); })();
 
 function addToBasket(compId, qty, tickets) {
   const it = basket.find(x => x.compId === compId);
