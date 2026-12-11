@@ -581,7 +581,7 @@ async function viewPlay(compId, waitRef) {
     $('#plSum').innerHTML = wins.length ? `<div class="play-sum">🏆 <b>You've won ${wins.length} instant prize${wins.length > 1 ? 's' : ''}</b> in this competition<div class="ps-list">${[...m].map(([p, n]) => `<span>${n} × ${esc(p)}</span>`).join('')}</div></div>` : '';
     $('#plLeft').textContent = left.length; const isScr = playGame.mode === 'scratch';
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
-    all.textContent = autoRun ? '⏹ Stop auto play' : isScr ? playGame.labels.all : `🔁 Auto play (${left.length})`; all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
+    all.textContent = autoRun ? '⏹ Stop auto play' : (isScr || playGame.mode === 'batch') ? (playGame.mode === 'batch' ? `${playGame.labels.all} (${Math.min(left.length, 40)})` : playGame.labels.all) : `🔁 Auto play (${left.length})`; all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
   let sessPlays = 0, autoRun = false;
   const rev = () => { const el = $('#plRev'); if (!el) return; const sw = wins.slice(C.sw.length);
     const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
@@ -592,6 +592,7 @@ async function viewPlay(compId, waitRef) {
   const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); };
   one.onclick = () => run(async () => { const R = await take(playGame.mode === 'scratch' ? 21 : 1); await playGame.play(R); });
   all.onclick = () => { if (autoRun) { autoRun = false; all.textContent = 'Stopping…'; all.disabled = true; return; }
+    if (playGame.mode === 'batch') return run(async () => { const R = await take(Math.min(40, left.length)); await playGame.play(R); sum(); rev(); });
     run(async () => {
       if (playGame.mode === 'scratch') { if (!(playGame.unrevealed && playGame.unrevealed())) { const R = await take(21); playGame.deal(R); await new Promise(r => setTimeout(r, 300)); } await playGame.scratchAll(); return; }
       // auto spin: one play at a time so the player can stop part-way through
