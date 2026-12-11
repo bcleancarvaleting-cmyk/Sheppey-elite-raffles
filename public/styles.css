@@ -2775,3 +2775,34 @@ body.stream .recentbar{display:none!important}
 .jp-scroll{margin:7px -12px 0;padding:5px 0 6px}.jp-chip{font-size:11.5px;padding:3px 10px}
 .jp-more{margin-top:6px;font-size:11.5px}
 .jp-page .jp-in{padding:14px 14px 12px}
+
+/* ---- luxury pass: new instant-win games ---- */
+.ign-mw{position:relative;z-index:60;height:0;margin-top:10px;pointer-events:none}
+.ign-msg{position:absolute;left:0;right:0;margin:0 auto;top:15px;width:max-content;max-width:calc(100% - 24px);min-height:0;padding:7px 20px 8px;border-radius:99px;box-sizing:border-box;
+ font:400 14.5px/1.15 "Russo One",Inter;letter-spacing:.09em;text-transform:uppercase;color:#ffe9a3;-webkit-background-clip:border-box;background-clip:border-box;filter:none;
+ background:linear-gradient(180deg,rgba(38,27,8,.94),rgba(8,5,0,.96));text-shadow:0 1px 0 #3a2600,0 0 12px rgba(255,216,77,.55);
+ box-shadow:0 0 0 1.5px #f1c453,0 0 0 3.5px #140d02,0 0 0 4.5px rgba(255,216,77,.5),0 8px 20px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.18);transition:all .3s}
+.ign-msg:empty{display:none}
+.ign-msg::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 55%);pointer-events:none}
+.ign-msg.win{font-size:16.5px;padding:9px 24px 10px;color:#2b1800;letter-spacing:.07em;animation:igvpop .55s;overflow:hidden;
+ background:linear-gradient(180deg,#fff6c2,#ffd84d 44%,#b88410 52%,#ffe48a 92%);text-shadow:0 1px 0 rgba(255,255,255,.65);
+ box-shadow:0 0 0 1.5px #fff3b0,0 0 0 3.5px #5a3f08,0 0 0 4.5px #ffd84d,0 0 34px rgba(255,216,77,.85),0 10px 24px rgba(0,0,0,.7)}
+.ign-msg.win::after{content:"";position:absolute;top:0;bottom:0;width:36%;left:-50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);animation:ignshine 1.8s ease-in-out .3s infinite}
+@keyframes ignshine{0%{left:-50%}60%,100%{left:130%}}
+.ign-msg.lose{color:#b7bfdc;text-shadow:none;background:linear-gradient(180deg,rgba(24,28,48,.92),rgba(6,8,18,.95));box-shadow:0 0 0 1.5px #55608a,0 0 0 3.5px #0a0d1c,0 8px 18px rgba(0,0,0,.6)}
+.ign-msg.hot{color:#fff;text-shadow:0 0 10px #ff2846;background:linear-gradient(180deg,#5a0a18,#1c0208);box-shadow:0 0 0 1.5px #ff5a6e,0 0 0 3.5px #1c0208,0 0 26px rgba(255,40,70,.8),0 8px 20px rgba(0,0,0,.65);animation:igvpulse .45s infinite alternate}
+.ign-felt{padding-top:62px;min-height:330px;background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--ig-c1) 48%,#0a0f2c) 0,#0a0f2c 58%,#020309 100%),repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 9px)}
+.ign-felt::before{inset:8px;border-radius:11px;border:1px solid rgba(255,216,77,.34);box-shadow:inset 0 0 0 3px rgba(0,0,0,.35),inset 0 0 0 4px rgba(255,216,77,.14)}
+.ign-cab .sl-panel,.ign-cab .sl-table{position:relative;z-index:2}
+/* prize halo behind the revealed prize (boxes + balloons) */
+.igv-pz::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;z-index:-1;pointer-events:none;
+ background:radial-gradient(circle,rgba(255,236,160,.75) 0,rgba(255,216,77,.28) 32%,transparent 62%)}
+.igv-pz::after{content:"";position:absolute;left:50%;top:50%;width:230%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:-2;pointer-events:none;opacity:.55;border-radius:50%;
+ background:repeating-conic-gradient(from 0deg,rgba(255,236,160,.5) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 66%);mask:radial-gradient(circle,#000 0,transparent 66%);animation:igrays 14s linear infinite}
+.igv-pz{isolation:isolate}
+.igv-beam{z-index:1;opacity:.85}
+.ign-it.open .igv-beam{opacity:.7}
+.ign-it.open .igv-pz .ig-ic.big{filter:drop-shadow(0 0 16px #fff2b0) drop-shadow(0 6px 8px rgba(0,0,0,.55)) saturate(1.25) brightness(1.12)}
+/* craps table: stitched leather-and-brass rail, centre line and brass studs */
+.igv-table{box-shadow:inset 0 0 0 3px #3a2506,inset 0 0 0 6px #e8bb45,inset 0 0 0 8px #5a3f08,inset 0 0 0 9px #ffe38a,inset 0 0 40px rgba(0,0,0,.65),0 10px 24px rgba(0,0,0,.6)}
+.igv-table::after{content:"";position:absolute;inset:14px;border-radius:8px;border:1.5px dashed rgba(255,226,140,.45);pointer-events:none}

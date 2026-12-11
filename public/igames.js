@@ -574,7 +574,7 @@
   function frame(host, o, playHTML, hint) {
     const t = o.theme, prizes = o.prizes || [], top = topPrize(prizes);
     const cab = put(host, `<div class="sl-cab ign-cab"><div class="sl-top"><div class="sl-title">${esc(t.title || 'INSTANT WINS')}</div>${top ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
-      <div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-msg">${hint}</div><div class="ign-play">${playHTML}</div></div>
+      <div class="ign-mw"><div class="ign-msg">${hint}</div></div><div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-play">${playHTML}</div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
       ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b>${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
     const tk = cab.querySelector('.ign-tk'), wn = cab.querySelector('.ign-wn');
@@ -660,13 +660,13 @@
   const cardPips = ['A', 'K', 'Q', 'J'];
   function Cards(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-cards');
-    const F = frame(host, o, `<div class="ign-row n3 cards"></div>`, 'Flip all 3 cards – match them to win'), row = F.play.firstChild, msg = F.msg;
+    const F = frame(host, o, `<div class="ign-row n3 cards"></div>`, 'Flip 3 cards – match to win'), row = F.play.firstChild, msg = F.msg;
     async function one(r, fast) {
       const pool = decoyPool(t, o), w = r.win && r.win.icon; let faces;
       if (w) faces = [w, w, w]; else { const a = pick(pool), b = pick(pool.filter(x => x !== a).concat(['⭐'])); faces = shuffle(Math.random() < 0.6 ? [a, a, b === a ? '💎' : b] : [a, b === a ? '💎' : b, pick(pool.filter(x => x !== a && x !== b).concat(['🍀']))]); if (faces[0] === faces[1] && faces[1] === faces[2]) faces[2] = '🍀'; }
       F.start(r); const idx = shuffle(cardPips.slice());
       row.innerHTML = faces.map((f, i) => `<button type="button" class="ign-card deal" style="--i:${i}" aria-label="Card ${i + 1}"><span class="igv-cbody"><span class="igv-back"><i class="igv-crest">${t.title ? '' : ''}★</i></span><span class="igv-face"><em class="tl">${idx[i % 4]}${iconHTML(f)}</em><span class="mid">${iconHTML(f, 'big')}</span><em class="br">${idx[i % 4]}${iconHTML(f)}</em></span></span></button>`).join('');
-      const its = [...row.children]; let n = 0; msg.textContent = fast ? '' : 'Flip all 3 cards – match them to win'; msg.className = 'ign-msg';
+      const its = [...row.children]; let n = 0; msg.textContent = fast ? '' : 'Flip 3 cards – match to win'; msg.className = 'ign-msg';
       if (!fast) { Snd.whoosh(); await sleep(520); }
       const flip = async b => { if (b.classList.contains('up')) return; b.classList.add('up'); n++; Snd.thud(); Snd.tick(); buzz(12); const up = faces.filter((_, i) => its[i].classList.contains('up'));
         if (n === 2 && up[0] === up[1]) { const last = its.find(x => !x.classList.contains('up')); if (last && !fast) { last.classList.add('tease'); msg.textContent = 'ONE MORE TO MATCH… 👀'; msg.className = 'ign-msg hot'; Snd.antic(1); } } };
