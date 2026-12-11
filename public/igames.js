@@ -832,147 +832,152 @@
   }
 
   // =====================================================================================
-  // COIN DROPPER – a pinball playfield feeding a coin pusher. Drop the coin, it bounces down through the bumpers into
-  // the chute, the pusher slides forward and shoves the row of prize tokens along the shelf: the token at the front edge
-  // either drops into the prize bin (win) or teeters on the lip and stays (no win). The result is fixed by the server.
-  const DW = 360, DH = 440, DR = 11, DG = 800;
+  // COIN DROPPER – an arcade coin pusher (like the Namco machines): the coin falls through a pinball back-board, lands on the
+  // plate in front of the pusher, the pusher sweeps forward and shoves the whole pile of coins and prize tokens towards the
+  // front edge. Prize tokens that tip over the edge land in the tray. The result is fixed by the server – the pile is laid
+  // out and the sweep is sized so that only the winning token can reach the edge.
+  const DW = 360, DH = 556, DR = 11, DG = 800, EDGE = 470, TRR = 16, HOME = 278;
   const DWORLD = (() => {
     const circles = [], segs = [];
-    // bumpers (kick) and pins
-    [[112, 92, 19], [248, 92, 19], [180, 146, 19]].forEach(([x, y, r], i) => circles.push({ x, y, r, kick: 330, bump: i + 1, lit: 0 }));
-    const pin = (x, y) => circles.push({ x, y, r: 4.2, kick: 0, lit: 0 });
-    [[50, 58], [100, 52], [150, 52], [210, 52], [260, 52], [310, 58], [180, 98], [96, 172], [118, 198], [230, 168], [282, 176], [150, 196], [206, 214], [40, 214]].forEach(([x, y]) => pin(x, y));
-    // walls, slingshots, funnel to the left chute
+    [[84, 88, 17], [180, 66, 17], [276, 88, 17], [132, 142, 15], [228, 142, 15]].forEach(([x, y, r], i) => circles.push({ x, y, r, kick: 330, bump: i, lit: 0 }));
+    [[48, 52], [132, 50], [228, 50], [312, 52], [44, 116], [180, 104], [316, 116], [96, 178], [180, 176], [264, 178], [130, 210], [230, 210]].forEach(([x, y]) => circles.push({ x, y, r: 4.2, kick: 0, lit: 0 }));
     const seg = (x1, y1, x2, y2, e = 0.5) => segs.push({ x1, y1, x2, y2, e });
-    seg(8, 20, 8, 240); seg(352, 20, 352, 214, 0.5);
-    seg(352, 214, 94, 262, 0.35);            // long ramp down to the chute
-    seg(8, 232, 54, 262, 0.35);              // left slope
-    seg(54, 262, 54, 326, 0.2); seg(94, 262, 94, 326, 0.2);   // glass chute
-    seg(8, 126, 52, 166, 0.9); seg(352, 126, 308, 166, 0.9); // slingshots
+    seg(8, 4, 8, 214); seg(352, 4, 352, 214); seg(8, 4, 352, 4, 0.3);
+    seg(8, 150, 50, 190, 0.9); seg(352, 150, 310, 190, 0.9);      // slingshots
+    seg(8, 214, 150, 248, 0.35); seg(352, 214, 210, 248, 0.35);   // funnel into the slot
+    seg(150, 248, 150, 268, 0.2); seg(210, 248, 210, 268, 0.2);
     return { circles, segs };
   })();
-  // one fixed step of the coin: returns events for sound/flash
   function dropStep(p, dt, ev) {
     p.vy += DG * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ph += (p.vx / 20) * dt * 3;
     for (const c of DWORLD.circles) { const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), m = DR + c.r;
       if (d < m && d > 0.001) { const nx = dx / d, ny = dy / d; p.x = c.x + nx * m; p.y = c.y + ny * m; const vn = p.vx * nx + p.vy * ny;
-        if (vn < 0) { p.vx -= (1.55 - (c.kick ? 0 : 0.2)) * vn * nx; p.vy -= (1.55 - (c.kick ? 0 : 0.2)) * vn * ny; if (c.kick) { p.vx += nx * c.kick; p.vy += ny * c.kick; } p.vx += (Math.random() - 0.5) * 14; ev && ev(c); } } }
+        if (vn < 0) { const k = 1.55 - (c.kick ? 0 : 0.2); p.vx -= k * vn * nx; p.vy -= k * vn * ny; if (c.kick) { p.vx += nx * c.kick; p.vy += ny * c.kick; } p.vx += (Math.random() - 0.5) * 14; ev && ev(c); } } }
     for (const s of DWORLD.segs) { const ex = s.x2 - s.x1, ey = s.y2 - s.y1, L2 = ex * ex + ey * ey; let u = ((p.x - s.x1) * ex + (p.y - s.y1) * ey) / L2; u = Math.max(0, Math.min(1, u));
       const cx = s.x1 + ex * u, cy = s.y1 + ey * u, dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy);
       if (d < DR && d > 0.0001) { const nx = dx / d, ny = dy / d; p.x = cx + nx * DR; p.y = cy + ny * DR; const vn = p.vx * nx + p.vy * ny;
-        if (vn < 0) { const tx = -ny, ty = nx, vt = p.vx * tx + p.vy * ty; p.vx = tx * vt * 0.985 + nx * -vn * s.e; p.vy = ty * vt * 0.985 + ny * -vn * s.e; if (s.e > 0.8) ev && ev({ sling: 1 }); } } }
+        if (vn < 0) { const tx = -ny, ty = nx, vt = p.vx * tx + p.vy * ty; p.vx = tx * vt * 0.985 + nx * -vn * s.e; p.vy = ty * vt * 0.985 + ny * -vn * s.e; } } }
     p.vx = Math.max(-520, Math.min(520, p.vx)); p.vy = Math.max(-520, Math.min(700, p.vy));
   }
-  // run one drop to the end of the chute without drawing (used by the tests)
   function dropSim(x0) { const p = { x: x0, y: 30, vx: (Math.random() - 0.5) * 60, vy: 0, ph: 0 }; let t = 0, slow = 0;
-    while (p.y < 322 && t < 40) { dropStep(p, 1 / 120); t += 1 / 120; if (Math.hypot(p.vx, p.vy) < 14 && p.y > 140 && p.y < 262) { slow += 1 / 120; if (slow > 0.5) { p.vx += p.x > 150 ? -80 : 60; slow = 0; } } else slow = 0; }
-    return { t, ok: p.y >= 322, pos: [Math.round(p.x), Math.round(p.y)] }; }
+    while (p.y < 264 && t < 40) { dropStep(p, 1 / 120); t += 1 / 120; if (Math.hypot(p.vx, p.vy) < 14 && p.y > 100 && p.y < 246) { slow += 1 / 120; if (slow > 0.5) { p.vx += p.x > 180 ? -80 : 80; slow = 0; } } else slow = 0; }
+    return { t, ok: p.y >= 264 && p.x > 150 && p.x < 210, pos: [Math.round(p.x), Math.round(p.y)] }; }
+  // the pile of coins on the plate: position-based, so a pushed row shoves the rows in front of it
+  function pileStep(tokens, front, noCross, iters = 6) {
+    for (let it = 0; it < iters; it++) {
+      for (let i = 0; i < tokens.length; i++) { const a = tokens[i]; if (a.fall) continue;
+        for (let j = i + 1; j < tokens.length; j++) { const b = tokens[j]; if (b.fall) continue; const dx = b.x - a.x, dy = b.y - a.y, m = TRR * 2 - 0.5;
+          if (Math.abs(dx) < m && Math.abs(dy) < m) { const d = Math.hypot(dx, dy); if (d < m) { const nx = d > 0.001 ? dx / d : 1, ny = d > 0.001 ? dy / d : 0, o = (m - d) / 2;
+              // the one nearer the pusher gives way less
+              a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o; } } } }
+      for (const a of tokens) { if (a.fall) continue; a.x = Math.max(20 + TRR, Math.min(340 - TRR, a.x)); if (a.y < front + TRR) a.y = front + TRR; if (noCross && a.keep && a.y > EDGE - 2) a.y = EDGE - 2; }
+    }
+  }
 
   function Dropper(host, o) {
     const t = o.theme, root = o.root; host.classList.add('ig-dropper');
     const prizes = (o.prizes && o.prizes.length) ? o.prizes : [{ i: 0, prize: 'WIN', icon: '⭐', cash: 0 }];
     const F = frame(host, o, `<div class="igd-wrap"><canvas class="igd-cv"></canvas></div>`, 'Drop the coin – and watch where it lands');
     const cv = F.play.querySelector('.igd-cv'), c = cv.getContext('2d'), d = DPR(); cv.width = DW * d; cv.height = DH * d; c.setTransform(d, 0, 0, d, 0, 0);
-    const msg = F.msg, LIP = 300, SHELF = 362, TR = 22, PITCH = 46, X0 = 124, HOME = 56, FWIN = 148, FLOSE = 124, NT = 4;
-    const tokText = p => { const cash = p.cash ? gbp(p.cash) : null; if (cash) return cash; const m = String(p.prize || '').match(/£[\d,.]+[kK]?/); if (m) return m[0]; return String(p.prize || 'WIN').split(/\s+/)[0].slice(0, 7).toUpperCase(); };
-    // ---- the static scenery, drawn once: pinball playfield, glass chute, shelf, prize bin
-    const bg = document.createElement('canvas'); bg.width = DW * d; bg.height = DH * d; const b = bg.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0);
-    (() => { const gr = b.createLinearGradient(0, 0, 0, 330); gr.addColorStop(0, '#2a0f5e'); gr.addColorStop(0.5, '#150b3d'); gr.addColorStop(1, '#0a0724'); b.fillStyle = gr; b.fillRect(0, 0, DW, DH);
-      // star dust + rings
-      for (let k = 0; k < 90; k++) { b.globalAlpha = rnd(0.12, 0.5); b.fillStyle = pick(['#fff', '#8fb4ff', '#ff8fb0', '#ffe28a']); b.fillRect(rnd(10, DW - 10), rnd(24, 300), 1.4, 1.4); } b.globalAlpha = 1;
-      b.strokeStyle = 'rgba(120,90,255,.18)'; b.lineWidth = 2; for (let k = 1; k < 5; k++) { b.beginPath(); b.arc(180, 146, 30 + k * 34, 0, TAU); b.stroke(); }
-      // top arch + title
-      b.save(); b.shadowColor = '#ff2d7a'; b.shadowBlur = 14; b.strokeStyle = '#ff4f95'; b.lineWidth = 3; b.beginPath(); b.moveTo(8, 60); b.quadraticCurveTo(8, 14, 70, 12); b.lineTo(290, 12); b.quadraticCurveTo(352, 14, 352, 60); b.stroke(); b.restore();
-      b.fillStyle = goldGrad(b, 0, 0, 0, 40); b.font = '400 15px "Russo One", Inter, sans-serif'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('SHEPPEY ELITE  •  COIN DROP', 180, 30);
-      // lane lights + slingshots + flipper-style guides
-      b.save(); b.shadowColor = '#2fd8ff'; b.shadowBlur = 10; b.strokeStyle = '#59e0ff'; b.lineWidth = 3; b.lineCap = 'round';
-      DWORLD.segs.forEach(s => { b.beginPath(); b.moveTo(s.x1, s.y1); b.lineTo(s.x2, s.y2); b.stroke(); }); b.restore();
-      b.fillStyle = 'rgba(255,72,140,.55)'; [[8, 126, 52, 166], [352, 126, 308, 166]].forEach(([x1, y1, x2, y2]) => { b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.lineTo(x1 + (x2 > x1 ? -6 : 6), y2); b.closePath(); b.fill(); });
-      // glass chute
-      const gc = b.createLinearGradient(54, 0, 94, 0); gc.addColorStop(0, 'rgba(120,200,255,.25)'); gc.addColorStop(0.5, 'rgba(255,255,255,.07)'); gc.addColorStop(1, 'rgba(120,200,255,.25)'); b.fillStyle = gc; b.fillRect(54, 262, 40, 64);
-      // cabinet / shelf area
-      const cg = b.createLinearGradient(0, 322, 0, DH); cg.addColorStop(0, '#16102f'); cg.addColorStop(1, '#07061a'); b.fillStyle = cg; b.fillRect(0, 322, DW, DH - 322);
-      b.fillStyle = goldGrad(b, 0, 322, DW, 328); b.fillRect(0, 320, DW, 4);
-      // marquee bulbs along the lip
-      for (let k = 0; k < 18; k++) { b.fillStyle = k % 2 ? '#ffd84d' : '#ff5a8a'; b.beginPath(); b.arc(10 + k * 19.6, 428, 3, 0, TAU); b.fill(); }
-      // the shelf
-      const sg = b.createLinearGradient(0, SHELF, 0, SHELF + 26); sg.addColorStop(0, '#d9dde8'); sg.addColorStop(0.18, '#8a90a4'); sg.addColorStop(1, '#3a3f55'); b.fillStyle = sg; b.fillRect(8, SHELF, LIP - 8 + 6, 26);
-      b.fillStyle = 'rgba(255,255,255,.35)'; b.fillRect(8, SHELF, LIP - 2, 2); b.fillStyle = goldGrad(b, LIP, SHELF, LIP + 8, SHELF + 26); b.fillRect(LIP - 2, SHELF, 8, 26);
-      b.fillStyle = 'rgba(0,0,0,.35)'; b.fillRect(8, SHELF + 26, LIP - 2, 4);
-      // prize bin
-      const bn = b.createLinearGradient(0, 330, 0, 424); bn.addColorStop(0, 'rgba(255,214,90,.06)'); bn.addColorStop(1, 'rgba(255,214,90,.22)'); b.fillStyle = bn; b.fillRect(LIP + 8, 336, DW - LIP - 14, 88);
-      b.strokeStyle = '#ffd84d'; b.lineWidth = 2.5; b.strokeRect(LIP + 8, 336, DW - LIP - 14, 88);
-      b.fillStyle = '#ffd84d'; b.font = '400 11px "Russo One", Inter, sans-serif'; b.textAlign = 'center'; b.fillText('PRIZE', LIP + 8 + (DW - LIP - 14) / 2, 348); b.fillText('BIN', LIP + 8 + (DW - LIP - 14) / 2, 361); })();
-
-    // ---- state
-    const st = { coin: null, front: HOME, tokens: [], back: [], coinX: 0, fall: null, flash: 0, parts: [], binGlow: 0 };
-    const layout = r => { const pool = shuffle(prizes.slice()); const w = r.win ? prizes.find(p => p.i === r.win.i) || r.win : null;
-      st.tokens = Array.from({ length: NT }, (_, k) => { const p = k === NT - 1 ? (w || pool[k % pool.length]) : pool[k % pool.length]; return { p, x0: X0 + k * PITCH, x: X0 + k * PITCH, y: 0, rot: 0, gone: false }; });
-      st.back = Array.from({ length: NT - 1 }, (_, k) => ({ p: pool[(k + 2) % pool.length], x0: X0 + 23 + k * PITCH, x: X0 + 23 + k * PITCH })); st.coin = null; st.coinX = 76; st.front = HOME; st.fall = null; st.parts = []; };
+    const msg = F.msg;
+    const tokText = p => { if (p.cash) return gbp(p.cash); const m = String(p.prize || '').match(/£[\d,.]+[kK]?/); if (m) return m[0]; return String(p.prize || 'WIN').split(/\s+/)[0].slice(0, 6).toUpperCase(); };
+    const emo = p => isImg(p.icon) ? '⭐' : (p.icon || '⭐');
     const rank = p => { const top = topPrize(prizes); return top && p.i === top.i ? 'top' : p.cash ? 'cash' : 'item'; };
-    const token = (x, y, r, p, rot = 0, glow = 0) => { c.save(); c.translate(x, y); c.rotate(rot); if (glow) { c.shadowColor = '#ffd84d'; c.shadowBlur = glow; }
-      const k = rank(p), col = k === 'top' ? ['#fff4c2', '#e0a21a', '#7a1fff'] : k === 'cash' ? ['#fff0b8', '#d9a21f', '#1f8a4c'] : ['#f3f6ff', '#aab4cc', '#2f6bff'];
-      c.fillStyle = '#5b430b'; c.beginPath(); c.arc(0, 2, r, 0, TAU); c.fill(); const g = c.createLinearGradient(-r, -r, r, r); g.addColorStop(0, col[0]); g.addColorStop(0.5, col[1]); g.addColorStop(1, mix(col[1], -0.4)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.shadowBlur = 0;
-      c.strokeStyle = 'rgba(70,45,0,.55)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r - 3.2, 0, TAU); c.stroke(); c.fillStyle = col[2]; c.globalAlpha = 0.92; c.beginPath(); c.arc(0, 0, r - 5, 0, TAU); c.fill(); c.globalAlpha = 1;
-      const tx = tokText(p), fs = tx.length > 4 ? 8.4 : tx.length > 3 ? 10 : 12.5; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${fs * r / 19}px Inter, sans-serif`; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.strokeText(tx, 0, 0.5); c.fillText(tx, 0, 0.5);
+    // ---- static scenery
+    const bg = document.createElement('canvas'); bg.width = DW * d; bg.height = DH * d; const b = bg.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0);
+    (() => { const gr = b.createLinearGradient(0, 0, 0, 270); gr.addColorStop(0, '#2a0f5e'); gr.addColorStop(0.6, '#150b3d'); gr.addColorStop(1, '#0a0724'); b.fillStyle = gr; b.fillRect(0, 0, DW, DH);
+      for (let k = 0; k < 80; k++) { b.globalAlpha = rnd(0.12, 0.5); b.fillStyle = pick(['#fff', '#8fb4ff', '#ff8fb0', '#ffe28a']); b.fillRect(rnd(10, DW - 10), rnd(24, 240), 1.4, 1.4); } b.globalAlpha = 1;
+      b.strokeStyle = 'rgba(120,90,255,.18)'; b.lineWidth = 2; for (let k = 1; k < 5; k++) { b.beginPath(); b.arc(180, 120, 30 + k * 34, 0, TAU); b.stroke(); }
+      b.save(); b.shadowColor = '#ff2d7a'; b.shadowBlur = 14; b.strokeStyle = '#ff4f95'; b.lineWidth = 3; b.beginPath(); b.moveTo(8, 56); b.quadraticCurveTo(8, 12, 70, 10); b.lineTo(290, 10); b.quadraticCurveTo(352, 12, 352, 56); b.stroke(); b.restore();
+      b.fillStyle = goldGrad(b, 0, 0, 0, 36); b.font = '400 14px "Russo One", Inter, sans-serif'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('SHEPPEY ELITE  •  COIN DROPPER', 180, 28);
+      b.save(); b.shadowColor = '#2fd8ff'; b.shadowBlur = 10; b.strokeStyle = '#59e0ff'; b.lineWidth = 3; b.lineCap = 'round'; DWORLD.segs.forEach(s => { b.beginPath(); b.moveTo(s.x1, s.y1); b.lineTo(s.x2, s.y2); b.stroke(); }); b.restore();
+      b.fillStyle = 'rgba(255,72,140,.55)'; [[8, 150, 50, 190], [352, 150, 310, 190]].forEach(([x1, y1, x2, y2]) => { b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.lineTo(x1, y2); b.closePath(); b.fill(); });
+      // the slot light
+      b.fillStyle = 'rgba(255,216,77,.25)'; b.fillRect(150, 248, 60, 18); b.fillStyle = '#ffd84d'; b.font = '900 9px Inter, sans-serif'; b.fillText('COIN SLOT', 180, 258);
+      // cabinet body + plate (steel, brushed) with chrome side rails
+      const cg = b.createLinearGradient(0, 266, 0, DH); cg.addColorStop(0, '#15102c'); cg.addColorStop(1, '#07061a'); b.fillStyle = cg; b.fillRect(0, 266, DW, DH - 266);
+      const pl = b.createLinearGradient(0, 266, 0, EDGE); pl.addColorStop(0, '#6b7287'); pl.addColorStop(0.5, '#aab2c6'); pl.addColorStop(1, '#8a92a8'); b.fillStyle = pl; b.fillRect(20, 266, 320, EDGE - 266);
+      b.globalAlpha = 0.12; for (let k = 0; k < 320; k += 3) { b.fillStyle = k % 6 ? '#fff' : '#000'; b.fillRect(20 + k, 266, 1, EDGE - 266); } b.globalAlpha = 1;
+      [[0, 20], [340, 20]].forEach(([x, w]) => { const rg = b.createLinearGradient(x, 0, x + w, 0); rg.addColorStop(0, '#3a3f55'); rg.addColorStop(0.5, '#e8ecf6'); rg.addColorStop(1, '#4a5069'); b.fillStyle = rg; b.fillRect(x, 248, w, EDGE - 248);
+        for (let y = 262; y < EDGE - 6; y += 20) { b.fillStyle = (y / 20 | 0) % 2 ? '#ffd84d' : '#ff5a8a'; b.beginPath(); b.arc(x + w / 2, y, 3, 0, TAU); b.fill(); } });
+      // front lip + checker strip, then the prize tray
+      b.fillStyle = goldGrad(b, 0, EDGE, DW, EDGE + 8); b.fillRect(0, EDGE, DW, 8); for (let k = 0; k < DW; k += 16) { b.fillStyle = '#111'; b.fillRect(k + (0), EDGE + 1, 8, 6); }
+      const tg = b.createLinearGradient(0, EDGE + 8, 0, DH - 14); tg.addColorStop(0, '#1b1840'); tg.addColorStop(1, '#2a2460'); b.fillStyle = tg; b.fillRect(14, EDGE + 14, DW - 28, DH - EDGE - 30); b.strokeStyle = '#ffd84d'; b.lineWidth = 2.5; b.strokeRect(14, EDGE + 14, DW - 28, DH - EDGE - 30);
+      b.fillStyle = 'rgba(255,216,77,.8)'; b.font = '400 10px "Russo One", Inter, sans-serif'; b.fillText('PRIZE TRAY', 180, DH - 24);
+      for (let k = 0; k < 19; k++) { b.fillStyle = k % 2 ? '#ffd84d' : '#ff5a8a'; b.beginPath(); b.arc(10 + k * 19.6, DH - 8, 3, 0, TAU); b.fill(); } })();
+
+    // ---- tokens
+    const COPPER = ['#e0a070', '#c77b4a', '#8a4a22'], GOLDC = ['#fff0b8', '#e0b030', '#8a6514'], SILV = ['#f2f4fa', '#b4bccd', '#6a7186'];
+    const st = { toks: [], tray: [], front: HOME, coin: null, parts: [], hang: true };
+    const mkPlain = (x, y) => { const m = pick([COPPER, COPPER, COPPER, GOLDC, SILV]); return { x, y, r: TRR, m, rot: rnd(0, TAU) }; };
+    const layout = r => { const win = r.win ? (prizes.find(p => p.i === r.win.i) || r.win) : null, pool = shuffle(prizes.slice()), ROWS = 5, COLS = 9; const g = [];
+      for (let ro = 0; ro < ROWS; ro++) for (let k = 0; k < COLS; k++) g.push({ ro, k, x: 180 + (k - 4) * 33 + (ro % 2 ? 7 : -7) + rnd(-1, 1), y: EDGE - 18 - ro * 31 + rnd(-1, 1) });
+      const toks = g.map(q => mkPlain(q.x, q.y)); const at = (ro, k) => toks[ro * COLS + k]; const setP = (tk, p, keep) => { tk.p = p; tk.keep = keep; };
+      if (win) { const w = at(rint(0, 1), rint(2, 6)); setP(w, win, false); w.win = true; const rows = [3, 4, 3, 4, 3]; shuffle(rows.slice()).forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[n % pool.length], true); }); }
+      else { setP(at(1, rint(2, 6)), pool[0], true); [2, 3, 3, 4, 4].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[(n + 1) % pool.length], true); }); }
+      st.toks = toks; st.tray = []; st.front = HOME; st.coin = null; st.parts = []; st.hang = true; };
+    const token = (x, y, r, tk, glow = 0) => { c.save(); c.translate(x, y); if (glow) { c.shadowColor = '#ffd84d'; c.shadowBlur = glow; }
+      if (!tk.p) { c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.arc(1.5, 2.5, r, 0, TAU); c.fill(); c.shadowBlur = 0; const g = c.createRadialGradient(-r * 0.35, -r * 0.4, 1, 0, 0, r); g.addColorStop(0, tk.m[0]); g.addColorStop(0.55, tk.m[1]); g.addColorStop(1, tk.m[2]); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(60,30,10,.45)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r - 2.6, 0, TAU); c.stroke(); c.rotate(tk.rot); c.fillStyle = 'rgba(60,30,10,.35)'; c.fillRect(-1.2, -5, 2.4, 10); c.fillRect(-5, -1.2, 10, 2.4); }
+      else { const k = rank(tk.p), col = k === 'top' ? ['#fff4c2', '#e0a21a', '#7a1fff'] : k === 'cash' ? ['#fff0b8', '#d9a21f', '#16a05a'] : ['#f3f6ff', '#aab4cc', '#2f6bff'];
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(1.5, 3, r, 0, TAU); c.fill(); c.shadowBlur = glow; const g = c.createLinearGradient(-r, -r, r, r); g.addColorStop(0, col[0]); g.addColorStop(0.5, col[1]); g.addColorStop(1, mix(col[1], -0.4)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.shadowBlur = 0;
+        c.fillStyle = col[2]; c.beginPath(); c.arc(0, 0, r - 3.4, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r - 3.4, 0, TAU); c.stroke();
+        const tx = tokText(tk.p), fs = tx.length > 4 ? 8.6 : tx.length > 3 ? 10.5 : 13; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${fs * r / 16}px Inter, sans-serif`; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2; c.strokeText(tx, 0, 0.5); c.fillText(tx, 0, 0.5); }
       c.restore(); };
-    const chain = () => { const xc = Math.max(76, st.front + 11); let prev = xc, rp = DR; st.coinX = xc; st.tokens.forEach((tk, k) => { if (tk.gone) return; const nx = Math.max(tk.x0, prev + rp + TR - 2); tk.x = nx; prev = nx; rp = TR; }); };
     const draw = () => { c.clearRect(0, 0, DW, DH); c.drawImage(bg, 0, 0, DW, DH);
-      // bumpers + pins
-      DWORLD.circles.forEach(q => { const lit = q.lit > 0 ? q.lit : 0; if (q.kick) { c.save(); c.shadowColor = '#ff2d7a'; c.shadowBlur = 8 + lit * 22; const g = c.createRadialGradient(q.x - 5, q.y - 6, 2, q.x, q.y, q.r); g.addColorStop(0, lit ? '#fff' : '#ff8fb8'); g.addColorStop(0.6, lit ? '#ffd84d' : '#e02068'); g.addColorStop(1, '#6a0b3a'); c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, q.r + lit * 3, 0, TAU); c.fill(); c.restore();
-          c.strokeStyle = '#ffd84d'; c.lineWidth = 2.5; c.beginPath(); c.arc(q.x, q.y, q.r - 4, 0, TAU); c.stroke(); c.fillStyle = '#fff'; c.font = '900 13px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(q.bump === 3 ? 'SER' : String(q.bump * 100), q.x, q.y + 0.5); }
+      DWORLD.circles.forEach(q => { const lit = q.lit > 0 ? q.lit : 0;
+        if (q.kick) { c.save(); c.shadowColor = '#ff2d7a'; c.shadowBlur = 8 + lit * 22; const g = c.createRadialGradient(q.x - 5, q.y - 6, 2, q.x, q.y, q.r); g.addColorStop(0, lit ? '#fff' : '#ff8fb8'); g.addColorStop(0.6, lit ? '#ffd84d' : '#e02068'); g.addColorStop(1, '#6a0b3a'); c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, q.r + lit * 3, 0, TAU); c.fill(); c.restore();
+          c.strokeStyle = '#ffd84d'; c.lineWidth = 2.5; c.beginPath(); c.arc(q.x, q.y, q.r - 3.5, 0, TAU); c.stroke(); c.font = `${q.r * 1.05}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(emo(prizes[q.bump % prizes.length]), q.x, q.y + 1); }
         else { c.fillStyle = lit ? '#fff' : '#cfd6ff'; c.shadowColor = '#7aa0ff'; c.shadowBlur = lit ? 14 : 4; c.beginPath(); c.arc(q.x, q.y, q.r, 0, TAU); c.fill(); c.shadowBlur = 0; } });
-      // hanging coin at the dropper
-      if (!st.coin && !st.settled) drawCoin(c, 180, 42, DR, 0);
-      // falling coin (with a tail)
-      if (st.coin) { const p = st.coin; if (p.y < 322 && p.trail) { p.trail.forEach((q, k) => { c.globalAlpha = k / p.trail.length * 0.35; drawCoin(c, q[0], q[1], DR * 0.8, 0); }); c.globalAlpha = 1; } if (p.y < 340) drawCoin(c, p.x, p.y, DR, p.ph); }
-      // shelf row: back tokens first, then the front row, the coin and the pusher
-      st.back.forEach(tk => token(tk.x, SHELF - TR * 0.8 - 8, TR * 0.8, tk.p));
-      st.tokens.forEach(tk => { if (tk.gone) return; if (tk.fall) token(tk.fall.x, tk.fall.y, TR, tk.p, tk.fall.rot, 18 + st.binGlow * 12); else token(tk.x, SHELF - TR + 1, TR, tk.p, tk.rot || 0, tk.hot ? 14 : 0); });
-      if (st.settled) { c.save(); c.translate(st.coinX, SHELF - DR + 1); c.fillStyle = goldGrad(c, -DR, -DR, DR, DR); c.beginPath(); c.arc(0, 0, DR, 0, TAU); c.fill(); c.strokeStyle = 'rgba(110,79,14,.8)'; c.stroke(); c.restore(); }
-      // pusher head with a piston
-      const f = st.front, pg = c.createLinearGradient(0, SHELF - 52, 0, SHELF); pg.addColorStop(0, '#eef1fa'); pg.addColorStop(0.5, '#9aa3bd'); pg.addColorStop(1, '#4a5069');
-      c.fillStyle = '#3a3f55'; c.fillRect(6, SHELF - 22, f - 6, 10); c.fillStyle = pg; c.fillRect(f - 26, SHELF - 52, 26, 52); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(f - 26, SHELF - 52, 26, 3); c.fillStyle = '#ff2d4a'; c.fillRect(f - 8, SHELF - 40, 5, 28);
-      // particles
+      if (st.hang) drawCoin(c, 180, 36, DR, 0);
+      // coins on the plate, then the pusher, then anything falling into the tray
+      st.toks.forEach(tk => { if (!tk.fall) token(tk.x, tk.y, TRR, tk, tk.win && st.glow ? 16 : 0); });
+      const f = st.front, pg = c.createLinearGradient(0, f - 32, 0, f); pg.addColorStop(0, '#f4f6fc'); pg.addColorStop(0.5, '#a8b0c6'); pg.addColorStop(1, '#585f78');
+      c.fillStyle = '#2e3248'; c.fillRect(30, 248, 12, f - 248); c.fillRect(318, 248, 12, f - 248);
+      c.fillStyle = pg; c.fillRect(20, f - 30, 320, 30); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(20, f - 30, 320, 2.5);
+      for (let k = 20; k < 340; k += 20) { c.fillStyle = (k / 20) % 2 ? '#ffd84d' : '#15151f'; c.fillRect(k, f - 6, 20, 6); }
+      if (st.coin) { const p = st.coin, s = p.s || 1; drawCoin(c, p.x, p.y, DR * s, p.ph); }
+      st.toks.forEach(tk => { if (!tk.fall) return; const fl = tk.fall, z = 1 + Math.min(0.5, Math.max(0, fl.y - EDGE) / 140); c.save(); c.globalAlpha = 0.3; c.fillStyle = '#000'; c.beginPath(); c.ellipse(fl.x + 4, Math.max(fl.y, EDGE + 20) + 16, TRR, TRR * 0.4, 0, 0, TAU); c.fill(); c.restore(); token(fl.x, fl.y, TRR * z, tk, tk.p ? 18 : 0); });
       st.parts.forEach(q => { c.globalAlpha = Math.max(0, q.l / 40); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y, q.s, 0, TAU); c.fill(); }); c.globalAlpha = 1; };
     const burstAt = (x, y, n, cols) => { for (let k = 0; k < n; k++) st.parts.push({ x, y, vx: rnd(-3, 3), vy: rnd(-5, -0.5), s: rnd(1.5, 3.4), l: rint(26, 40), c: pick(cols) }); };
-    let raf = 0, dead = false;
+    let raf = 0, dead = false, rep = null;
     const frameLoop = fn => new Promise(res => { let last = performance.now(); const step = now => { if (dead) return res(); const dt = Math.min(0.05, (now - last) / 1000); last = now; DWORLD.circles.forEach(q => { if (q.lit > 0) q.lit = Math.max(0, q.lit - dt * 4); });
-        st.parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.l--; }); st.parts = st.parts.filter(q => q.l > 0); st.binGlow = Math.max(0, st.binGlow - dt * 1.2);
+        st.parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.l--; }); st.parts = st.parts.filter(q => q.l > 0);
         const done = fn(dt); draw(); if (done) res(); else raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); });
-    layout({}); chain(); draw();
+    layout({}); draw();
 
     async function one(r, fast) {
-      F.start(r); msg.textContent = fast ? '' : 'Dropping the coin…'; msg.className = 'ign-msg'; layout(r); chain(); st.settled = false; draw();
+      F.start(r); msg.textContent = fast ? '' : 'Dropping the coin…'; msg.className = 'ign-msg'; layout(r); st.glow = false; draw();
       const sp = fast ? 2.2 : 1; Snd.whoosh();
-      // 1) the coin falls through the pinball field
-      const p = { x: rnd(110, 250), y: 30, vx: rnd(-50, 50), vy: 0, ph: 0, trail: [] }; st.coin = p; let tt = 0, slow = 0, lastTick = 0;
+      // 1) the coin drops through the pinball back-board
+      const p = { x: rnd(120, 240), y: 36, vx: rnd(-50, 50), vy: 0, ph: 0 }; st.coin = p; st.hang = false; let tt = 0, slow = 0, lastTick = 0;
       await frameLoop(dt => { const n = Math.ceil(dt * sp / (1 / 120)); for (let k = 0; k < n; k++) { dropStep(p, dt * sp / n, q => { q.lit = 1; const now = performance.now(); if (now - lastTick > 45) { lastTick = now; q.kick ? (Snd.pop(), buzz(8)) : Snd.peg(); if (q.kick) burstAt(q.x, q.y, 6, ['#ffd84d', '#ff8fb8', '#fff']); } }); }
-        tt += dt * sp; p.trail.push([p.x, p.y]); if (p.trail.length > 7) p.trail.shift();
-        if (Math.hypot(p.vx, p.vy) < 16 && p.y > 140 && p.y < 262) { slow += dt; if (slow > 0.5) { p.vx += p.x > 150 ? -90 : 70; p.vy -= 60; slow = 0; } } else slow = 0;
-        if (tt > 9 && p.y < 262) { p.x += (74 - p.x) * 0.15; p.y += 3; p.vx = 0; p.vy = 80; }
-        return p.y >= 322; });
-      // 2) it clunks onto the shelf in front of the pusher
-      const fy = SHELF - DR + 1; let vy = 120; p.x = Math.max(66, Math.min(82, p.x)); p.trail = null;
-      await frameLoop(dt => { vy += 900 * dt; p.y += vy * dt * sp; p.x += (76 - p.x) * 0.3; if (p.y >= fy) { p.y = fy; return true; } return false; });
-      Snd.clack(); Snd.thud(); buzz(15); st.coin = null; st.settled = true; msg.textContent = fast ? '' : 'The pusher moves…'; await sleep((fast ? 120 : 450) / 1);
-      // 3) the pusher slides forward along the shelf, shoving the row
-      const target = r.win ? FWIN : FLOSE, T = (fast ? 0.7 : (r.win ? 1.9 : 1.7)); let el = 0, fell = false; if (!fast) Snd.whirr(2.4);
-      await frameLoop(dt => { el += dt; const u = Math.min(1, el / T), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; st.front = HOME + (target - HOME) * e; chain();
-        const last = st.tokens[NT - 1]; if (r.win && !fell && last.x > LIP) { fell = true; last.fall = { x: last.x, y: SHELF - TR + 1, vx: 70, vy: -30, rot: 0, vr: 3.2 }; Snd.thud(); buzz(30); }
-        if (last.fall) { const f = last.fall; f.vy += 1100 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; const floor = 408 - TR; if (f.y >= floor) { f.y = floor; if (Math.abs(f.vy) > 140) { f.vy *= -0.32; f.vx *= 0.5; f.vr *= 0.5; Snd.clack(); } else { f.vy = 0; f.vx = 0; f.vr = 0; f.done = 1; } } }
-        if (!r.win && u > 0.88 && !last.hot) { last.hot = true; }
-        if (!r.win && u > 0.88) last.rot = Math.sin((u - 0.88) * 90) * 0.1 * (1 - (u - 0.88) / 0.12 * 0.4);
-        return u >= 1 && (!last.fall || last.fall.done); });
-      const lastTok = st.tokens[NT - 1];
-      if (r.win) { st.binGlow = 1; const bx = lastTok.fall ? lastTok.fall.x : 330; Snd.coin(); burstAt(bx, 390, 26, ['#ffd84d', '#fff', t.win || '#22d36b']); if (!fast) { const rc = cv.getBoundingClientRect(); const px = rc.left + bx / DW * rc.width, py = rc.top + 390 / DH * rc.height; coins(root, t, 14, px, py); } msg.textContent = winText(r.win) + '!'; msg.className = 'ign-msg win'; }
-      else { lastTok.rot = 0; Snd.stop(); msg.textContent = 'So close – it stayed on the edge'; msg.className = 'ign-msg lose'; }
-      F.end(r); await frameLoop(dt => { el += dt; return el > (fast ? 0.35 : 0.9) + T; });
+        tt += dt * sp; if (Math.hypot(p.vx, p.vy) < 16 && p.y > 100 && p.y < 246) { slow += dt; if (slow > 0.5) { p.vx += p.x > 180 ? -90 : 90; p.vy -= 60; slow = 0; } } else slow = 0;
+        if (tt > 9 && p.y < 246) { p.x += (180 - p.x) * 0.15; p.y += 3; p.vx = 0; p.vy = 80; }
+        return p.y >= 264; });
+      // 2) it falls from the slot onto the plate in front of the pusher
+      const cx = Math.max(176, Math.min(184, p.x)) + rnd(-4, 4), cy = HOME + 17; let vy = 160;
+      await frameLoop(dt => { vy += 900 * dt; p.y += vy * dt * sp; p.x += (cx - p.x) * 0.25; p.s = 1 + 0.45 * Math.min(1, (p.y - 248) / (cy - 248)); if (p.y >= cy) { p.y = cy; p.s = 1.45; return true; } return false; });
+      Snd.clack(); Snd.thud(); buzz(15); st.coin = null; const mine = mkPlain(p.x, cy); mine.m = GOLDC; st.toks.push(mine); msg.textContent = fast ? '' : 'The pusher moves…'; await sleep(fast ? 100 : 400);
+      // 3) the pusher sweeps forward, shoving the pile towards the edge
+      const A = r.win ? 76 : 42, T = fast ? 0.8 : (r.win ? 2.4 : 2.0); let el = 0, fellPrize = false, nPlain = 0; if (!fast) Snd.whirr(T + 0.4);
+      const winTk = st.toks.find(x => x.win);
+      await frameLoop(dt => { el += dt; const u = Math.min(1, el / T), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; st.front = HOME + A * e; const n = Math.max(1, Math.round(dt * sp * 60 / 2));
+        pileStep(st.toks, st.front, !r.win || true);
+        // the winner is always carried over the edge, whatever the pile did
+        if (r.win && winTk && !winTk.fall && u > 0.55 && winTk.y < EDGE + 2) winTk.y += Math.min(1.6, (EDGE + 4) - winTk.y);
+        st.toks.forEach(tk => { if (tk.fall || tk.y <= EDGE) return; if (tk.p && !tk.win) return; tk.fall = { x: tk.x, y: tk.y, vy: 40 + A, vx: rnd(-14, 14), land: 0 }; if (tk.p) { fellPrize = true; Snd.thud(); buzz(30); } else { nPlain++; Snd.clack(); } });
+        st.toks.forEach(tk => { const fl = tk.fall; if (!fl || fl.done) return; fl.vy += 700 * dt; fl.y += fl.vy * dt; fl.x += fl.vx * dt; const floor = 500 + (tk.p ? 6 : rnd(-10, 14)); if (fl.y >= floor) { fl.y = floor; if (fl.vy > 120) { fl.vy *= -0.3; fl.vx *= 0.4; Snd.clack(); } else { fl.done = 1; fl.vy = 0; fl.vx = 0; } } });
+        return u >= 1 && st.toks.every(tk => !tk.fall || tk.fall.done); });
+      if (r.win) { st.glow = true; const w = winTk && winTk.fall ? winTk.fall.x : 180; Snd.coin(); burstAt(w, 500, 28, ['#ffd84d', '#fff', t.win || '#22d36b']); if (!fast) { const rc = cv.getBoundingClientRect(); coins(root, t, 14, rc.left + w / DW * rc.width, rc.top + 500 / DH * rc.height); } msg.textContent = winText(r.win) + '!'; msg.className = 'ign-msg win'; }
+      else { Snd.stop(); msg.textContent = nPlain ? 'Only coppers fell – no prize token' : 'So close – nothing fell'; msg.className = 'ign-msg lose'; }
+      rep = { win: !!r.win, winnerFell: !!(winTk && winTk.fall), otherPrizeFell: st.toks.some(tk => tk.fall && tk.p && !tk.win) };
+      F.end(r); await frameLoop(dt => { el += dt; return el > T + (fast ? 0.3 : 0.9); });
       // 4) the pusher pulls back
-      let back = 0; const f0 = st.front; await frameLoop(dt => { back += dt; const u = Math.min(1, back / (fast ? 0.3 : 0.7)); st.front = f0 + (HOME - f0) * u; chain(); return u >= 1; });
-      await sleep(fast ? 120 : 400); return r;
+      let back = 0; const f0 = st.front; await frameLoop(dt => { back += dt; const u = Math.min(1, back / (fast ? 0.3 : 0.8)); st.front = f0 + (HOME - f0) * u; return u >= 1; });
+      await sleep(fast ? 120 : 450); return r;
     }
-    return { mode: 'spin', labels: { one: '🪙 Drop the coin', all: '🪙 Drop all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { dead = true; cancelAnimationFrame(raf); } };
+    return { mode: 'spin', labels: { one: '🪙 Drop the coin', all: '🪙 Drop all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
   }
 
   const CAB = new Set(['slots', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper']);
