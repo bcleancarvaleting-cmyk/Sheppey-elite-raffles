@@ -1411,5 +1411,14 @@ function BingoShow(el, B, opts = {}) {
   return { done, destroy() { stop(); resolve(); } };
 }
 
-window.SERGames = { runRace, BingoShow, BankerShow, LmsShow, HiloShow, plinkoDigits, slotsDigits, lmsAnim, scratchReveal, cardHTML, LABEL, COLORS, gbp, Sound, confetti };
+// a customer's own cards, stamped with every ball called so far (account page)
+function bingoStatic(g) {
+  const called = new Set(g.order || []), won = new Map((g.stages || []).filter(x => g.mine.includes(x.ticket)).map(x => [x.ticket, x]));
+  return g.mine.map(t => {
+    const c = bingoCard(g.seed, t), left = c.flat().filter(n => n && !called.has(n)).length, rows = c.map(r => r.filter(n => n && !called.has(n)).length), w = won.get(t);
+    return `<div class="bg-card ${w ? 'hit mine' : ''}"><div class="bg-ct"><b>#${t}</b><span>${w ? 'WINNER 🏆' : 'YOUR CARD'}</span><em>${w ? esc(BG_KIND[w.kind]) : (15 - left) + ' of 15'}</em></div>
+      <div class="bg-cg">${c.map((r, ri) => r.map(n => n ? `<i class="${called.has(n) ? 'mk' : ''}${rows[ri] === 0 ? ' rd' : ''}">${n}</i>` : '<i class="bl"></i>').join('')).join('')}</div>${w && w.prize ? `<div class="bg-cw">🏆 ${esc(w.prize)}</div>` : ''}</div>`;
+  }).join('');
+}
+window.SERGames = { runRace, BingoShow, bingoStatic, BG_KIND, BankerShow, LmsShow, HiloShow, plinkoDigits, slotsDigits, lmsAnim, scratchReveal, cardHTML, LABEL, COLORS, gbp, Sound, confetti };
 })();

@@ -1027,6 +1027,24 @@ ${name} ${phone || ''} ${town || ''}
           drand: { chain: DRAND.chain, genesis: DRAND.genesis, period: DRAND.period, url: 'https://api.drand.sh/' + DRAND.chain + '/public/' },
           proofs: (c.proofs || []).map(({ voidBy, ...x }) => x), winners: shownWinners(c).map(w => ({ prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, video: w.video || c.videoUrl || null })) }, fresh ? { dirty: true } : undefined);
       }
+      if (p === '/api/me/bingo' && M === 'GET') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const t = now(), out = [];
+        for (const { c, mine } of bingoGames(db, u)) {
+          const prizes = c.prizes.length ? c.prizes : [c.title], bw = (c.winners || []).find(w => w.bingo);
+          if (!bw) { out.push({ compId: c.id, title: c.title, image: c.image || '', mine, started: false, prizes }); continue; }
+          const B = bw.bingo, start = Date.parse(B.startAt), over = t > start + bw.show.dur, called = over ? B.order.length : Math.max(0, Math.min(B.order.length, Math.floor((t - start) / B.interval) + 1));
+          const stages = B.stages.map((s, i) => ({ ...s, prize: prizes[i] || '' })).filter(s => over || t >= start + s.ball * B.interval + 3500);
+          out.push({ compId: c.id, title: c.title, image: c.image || '', mine, started: true, over, seed: B.seed, interval: B.interval, startAt: B.startAt, order: B.order.slice(0, called), stages, prizes });
+        }
+        return ok({ games: out, serverNow: t });
+      }
+      if ((m = /^\/api\/comps\/([a-f0-9]{16})\/bingo-replay$/.exec(p)) && M === 'GET') {
+        const c = db.comps.find(x => x.id === m[1] && x.status !== 'hidden'), bw = c && (c.winners || []).find(w => w.bingo);
+        if (!bw) return err(404, 'There is no bingo game to replay.');
+        if (now() < Date.parse(bw.bingo.startAt) + bw.show.dur) return err(403, 'The bingo is still being played – the replay opens when it finishes.');
+        return ok({ serverNow: now(), title: c.title, prizes: c.prizes.length ? c.prizes : [c.title], bingo: bw.bingo });
+      }
       if ((m = /^\/api\/comps\/([a-f0-9]{16})\/drawview$/.exec(p)) && M === 'GET') {
         const c = db.comps.find(x => x.id === m[1] && x.status !== 'hidden'); if (!c) return err(404, 'Not found.');
         const pool = entrantPool(db, c), groups = pool.groups.map(g => ({ name: g.name, town: g.town })), tickets = pool.tickets.slice();
@@ -1194,7 +1212,7 @@ ${name} ${phone || ''} ${town || ''}
         ensureRef(db, u); const inv = invitedBy(db, u);
         return ok({ user: publicUser(u), orders, wins, bank: bankOf(s), reservationHours: s.reservationHours,
           referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, friendReward: s.refFriendReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
-          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
+          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
           myComps: (() => { const ids = new Set(); for (const o of db.orders) if (o.userId === u.id) for (const i of o.items) ids.add(i.compId); const out = {};
             for (const id of ids) { const c = db.comps.find(x => x.id === id); if (!c) continue; const ws = shownWinners(c);
               out[id] = { status: c.status, image: c.image || '', gameMode: c.gameMode || 'standard', drawnAt: ws.length ? ws[ws.length - 1].at : null, winners: ws.length, won: ws.filter(w => w.userId === u.id).map(w => ({ prize: w.prize, ticket: w.ticket })), held: userHeld(db, u.id, id) }; }
@@ -3051,6 +3069,12 @@ ${name} ${phone || ''} ${town || ''}
         return grid;
       }
       return [[1, 10, 20, 0, 40, 0, 60, 70, 0], [2, 0, 21, 30, 0, 50, 0, 71, 80], [0, 11, 0, 31, 41, 0, 61, 0, 81]];
+    }
+    // competitions this customer holds bingo cards in (confirmed tickets only)
+    function bingoGames(db, u) {
+      const by = new Map();
+      for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) { const c = db.comps.find(x => x.id === it.compId); if (c && c.drawMethod === 'bingo' && c.status !== 'hidden') { if (!by.has(c.id)) by.set(c.id, { c, mine: [] }); by.get(c.id).mine.push(...it.tickets); } }
+      return [...by.values()].map(x => ({ c: x.c, mine: x.mine.sort((a, z) => a - z) })).sort((a, z) => Date.parse(z.c.createdAt || 0) - Date.parse(a.c.createdAt || 0));
     }
     async function bingoDraw(db, c, b, admin, pool, prizes) {
       if (c.winners.length) return err(400, 'Bingo plays every prize in one game, so it has to start before any prize has been drawn.');

@@ -2797,3 +2797,12 @@ body.stream .recentbar{display:none!important}
 .bg.stream .bg-call{padding:12px 20px}.bg.stream .bg-board{margin-top:12px;padding:10px;gap:4px}.bg.stream .bg-board i{aspect-ratio:auto;height:34px;font-size:18px}
 .bg.stream .bg-ladder{margin-bottom:12px}.bg.stream .bg-pz{padding:8px 10px 9px}.bg.stream .bg-pz b{font-size:26px}
 @media (max-width:759px){.bg-board i{aspect-ratio:1.35}.bg-ladder{gap:6px}.bg-pz b{font-size:13.5px}}
+/* bingo: account cards + replay */
+.bga-h{display:flex;gap:12px;align-items:center}.bga-h .w2-img{flex:0 0 56px;width:56px;height:56px;border-radius:12px;background-size:cover;background-position:center}
+.bga-h b{display:block;font-size:15px}.bga-h small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.bga-win{margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(255,216,77,.12);border:1px solid rgba(255,216,77,.5);font-size:12.5px;color:#ffe9a3}
+.bga-tk{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.bga-tk i{font-style:normal;padding:4px 10px;border-radius:99px;background:rgba(255,216,77,.1);border:1px solid rgba(255,216,77,.4);font-weight:800;font-size:12.5px;color:#ffe9a3}
+.bga-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.bg-cw{margin-top:6px;text-align:center;font:400 13px "Russo One",Inter;color:#7a1020}
+.rp-bar{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;gap:8px;opacity:.9}
+.st-live.rp{background:#2f5bff}
