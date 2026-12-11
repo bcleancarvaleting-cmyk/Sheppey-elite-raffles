@@ -257,9 +257,9 @@ function iwSection(I) {
 }
 const compType = c => c.type === 'free' ? 'free' : c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.instant || []).length ? 'instant' : 'draw';
 // game style shown in the ——[ NAME ]—— badge at the top of each card
-const GAME_STYLE = { duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', lms: '☠️ Last Man Standing' };
+const GAME_STYLE = { duck: '🦆 Duck Race', race: '🏁 Race', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', bingo: '🎱 Live Bingo', lms: '☠️ Last Man Standing' };
 const GAME_SHORT = { rocket: '🚀 To the Moon', hilo: '🃏 Hi-Lo', lms: '☠️ Last Man' }; // phone-width labels
-const gameStyle = c => c.gameMode && c.gameMode !== 'standard' ? c.gameMode : ['marble', 'rocket', 'tower', 'lms'].includes(c.drawMethod) ? c.drawMethod : null;
+const gameStyle = c => c.gameMode && c.gameMode !== 'standard' ? c.gameMode : ['marble', 'rocket', 'tower', 'lms', 'bingo'].includes(c.drawMethod) ? c.drawMethod : null;
 const TYPE_TAG = { draw: '🎟️ Prize draw', game: '🎮 Live game', instant: '⚡ Instant wins', free: '🎁 Free draw' };
 function card(c) {
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
@@ -378,7 +378,7 @@ function viewHome(scrollTo) {
     const ending = L.filter(c => c.endsAt && Date.parse(c.endsAt) > Date.now()).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
     const strip = (id, kind, a, bTxt, sub, list) => list.length ? `<section id="${id}" class="strip-sec mini"><div class="wrap"><div class="strip-head"><h2 class="d strip-title"><span class="chrome">${a}</span> <span class="rb">${bTxt}</span></h2><span class="strip-sub">${sub}</span><span class="strip-nav"><button data-strip="${id}" data-dir="-1" aria-label="Back">‹</button><button data-strip="${id}" data-dir="1" aria-label="More">›</button></span></div><div class="hstrip mini">${list.map(c => miniCard(c, kind)).join('')}</div></div></section>` : '';
     const soon = comps.filter(c => c.status === 'scheduled').sort((a, b) => Date.parse(a.goLiveAt) - Date.parse(b.goLiveAt));
-    const gms = comps.filter(c => ['live', 'soldout', 'ended', 'drawing'].includes(c.status) && ((c.gameMode && c.gameMode !== 'standard') || ['marble', 'lms', 'rocket', 'tower'].includes(c.drawMethod)) && !c.auto).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
+    const gms = comps.filter(c => ['live', 'soldout', 'ended', 'drawing'].includes(c.status) && ((c.gameMode && c.gameMode !== 'standard') || ['marble', 'lms', 'rocket', 'tower', 'bingo'].includes(c.drawMethod)) && !c.auto).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
     return strip('almost-gone', 'almost', 'ALMOST', 'SOLD OUT 🔥', '75%+ sold', almost) + strip('ending-soon', 'ending', 'ENDING', 'SOON ⏰', 'Closing soonest first', ending) + strip('coming-soon', 'soon', 'COMING', 'SOON 🚀', 'Save them for an alert when they launch', soon) + strip('live-games', 'game', 'LIVE STREAMED', 'GAMES 🎮', 'Played live on stream', gms); })()}
 
   <section id="competitions"><div class="wrap">
@@ -874,7 +874,7 @@ function gameController(box, c, first, o = {}) {
   return ctl;
 }
 // ---------- stream: every end-draw reveal, synced with the draw studio ----------
-const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
+const METHOD_LABEL = { wheel: '🎡 Wheel spin', number: '🔢 Google random number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', bingo: '🎱 Live Bingo', race: '🏁 Race Around Sheppey', duck: '🦆 Duck race' };
 function drawShow(box) {
   let dv = null, busy = false, wheel = null, reel = null, played = new Set(), first = true, lms = null, host, num, rev;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -907,6 +907,11 @@ function drawShow(box) {
       box.innerHTML = '<div class="race-el" style="position:absolute;inset:0"></div>';
       await G.runRace(box.firstElementChild, p.race, p.ticket, { live: true, offset, fill: true });
       await sleep(5000); build(); busy = false; idleView(); panel(); return;
+    }
+    if (k === 'bingo' && dv.bingo) {
+      box.innerHTML = '';
+      const bs = G.BingoShow(box, dv.bingo, { stream: true, offset, mine: dv.mine || [], prizes: dv.prizes }); window.dispatchEvent(new Event('resize'));
+      await bs.done; await sleep(1500); build(); busy = false; idleView(); panel(); return;
     }
     if (lms || !host) { build(); idleView(); }
     panel(p.prizeIndex);
@@ -1052,7 +1057,7 @@ async function viewResults() {
   setCrumbs([['Home', '#home'], ['Results', '#results']]); setNav('winners'); document.title = 'Draw results | Sheppey Elite Raffles';
   $('#view').innerHTML = '<div class="wrap"><div class="empty">Loading…</div></div>';
   const d = await api('/api/results');
-  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
+  const M = { wheel: '🎡 Wheel', number: '🔢 Number', reel: '🎰 Name reveal', plinko: '🪂 Sheppey Drop', scratch: '🍀 Scratch card', lms: '☠️ Last Man Standing', race: '🏁 Race', duck: '🦆 Duck race', marble: '🔮 Marble Run', rocket: '🚀 Race to the Moon', tower: '🧱 Tower Drop', bingo: '🎱 Live Bingo', game: '🎮 Live game', banker: '💼 Elite Banker', hilo: '🃏 Higher or Lower' };
   $('#view').innerHTML = `<div class="wrap">${bigHead('DRAW', 'RESULTS', 'clamp(32px,8vw,56px)')}<p class="sec-sub">Every finished draw, its winners and its provably fair certificate</p>
     <input class="faq-search" id="rsQ" placeholder="🔍 Search by prize, name or town…" style="max-width:520px;margin:0 auto 14px;display:block">
     <div class="rs-list">${d.list.map(r => `<div class="rs" data-txt="${esc((r.title + ' ' + r.winners.map(w => w.name + ' ' + w.town).join(' ')).toLowerCase())}">
@@ -1149,7 +1154,7 @@ function viewStream(id) {
   const stage = $('#stStage'); fsButton($('.st-wrap'), 'st-fs');
   let fit = () => { if (!stage.isConnected) return window.removeEventListener('resize', fit); const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16; stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.style.setProperty('--u', (w / 1920).toFixed(4)); stage.style.setProperty('--z', (w / 1600).toFixed(4)); };
   const fitBank = () => {
-    for (const [sel, w, h] of [['.bk2-wrap.stream', 1600, 900], ['.st-draw .sd', 1600, 820]]) { const el = stage.querySelector(sel); if (!el) continue; const r = el.parentElement.getBoundingClientRect(); el.style.zoom = Math.min(r.width / w, r.height / h).toFixed(4); }
+    for (const [sel, w, h] of [['.bk2-wrap.stream', 1600, 900], ['.st-draw .sd', 1600, 820], ['.st-draw .bg.stream', 1600, 820]]) { const el = stage.querySelector(sel); if (!el) continue; const r = el.parentElement.getBoundingClientRect(); el.style.zoom = Math.min(r.width / w, r.height / h).toFixed(4); }
   };
   const fit0 = fit; fit = () => { fit0(); fitBank(); };
   fit(); window.addEventListener('resize', fit);
@@ -1204,11 +1209,15 @@ function viewStream(id) {
 }
 async function watchLms(c) {
   clearInterval(gameTimer);
-  let show = null, k = 0;
+  let show = null, k = 0, bingoOn = false; const bingoDone = new Set();
   const tick = async () => {
     const dv = await api(`/api/comps/${c.id}/drawview`).catch(() => null); if (!dv) return;
     if (dv.lms && !show) { const panel = $('.cp-info') || $('#view .wrap'); if (!panel) return; panel.insertAdjacentHTML('afterend', '<div class="wrap"><section id="lmsSec" style="padding-bottom:0"><h2 class="d chrome">☠️ Last Man Standing – live</h2><div id="lmsBox"></div></section></div>'); show = G.LmsShow($('#lmsBox'), { mine: [] }); }
     if (show) show.update(dv.lms);
+    if (dv.bingo && !bingoOn && !bingoDone.has(dv.bingo.startAt)) {
+      const panel = $('.cp-info') || $('#view .wrap'); if (panel) { bingoOn = true; bingoDone.add(dv.bingo.startAt); panel.insertAdjacentHTML('afterend', '<div class="wrap"><section id="bgSec" style="padding:6px 0 0"><h2 class="d chrome">🎱 Live Bingo</h2><div id="bgBox"></div></section></div>');
+        const off = dv.serverNow - Date.now(); G.BingoShow($('#bgBox'), dv.bingo, { offset: off, mine: dv.mine || [], prizes: dv.prizes, onEnd: () => { const r = $('#cpResult'), w = $('#cpWinners'); api(`/api/comps/${c.id}/drawview`).then(x => { c = x.comp; if (r) r.innerHTML = drawResult(c); if (w) w.innerHTML = winnersList(c); }).catch(() => { }); } }).done.then(() => { bingoOn = false; }); }
+    }
     if (++k % 3 === 0 && dv.winners.length !== c.winners.length && !(show && show.busy)) { const r = $('#cpResult'), w = $('#cpWinners'); c = dv.comp; if (r) r.innerHTML = drawResult(c); if (w) w.innerHTML = winnersList(c); }
   };
   tick(); gameTimer = setInterval(() => { if (!location.hash.startsWith('#comp-')) return clearInterval(gameTimer); tick(); }, 1500);
@@ -2117,7 +2126,7 @@ async function route() {
 async function viewGames() {
   clearInterval(tickTimer); clearInterval(gameTimer); setCrumbs([['Home', '#home'], ['Live games', '#games']]); setNav('games');
   const gs = comps.filter(c => c.gameMode && c.gameMode !== 'standard' && c.status !== 'hidden');
-  const how = [['🦆', 'Duck Race', 'Every entry is a numbered duck. Up to 25 ducks race around the island in the sea, under Kingsferry Bridge – first home wins.'], ['🏁', 'Race Around Sheppey', 'Every entry is a numbered car. They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.'], ['💼', 'Elite Banker', 'Players are picked live at random. 22 boxes, the Banker rings with offers – deal or no deal?'], ['🃏', 'Higher or Lower', 'A player picked at random calls higher or lower to climb the prize ladder – cash out any time.'], ['🔮', 'Marble Run', 'Every ticket is a numbered marble. They all race down the track together – first marble home wins.'], ['🚀', 'Race to the Moon', 'Every ticket gets its own rocket. They blast off together – first rocket to reach the moon wins.'], ['🧱', 'Tower Drop', 'Every ticket is a numbered block in the tower. Blocks crumble away wave by wave – the last block standing rises to the WIN LINE and wins.'], ['☠️', 'Last Man Standing', 'Every ticket goes on the board. Each round knocks names out at random – the last one left standing wins.']];
+  const how = [['🦆', 'Duck Race', 'Every entry is a numbered duck. Up to 25 ducks race around the island in the sea, under Kingsferry Bridge – first home wins.'], ['🏁', 'Race Around Sheppey', 'Every entry is a numbered car. They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.'], ['💼', 'Elite Banker', 'Players are picked live at random. 22 boxes, the Banker rings with offers – deal or no deal?'], ['🃏', 'Higher or Lower', 'A player picked at random calls higher or lower to climb the prize ladder – cash out any time.'], ['🔮', 'Marble Run', 'Every ticket is a numbered marble. They all race down the track together – first marble home wins.'], ['🚀', 'Race to the Moon', 'Every ticket gets its own rocket. They blast off together – first rocket to reach the moon wins.'], ['🧱', 'Tower Drop', 'Every ticket is a numbered block in the tower. Blocks crumble away wave by wave – the last block standing rises to the WIN LINE and wins.'], ['🎱', 'Live Bingo', 'Every ticket is its own bingo card. We call the balls live, one by one, and your card is stamped for you automatically. Prizes for one line, two lines and a full house.'], ['☠️', 'Last Man Standing', 'Every ticket goes on the board. Each round knocks names out at random – the last one left standing wins.']];
   let d = { live: [], results: [] }; try { d = await api('/api/games'); } catch {}
   const upcoming = gs.filter(c => ['soldout', 'ended'].includes(c.status) && !d.live.some(l => l.id === c.id));
   const resLine = r => `<a href="#comp-${r.compId}"><span class="gi" style="${img(r.image)}"></span><span><b>${esc(r.name)}</b><small>${r.mode === 'banker' ? '💼 Ticket' : r.mode === 'hilo' ? '🃏 Ticket' : r.mode === 'duck' ? '🦆 Duck' : '🏁 Car'} #${r.ticket} · ${esc(r.town || '')}</small><small>${esc(r.title)} · ${fd(r.at)}</small></span><em>${r.amount ? gbp2(r.amount) : '🏆'}<small>${r.mode === 'hilo' ? (r.how === 'cash' ? 'cashed out' : r.how === 'top' ? 'top of the ladder' : 'safe level') : r.mode === 'banker' ? (r.dealt ? 'took the deal' : 'opened own box') : /^Race \d+/.test(r.prize) ? esc(r.prize.split(' – ')[0]) : 'winner'}</small></em></a>`;
