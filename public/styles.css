@@ -2936,3 +2936,8 @@ body.stream .recentbar{display:none!important}
 .igb-ship.verify::after{content:'';position:absolute;inset:-4px;border-radius:6px;border:2px solid #ffd65a;animation:igbver .6s ease-in-out infinite alternate}
 @keyframes igbver{to{box-shadow:0 0 12px #ffd65a;opacity:.4}}
 .igb-zone>b{font-size:10px}
+.igb-zone.hitz{box-shadow:inset 0 0 0 2px #ff7a2e;background:rgba(255,110,40,.18)}
+.igb-zone.hitz::after{content:'HIT 🔥';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 12px 'Russo One',system-ui;letter-spacing:.12em;color:#ffd9a8;z-index:4}
+.igb-zone.cand{background:rgba(255,214,90,.16);box-shadow:inset 0 0 0 2px #ffd65a;animation:igbcand .7s ease-in-out infinite alternate}
+@keyframes igbcand{to{background:rgba(255,214,90,.34)}}
+.igb-zone.dim{opacity:.45;cursor:not-allowed}
