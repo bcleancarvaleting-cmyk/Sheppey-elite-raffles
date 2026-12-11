@@ -2970,3 +2970,4 @@ body.stream .recentbar{display:none!important}
 .igt-game{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 2px}
 .igt-game u{flex:1;max-width:70px;height:1px;background:linear-gradient(90deg,transparent,#e8bb45)}.igt-game u:last-child{background:linear-gradient(90deg,#e8bb45,transparent)}
 .igt-game span{font:400 17px "Russo One",Inter;letter-spacing:.14em;background:linear-gradient(180deg,#fff8d6,#ffd84d 50%,#c8961e 52%,#fff0b8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #3a2600)}
+.sl-top.igt-solo{margin:0 0 12px;border-radius:18px}
