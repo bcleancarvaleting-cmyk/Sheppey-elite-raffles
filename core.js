@@ -2978,7 +2978,7 @@ ${name} ${phone || ''} ${town || ''}
     }
     const hasIW = c => !!(c && (c.iwTickets || []).length);
     const CARD_HOLD = 10 * 60 * 1000; // card orders are held for 10 minutes, then the tickets go back on sale
-    const IW_GAMES = ['none', 'plinko', 'wheel', 'scratch', 'slots', 'pinata', 'penalty', 'bingo', 'boxes', 'balloons', 'cards', 'dice', 'coin'];
+    const IW_GAMES = ['none', 'plinko', 'wheel', 'scratch', 'slots', 'pinata', 'penalty', 'bingo', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle'];
     const wonShown = x => !!(x.won && !x.won.pending);
     const iwGameOf = c => IW_GAMES.includes(c.iwGame) ? c.iwGame : 'none';
     const DEFAULT_THEMES = {
