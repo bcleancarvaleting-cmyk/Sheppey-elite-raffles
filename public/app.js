@@ -575,10 +575,10 @@ async function viewPlay(compId, waitRef) {
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
     all.textContent = autoRun ? '⏹ Stop auto play' : isScr ? playGame.labels.all : `🔁 Auto play (${left.length})`; all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
   let sessPlays = 0, autoRun = false;
-  const rev = () => { const el = $('#plRev'); if (!el) return; if (!sessPlays) { el.innerHTML = ''; return; }
+  const rev = () => { const el = $('#plRev'); if (!el) return; const sw = wins.slice(C.sw.length);
     const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
-    el.innerHTML = `<div class="play-rev"><b>📊 Your review</b><div class="pr-grid"><div><i>${sessPlays}</i><small>play${sessPlays > 1 ? 's' : ''}</small></div><div class="${wins.length ? 'g' : ''}"><i>${wins.length}</i><small>${wins.length === 1 ? 'win' : 'wins'}</small></div><div><i>${sessPlays - wins.length}</i><small>no win</small></div></div><div class="pr-total ${wins.reduce((a, w) => a + (w.cash || 0), 0) ? 'g' : ''}"><small>Total wins</small><b>${gbp2(wins.reduce((a, w) => a + (w.cash || 0), 0))}</b></div>
-      <small class="muted">${wins.length ? '🎉 Congratulations!' : 'No wins this time – better luck next time!'} · ${tot} win${tot === 1 ? '' : 's'} in total in this competition</small>${pend.map(w => `<div class="pr-claim"><b>🎁 Claim: ${esc(w.prize.replace(/^⚡\s*/, ''))} (#${w.ticket})</b>${claimBtns(w)}</div>`).join('')}</div>`; };
+    el.innerHTML = `<div class="play-rev"><b>📊 Your review</b><div class="pr-grid"><div><i>${sessPlays}</i><small>play${sessPlays > 1 ? 's' : ''}</small></div><div class="${sw.length ? 'g' : ''}"><i>${sw.length}</i><small>${sw.length === 1 ? 'win' : 'wins'}</small></div><div><i>${sessPlays - sw.length}</i><small>no win</small></div></div><div class="pr-total ${sw.reduce((a, w) => a + (w.cash || 0), 0) ? 'g' : ''}"><small>Total wins</small><b>${gbp2(sw.reduce((a, w) => a + (w.cash || 0), 0))}</b></div>
+      <small class="muted">${!sessPlays ? '🎮 Play to see your results here' : sw.length ? '🎉 Congratulations!' : 'No wins this time – better luck next time!'} · ${tot} win${tot === 1 ? '' : 's'} in total in this competition</small>${pend.map(w => `<div class="pr-claim"><b>🎁 Claim: ${esc(w.prize.replace(/^⚡\s*/, ''))} (#${w.ticket})</b>${claimBtns(w)}</div>`).join('')}</div>`; };
   const take = async (n) => { const pick = n === 'all' ? null : left.slice(0, n); const r = await api('/api/me/play', pick ? { compId: C.compId, tickets: pick } : { compId: C.compId, all: true });
     sessPlays += r.results.length; const got = new Set(r.results.map(x => x.ticket)); left = left.filter(t => !got.has(t)); r.results.filter(x => x.win).forEach(x => wins.push({ ticket: x.ticket, i: x.win.i, prize: x.win.prize, cash: x.win.cash || 0 })); return r.results; };
   const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); };
@@ -588,10 +588,10 @@ async function viewPlay(compId, waitRef) {
       if (playGame.mode === 'scratch') { if (!(playGame.unrevealed && playGame.unrevealed())) { const R = await take(21); playGame.deal(R); await new Promise(r => setTimeout(r, 300)); } await playGame.scratchAll(); return; }
       // auto spin: one play at a time so the player can stop part-way through
       autoRun = true; let n = 0, w0 = wins.length; sum();
-      while (autoRun && left.length && location.hash.startsWith('#play')) { const R = await take(1); n++; await playGame.play(R, true); sum(); await new Promise(r => setTimeout(r, 250)); }
+      while (autoRun && left.length && location.hash.startsWith('#play')) { const R = await take(1); n++; await playGame.play(R, true); sum(); rev(); await new Promise(r => setTimeout(r, 250)); }
       const stopped = !autoRun && left.length; autoRun = false;
       const w = wins.length - w0; toast(stopped ? `⏹ Auto play stopped – ${left.length} play${left.length === 1 ? '' : 's'} still waiting` : w ? `🎉 ${w} instant win${w > 1 ? 's' : ''} from ${n} plays!` : `${n} plays revealed – no wins this time`); }); };
-  sum();
+  sum(); rev();
 }
 async function playsCta() {
   const el = $('#playsCta'); if (!el || !me) return;
