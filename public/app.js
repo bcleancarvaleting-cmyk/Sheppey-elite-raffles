@@ -2160,7 +2160,7 @@ async function route() {
   if ((m = /^verify-([a-f0-9]{48})$/.exec(h))) return doVerify(m[1]);
   if ((m = /^unsub-([a-f0-9]{16})-([a-f0-9]{24})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home');
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
-  if ((m = /^account(?:-(tickets|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
+  if ((m = /^account(?:-(tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);
   return viewHome(['competitions', 'free', 'how', 'postal'].includes(h) ? h : 'home');
