@@ -60,14 +60,14 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV = [['dashboard', '📊', 'Dashboard'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['iwwins', '⚡', 'Instant winners'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
 const NAV_NEED = { import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 function shell(active, pending, D) {
   const todo = D?.todo || {}, payN = (todo.withdrawals || 0) + (todo.ids || 0), live = !!D?.live;
   return `<div class="shell"><aside class="side" id="side">
     <div class="logo"><img src="logo-sm.jpg" alt=""><span>SHEPPEY ELITE<br><small class="muted" style="font:700 10px Inter;letter-spacing:.2em">ADMIN</small></span></div>
-    ${NAV.filter(([k]) => navOk(k)).map(([k, i, l]) => `<a href="#${k}" class="${active === k ? 'on' : ''}">${i} ${l}${k === 'orders' && pending ? `<span class="b">${pending}</span>` : ''}${k === 'payouts' && payN ? `<span class="b">${payN}</span>` : ''}</a>`).join('')}
+    ${NAV.filter(([k]) => navOk(k)).map(([k, i, l]) => `<a href="#${k}" class="${active === k ? 'on' : ''}">${i} ${l}${k === 'orders' && pending ? `<span class="b">${pending}</span>` : ''}${k === 'payouts' && payN ? `<span class="b">${payN}</span>` : ''}${k === 'iwwins' && todo.iwToPay ? `<span class="b">${todo.iwToPay}</span>` : ''}</a>`).join('')}
     <div class="live-sw ${live ? 'on' : ''}"><div><b>${live ? '🔴 LIVE NOW' : 'Live mode'}</b><small>${live ? 'Chat & live banner on for everyone' : 'Turn on for the whole live draw'}</small></div><button class="sw-btn" data-golive="${live ? 0 : 1}" aria-label="Toggle live mode"><i></i></button></div>
     <a href="#live" class="${active === 'live' ? 'on' : ''}">📺 Stream screen</a>
     <a href="./#stream" target="_blank" rel="noopener">🎥 OBS output</a>
@@ -85,6 +85,7 @@ async function route() {
   if (h.startsWith('draw')) key = 'draws';
   if (h.startsWith('customer')) key = 'customers';
   if (h.startsWith('payouts')) key = 'payouts';
+  if (h === 'iwwins') key = 'iwwins';
   if (h.startsWith('app')) key = 'app';
   if (h.startsWith('board')) key = 'board';
   if (h === 'site-settings') key = 'site-settings';
@@ -108,6 +109,7 @@ async function route() {
     if ((m = /^customer-([a-f0-9]{16})$/.exec(h))) return await vCustomer(m[1]);
     if (h === 'emails') return await vEmails();
     if (h === 'payouts') return await vPayouts();
+    if (h === 'iwwins') return await vIwWins();
     if (h === 'choices') return await vChoices();
     if (h === 'ideas') return await vIdeas();
     if (h === 'board') return await vBoard();
@@ -155,6 +157,7 @@ async function vDashboard() {
   </div>
   ${(() => { const t = d.todo || {}; const items = [
       t.withdrawals ? `<a class="todo" href="#payouts">💷 <b>${t.withdrawals}</b> withdrawal${t.withdrawals > 1 ? 's' : ''} to pay · ${gbp(t.withdrawValue)}</a>` : '',
+      t.iwToPay ? `<a class="todo" href="#iwwins">⚡ <b>${t.iwToPay}</b> instant winner${t.iwToPay > 1 ? 's' : ''} to pay out</a>` : '',
       t.ids ? `<a class="todo" href="#payouts">🪪 <b>${t.ids}</b> ID document${t.ids > 1 ? 's' : ''} to check</a>` : '',
       t.cardReported ? `<a class="todo" href="#orders">💳 <b>${t.cardReported}</b> card payment${t.cardReported > 1 ? 's' : ''} to check in DNA</a>` : '',
       `<a class="todo soft" href="#app">📱 <b>${d.app?.installs || 0}</b> app downloads · <b>${d.app?.push || 0}</b> with notifications</a>`].filter(Boolean);
@@ -1240,6 +1243,37 @@ async function vChoices() {
   const L = await api('/api/admin/choices'), pend = L.filter(x => x.state === 'pending');
   const row = x => `<div class="row" style="gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><div><b>${esc(x.name)}</b> <small class="muted">${esc(x.email)}</small><br>${esc(x.prize)} · ${esc(x.comp)} #${x.ticket}<br><small class="muted">${new Date(x.at).toLocaleString('en-GB')}</small></div><div style="text-align:right">${x.state === 'pending' ? '<span class="pill warn">⏳ Not chosen yet</span>' : x.state === 'cash' ? '<span class="pill ok">💷 Took cash</span>' : '<span class="pill ok">🎟️ Took tickets</span>'}</div></div>`;
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Prize choices</h1></div><div class="card"><h3>⏳ Waiting for the winner to choose <span class="muted" style="font-size:13px">${pend.length}</span></h3>${pend.length ? pend.map(row).join('') : '<p class="muted">Nobody is waiting – every winner has chosen.</p>'}</div><div class="card" style="margin-top:14px"><h3>Chosen</h3>${L.filter(x => x.state !== 'pending').map(row).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
+}
+// ================= INSTANT WINNERS =================
+async function vIwWins() {
+  const L = await api('/api/admin/instant-winners');
+  const ST = { topay: ['💷 To pay out', 'topay'], paid: ['✅ Paid out', 'paid'], auto: ['⚡ Paid automatically', 'auto'], waiting: ['⏳ Not revealed yet', 'wait'], choose: ['🤔 Choosing prize', 'wait'] };
+  let f = L.some(x => x.state === 'topay') ? 'topay' : 'all', q = '', cf = '';
+  const comps = [...new Map(L.map(x => [x.compId, x.comp]))];
+  const val = x => x.cash || x.value || 0;
+  const draw = () => {
+    const n = k => L.filter(x => x.state === k).length, topay = L.filter(x => x.state === 'topay');
+    const rows = L.filter(x => (f === 'all' || x.state === f) && (!cf || x.compId === cf) && (!q || (x.name + ' ' + x.email + ' ' + x.prize + ' ' + x.ticket + ' ' + x.comp).toLowerCase().includes(q)));
+    $('#main').innerHTML = `<div class="ph"><h1 class="d">⚡ Instant winners</h1><div class="muted">${L.length} instant win${L.length === 1 ? '' : 's'} so far · ${gbp(L.reduce((a, x) => a + val(x), 0))} in prizes</div></div>
+    ${topay.length ? `<div class="iw-alert"><b>💷 ${topay.length} instant winner${topay.length > 1 ? 's' : ''} to pay out</b><span>${gbp(topay.reduce((a, x) => a + val(x), 0))} · these prizes are not added to their balance automatically – send them, then press <b>Mark paid</b></span><button class="btn sm" data-f="topay">Show them</button></div>` : '<div class="iw-alert ok"><b>✅ Nobody is waiting for a payout</b><span>Cash and credit wins are added to the winner’s balance automatically.</span></div>'}
+    <div class="kpis"><div class="kpi"><small>To pay out</small><b style="color:${topay.length ? 'var(--orange)' : 'var(--green)'}">${topay.length}</b><span>${gbp(topay.reduce((a, x) => a + val(x), 0))}</span></div><div class="kpi"><small>Paid out by you</small><b>${n('paid')}</b></div><div class="kpi"><small>Paid automatically</small><b>${n('auto')}</b><span>cash / credit / tickets</span></div><div class="kpi"><small>Waiting on the winner</small><b>${n('waiting') + n('choose')}</b><span>not played / choosing</span></div></div>
+    <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">${[['all', 'All'], ['topay', '💷 To pay'], ['paid', 'Paid'], ['auto', 'Automatic'], ['waiting', 'Not revealed'], ['choose', 'Choosing']].map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-f="${k}">${l}${k !== 'all' ? ` (${n(k)})` : ''}</button>`).join('')}
+      <select id="iwC" style="max-width:220px"><option value="">All competitions</option>${comps.map(([id, t]) => `<option value="${id}" ${cf === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><input id="iwQ" placeholder="Search name, email, prize…" value="${esc(q)}" style="max-width:240px"></div>
+      ${rows.length ? `<div class="tw"><table class="t"><thead><tr><th>Won</th><th>Winner</th><th>Prize</th><th>Competition</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(x => `<tr class="${x.state === 'topay' ? 'iw-hot' : ''}"><td>${dt(x.at)}<br><small class="muted">${ago(x.at)}</small></td>
+        <td>${x.userId ? `<a href="#customer-${x.userId}" style="color:var(--text);font-weight:800">${esc(x.name)}</a>` : `<b>${esc(x.name)}</b> <small class="muted">(no account)</small>`}<br><small class="muted">${esc(x.email || x.town || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</small>${x.withdrawPending ? `<br><a href="#payouts" class="iw-wd">💷 ${gbp(x.withdrawPending)} withdrawal waiting</a>` : ''}</td>
+        <td><b>${x.icon && !/^(\/|data:)/.test(x.icon) ? esc(x.icon) + ' ' : ''}${esc(x.prize)}</b><br><small class="muted">${x.cash ? gbp(x.cash) + (x.credit ? ' credit' : ' cash') : x.value ? 'worth ' + gbp(x.value) : ''}</small></td>
+        <td>${esc(x.comp)}<br><small class="muted">ticket #${x.ticket}</small></td>
+        <td><span class="iw-st ${ST[x.state][1]}">${ST[x.state][0]}</span><br><small class="muted">${esc(x.state === 'paid' && x.paid ? `${dt(x.paid.at)} · ${x.paid.by}${x.paid.note ? ' · ' + x.paid.note : ''}` : x.how)}</small></td>
+        <td style="text-align:right;white-space:nowrap">${x.state === 'topay' ? `<button class="btn sm" data-pay="${x.compId}|${x.ticket}">Mark paid</button>` : x.state === 'paid' ? `<button class="btn ghost sm" data-unpay="${x.compId}|${x.ticket}">Undo</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing here.</p>'}
+      <p class="hint">Cash and credit prizes are added to the winner’s balance the moment they’re revealed (they withdraw it under <a href="#payouts">Payouts</a>). Anything else – a physical prize, a voucher, or cash for a winner without an account – shows here as <b>To pay out</b> until you mark it paid.</p></div>`;
+    $$('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; draw(); });
+    $('#iwC').onchange = e => { cf = e.target.value; draw(); };
+    $('#iwQ').oninput = e => { q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); const i = $('#iwQ'); i.focus(); i.setSelectionRange(pos, pos); };
+    $$('[data-pay]').forEach(b => b.onclick = () => { const [cid, t] = b.dataset.pay.split('|'), x = L.find(z => z.compId === cid && z.ticket === +t);
+      confirmDlg('Mark as paid', `<p><b>${esc(x.name)}</b> – ${esc(x.prize)} (${esc(x.comp)} #${x.ticket})</p><label>Note (optional – e.g. bank transfer ref, tracking number)</label><input id="iwN" placeholder="">`, 'Mark paid', async () => { const note = $('#iwN').value; await api(`/api/admin/instantpay/${cid}/${t}`, { paid: true, note }); toast('Marked as paid'); x.state = 'paid'; x.paid = { at: new Date().toISOString(), by: 'you', note }; draw(); }); });
+    $$('[data-unpay]').forEach(b => b.onclick = async () => { const [cid, t] = b.dataset.unpay.split('|'), x = L.find(z => z.compId === cid && z.ticket === +t); await api(`/api/admin/instantpay/${cid}/${t}`, { paid: false }); x.state = 'topay'; x.paid = null; draw(); });
+  };
+  draw();
 }
 async function vPayouts() {
   const [ws, users] = await Promise.all([api('/api/admin/withdrawals'), api('/api/admin/users')]);
