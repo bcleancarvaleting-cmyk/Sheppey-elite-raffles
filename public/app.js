@@ -140,14 +140,14 @@ function winsCheck() {
     if (seen === null) { localStorage.setItem(k, newest); return; }
     const fresh = me.wins.filter(w => String(w.at) > seen && !(w.choice && w.choice.state === 'pending')); if (newest > seen) localStorage.setItem(k, newest);
     if (!fresh.length) return;
-    openDlg(`<div class="notify-pop"><div class="np-bell">🏆</div><h3 class="d">Congratulations!</h3><p>You've won:</p>${fresh.slice(0, 5).map(w => `<p><b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b><br><small class="muted">${esc(w.title)} · ticket #${w.ticket}</small></p>`).join('')}<a class="btn block" href="#account-wins" data-close>See my wins</a><button class="btn ghost block" style="margin-top:8px" data-close>Close</button></div>`);
+    openDlg(`<div class="notify-pop"><div class="np-bell">🏆</div><h3 class="d">Congratulations!</h3><p>You've won:</p>${fresh.slice(0, 5).map(w => `<p><b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b><br><small class="muted">${esc(w.title)} · ticket #${w.ticket}</small></p>`).join('')}<a class="btn block" href="#account-wins" data-close-dlg>See my wins</a><button class="btn ghost block" style="margin-top:8px" data-close-dlg>Close</button></div>`);
   } catch { }
 }
 function claimCheck() {
   try { if (!me || !me.wins || dlg().open || /^#(play|stream|watch|checkout|paid|payfail|account-wins)/.test(location.hash)) return;
     const w = me.wins.find(x => x.choice && x.choice.state === 'pending' && sessionStorage.getItem('ser_claim_' + x.compId + '_' + x.ticket) !== '1'); if (!w) return;
     sessionStorage.setItem('ser_claim_' + w.compId + '_' + w.ticket, '1');
-    openDlg(`<div class="notify-pop"><div class="np-bell">🎉</div><h3 class="d">Claim your prize!</h3><p>You won <b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b> in <b>${esc(w.title)}</b> (ticket #${w.ticket}). Choose how you’d like to take it:</p>${claimBtns(w)}<button class="btn ghost block" style="margin-top:8px" data-close>Decide later</button><small class="muted">It stays in My account → Wins until you choose.</small></div>`);
+    openDlg(`<div class="notify-pop"><div class="np-bell">🎉</div><h3 class="d">Claim your prize!</h3><p>You won <b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b> in <b>${esc(w.title)}</b> (ticket #${w.ticket}). Choose how you’d like to take it:</p>${claimBtns(w)}<button class="btn ghost block" style="margin-top:8px" data-close-dlg>Decide later</button><small class="muted">It stays in My account → Wins until you choose.</small></div>`);
   } catch { }
 }
 async function loadWinners() { try { const r = await api('/api/winners'); winners = Array.isArray(r) ? r : r.list || []; winTotals = r.totals || winTotals; winMap = r.map || winners; winInstant = r.instant || []; } catch { winners = []; } }
@@ -510,7 +510,7 @@ async function seeResult(bt) {
   const run = async () => { const host = $('#srHost'); if (!host) return; $('#srOut').innerHTML = ''; $('#srReplay').classList.add('hidden');
     if (kind === 'lms') await G.lmsAnim(host, +ticket, +total, +seed, 14000, JSON.parse(bt.dataset.field || 'null')); else if (kind === 'slots') await G.slotsDigits(host, +ticket, +digits, +digits * 1700 + 3000); else await G.plinkoDigits(host, +ticket, +digits, +digits * 2600 + 1200, +seed); if (!host.isConnected) return;
     $('#srOut').innerHTML = `<div class="sd-card"><small>🏆 ${esc(bt.dataset.prize)}</small><div class="sd-tk">Winning ticket #${esc(ticket)}</div><b>${esc(bt.dataset.name)}</b><span>📍 ${esc(bt.dataset.town)}</span></div>`; G.Sound.fanfare(); G.confetti($('#srBox'), 120); $('#srReplay').classList.remove('hidden'); };
-  openDlg(`<div class="seeres" id="srBox"><small class="muted">THE DRAW</small><h3 class="d">Winning number</h3><div id="srHost"></div><div id="srOut"></div><button class="btn ghost block hidden" id="srReplay" style="margin-top:10px">↻ Watch again</button><div style="display:flex;gap:8px;margin-top:8px"><a class="btn ghost" style="flex:1" href="#comp-${compId}" data-close>View competition</a><button class="btn ghost" style="flex:1" data-close>Close</button></div></div>`);
+  openDlg(`<div class="seeres" id="srBox"><small class="muted">THE DRAW</small><h3 class="d">Winning number</h3><div id="srHost"></div><div id="srOut"></div><button class="btn ghost block hidden" id="srReplay" style="margin-top:10px">↻ Watch again</button><div style="display:flex;gap:8px;margin-top:8px"><a class="btn ghost" style="flex:1" href="#comp-${compId}" data-close-dlg>View competition</a><button class="btn ghost" style="flex:1" data-close-dlg>Close</button></div></div>`);
   $('#srReplay').onclick = run; run();
 }
 function countUp() {
