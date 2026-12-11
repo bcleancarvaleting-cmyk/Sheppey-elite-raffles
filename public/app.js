@@ -631,7 +631,7 @@ async function homeExtras() {
   if (nl && st.liveNow) {
     const ext = L && /^https?:/.test(L.link);
     nl.innerHTML = `<div class="wrap"><div class="nl-box now"><span class="nl-dot"></span><div class="nl-txt"><small>🔴 WE'RE LIVE</small><b>${esc(L && L.title ? L.title : 'Live draw in progress')}</b></div><a class="btn sm" href="#watch">▶ Watch the draw</a>${ext ? `<a class="btn sm ghost" href="${esc(L.link)}" target="_blank" rel="noopener">Join on Facebook</a>` : '<button class="btn sm ghost" data-openchat-live>Live chat</button>'}</div></div>`;
-  } else if (nl && st.liveEnded) nl.innerHTML = `<div class="wrap"><a class="nl-box wrap-up" href="#results"><span class="nl-dot" style="background:#ffd84d;box-shadow:0 0 12px #ffd84d"></span><div class="nl-txt"><small>LIVE RESULTS</small><b>The live draw is finished – see who won</b></div><span class="btn sm">🏆 Live results</span></a></div>`;
+  } else if (nl && st.liveEnded) nl.innerHTML = `<div class="wrap"><a class="nl-box wrap-up" href="#results"><span class="nl-dot" style="background:#ffd84d;box-shadow:0 0 12px #ffd84d"></span><div class="nl-txt"><b>Recent draw results</b></div><span class="btn sm">🏆 View</span></a></div>`;
 }
 // ---------- hero carousel ----------
 let car = { list: [], i: 0, timer: null };
