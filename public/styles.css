@@ -2804,5 +2804,5 @@ body.stream .recentbar{display:none!important}
 .bga-tk{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.bga-tk i{font-style:normal;padding:4px 10px;border-radius:99px;background:rgba(255,216,77,.1);border:1px solid rgba(255,216,77,.4);font-weight:800;font-size:12.5px;color:#ffe9a3}
 .bga-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .bg-cw{margin-top:6px;text-align:center;font:400 13px "Russo One",Inter;color:#7a1020}
-.rp-bar{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;gap:8px;opacity:.9}
+.rp-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6vw * 0.5625 * 0.12 + 46px);z-index:60;display:flex;gap:8px;opacity:.9}
 .st-live.rp{background:#2f5bff}
