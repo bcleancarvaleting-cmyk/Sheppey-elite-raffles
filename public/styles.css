@@ -2912,8 +2912,8 @@ body.stream .recentbar{display:none!important}
 .igb-cell.cand{background:rgba(255,214,90,.2);box-shadow:inset 0 0 0 1.5px #ffd65a;animation:igbcand .7s ease-in-out infinite alternate}
 @keyframes igbcand{to{background:rgba(255,214,90,.4)}}
 .igb-pg{position:absolute;inset:24%;border-radius:50%;transform:scale(0);z-index:2}
-.igb-cell.miss .igb-pg{background:radial-gradient(circle at 35% 30%,#fff,#8be6ff 42%,#1b8fd0);box-shadow:0 2px 4px rgba(0,0,0,.5),0 0 8px rgba(120,230,255,.7);animation:igbpeg .35s .05s ease-out both}
-.igb-cell.hit .igb-pg{background:radial-gradient(circle at 35% 30%,#ffd2c2,#ff4a2a 42%,#9a1005);box-shadow:0 2px 4px rgba(0,0,0,.5),0 0 10px rgba(255,90,40,.9);animation:igbpeg .35s .05s ease-out both}
+.igb-cell.miss .igb-pg{background:radial-gradient(circle at 35% 30%,#ffd2d2,#ff2a3d 42%,#8a0618);box-shadow:0 2px 4px rgba(0,0,0,.5),0 0 10px rgba(255,31,61,.85);animation:igbpeg .35s .05s ease-out both}
+.igb-cell.hit .igb-pg{background:radial-gradient(circle at 35% 30%,#fffbe0,#ffd84d 42%,#b87a00);box-shadow:0 2px 4px rgba(0,0,0,.5),0 0 12px rgba(255,200,40,.95);animation:igbpeg .35s .05s ease-out both}
 @keyframes igbpeg{from{transform:scale(2.4);opacity:0}to{transform:scale(1);opacity:1}}
 .igb-cell.hit::after{content:'🔥';position:absolute;left:0;right:0;top:-34%;text-align:center;font-size:clamp(11px,3.6vw,17px);line-height:1;z-index:5;pointer-events:none;animation:igbfl .35s ease-in-out infinite alternate}
 @keyframes igbfl{to{transform:translateY(-2px) scale(1.15);opacity:.85}}
