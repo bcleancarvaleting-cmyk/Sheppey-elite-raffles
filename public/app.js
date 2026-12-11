@@ -278,7 +278,7 @@ function card(c) {
         prim = [hasIw ? chip('ty ty-instant', '⚡ Instant', '⚡ Instant') : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
         sub = [hasIw ? (GN[c.iwGame] ? `${n.toLocaleString()} instant · ${GN[c.iwGame]}` : `${n.toLocaleString()} instant win${n > 1 ? 's' : ''}`) : sty ? sty + ' draw' : '', ...rest.slice(room).map(x => x[2]).filter(Boolean),
           (c.prizes || []).length > 1 && c.status !== 'drawn' ? `${c.prizes.length} winners` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `🍀 ${c.refundCount} money back` : ''].filter(Boolean);
-        return `<div class="ctags"><div class="cmr n${chips.length}">${chips.join('')}</div>${sub.length ? `<div class="csub">${sub.join(' · ')}</div>` : ''}</div>`; })()}
+        return `<div class="ctags"><div class="cmr n${chips.length}">${chips.join('')}</div></div>`; })()}
       <h3>${esc(c.title)}</h3>
       ${c.endsAt && c.status === 'live' ? cdHTML(c.endsAt) : ''}
       <div class="ends2 ${urgent(c) ? 'hot' : ''}">${urgent(c) ? urgent(c) : c.endsAt ? '⏱ Ends ' + fd(c.endsAt) : c.status === 'live' ? '🔥 Drawn when sold out' : c.status === 'soldout' ? '✅ Sold out – drawn live soon' : c.status === 'ended' ? '⏳ Entries closed' : '🏆 Drawn'}</div>
