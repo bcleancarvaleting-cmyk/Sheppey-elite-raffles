@@ -728,40 +728,53 @@
     const shipFor = win => fleet.find(s => s.prize.i === win.i) || { prize: { i: win.i, icon: win.icon, prize: win.prize }, name: 'Carrier', len: 4, wid: 2 };
     let uid = 0;
     // boats are placed fresh every round, always completely inside one zone
-    const place = (zone, s) => { const v = Math.random() < 0.5, fr = v ? s.len : s.wid, fc = v ? s.wid : s.len, zr = Math.floor(zone / 3) * ZS, zc = (zone % 3) * ZS, r0 = rint(0, ZS - fr), c0 = rint(0, ZS - fc), cells = [];
-      for (let a = 0; a < fr; a++) for (let b = 0; b < fc; b++) cells.push((r0 + a) * ZS + c0 + b);
-      const el = document.createElement('div'); el.className = 'igb-ship' + (v ? ' v' : ''); el.style.cssText = `--c:${zc + c0};--r:${zr + r0};--l:${s.len};--w:${s.wid}`;
-      el.innerHTML = `<span class="igb-hull">${shipSvg(s.len, s.wid, ++uid, t.accent)}</span><span class="igb-badge">${iconHTML(s.prize.icon, 'big')}</span>`; shipsEl.appendChild(el); return { el, cells }; };
+    // a boat can lie across the line between two neighbouring zones (axis: 'h' side by side, 'v' one above the other)
+    const zr = z => Math.floor(z / 3), zc = z => z % 3, nbrs = z => [z - 3, z + 3, zc(z) > 0 ? z - 1 : -1, zc(z) < 2 ? z + 1 : -1].filter(x => x >= 0 && x < 9);
+    const mkShip = (s, r0, c0, v) => { const el = document.createElement('div'); el.className = 'igb-ship' + (v ? ' v' : ''); el.style.cssText = `--c:${c0};--r:${r0};--l:${s.len};--w:${s.wid}`;
+      el.innerHTML = `<span class="igb-hull">${shipSvg(s.len, s.wid, ++uid, t.accent)}</span><span class="igb-badge">${iconHTML(s.prize.icon, 'big')}</span>`; shipsEl.appendChild(el); return el; };
+    // cells of a footprint as [zone, index inside that zone]
+    const cellsOf = (r0, c0, fr, fc) => { const out = []; for (let a = 0; a < fr; a++) for (let b = 0; b < fc; b++) { const R = r0 + a, C = c0 + b; out.push([Math.floor(R / ZS) * 3 + Math.floor(C / ZS), (R % ZS) * ZS + C % ZS]); } return out; };
+    const placeOne = (zone, s) => { const v = Math.random() < 0.5, fr = v ? s.len : s.wid, fc = v ? s.wid : s.len, r0 = zr(zone) * ZS + rint(0, ZS - fr), c0 = zc(zone) * ZS + rint(0, ZS - fc); return { el: mkShip(s, r0, c0, v), cells: cellsOf(r0, c0, fr, fc) }; };
+    const placeAcross = (za, zb, s) => { const [lo, hi] = za < zb ? [za, zb] : [zb, za], v = hi - lo === 3, a = rint(1, s.len - 1); let r0, c0;
+      if (v) { r0 = zr(hi) * ZS - a; c0 = zc(lo) * ZS + rint(0, ZS - s.wid); } else { c0 = zc(hi) * ZS - a; r0 = zr(lo) * ZS + rint(0, ZS - s.wid); }
+      const fr = v ? s.len : s.wid, fc = v ? s.wid : s.len; return { el: mkShip(s, r0, c0, v), cells: cellsOf(r0, c0, fr, fc) }; };
     const drawAmmo = n => { ammo.innerHTML = Array.from({ length: SHIP_BOMBS }, (_, i) => `<i class="${i < n ? '' : 'used'}">💣</i>`).join(''); };
     async function one(r, fast) {
       F.start(r); shipsEl.innerHTML = ''; zoneBtns.forEach(b => { b.className = 'igb-zone'; b.disabled = false; b.querySelectorAll('.igb-zc').forEach(c => { c.className = 'igb-zc'; }); });
       sea.classList.remove('won'); msg.className = 'ign-msg'; msg.textContent = fast ? '' : 'Choose a zone and drop the bomb!'; drawAmmo(SHIP_BOMBS);
-      const winAt = r.win ? rint(0, SHIP_BOMBS - 1) : -1, bombed = new Set(); let sunk = null;
+      // a boat bigger than one square lies across two zones: it needs a bomb in each to go down
+      const s = r.win ? shipFor(r.win) : null, across = !!s && s.len >= 2, hAt = r.win ? rint(0, across ? SHIP_BOMBS - 2 : SHIP_BOMBS - 1) : -1, bombed = new Set(); let sunk = null, hit = null;
       for (let k = 0; k < SHIP_BOMBS && !sunk; k++) {
-        const z = await new Promise(res => { if (fast) { setTimeout(() => res(pick([...Array(9).keys()].filter(x => !bombed.has(x)))), 150); } else zoneBtns.forEach(b => { b.onclick = () => { if (!b.disabled) res(+b.dataset.z); }; }); });
-        bombed.add(z); const zb = zoneBtns[z]; zoneBtns.forEach(b => { b.onclick = null; }); drawAmmo(SHIP_BOMBS - k - 1);
+        const free = [...Array(9).keys()].filter(x => !bombed.has(x)), allowed = hit ? free.filter(x => nbrs(hit.z).includes(x)) : free;
+        zoneBtns.forEach(b => { const ok = allowed.includes(+b.dataset.z); b.classList.toggle('cand', !fast && !!hit && ok); b.classList.toggle('dim', !!hit && !ok && !b.disabled); });
+        const z = await new Promise(res => { if (fast) { setTimeout(() => res(pick(allowed)), 150); } else zoneBtns.forEach(b => { b.onclick = () => { if (!b.disabled && allowed.includes(+b.dataset.z)) res(+b.dataset.z); }; }); });
+        bombed.add(z); const zb = zoneBtns[z]; zoneBtns.forEach(b => { b.onclick = null; b.classList.remove('cand', 'dim'); }); drawAmmo(SHIP_BOMBS - k - 1);
         const [zx, zy] = mid(zb), rb = sea.getBoundingClientRect();
         if (!fast) { msg.textContent = 'Bomb away…'; msg.className = 'ign-msg hot'; const bomb = document.createElement('i'); bomb.className = 'igb-bomb'; bomb.style.cssText = `left:${zx - rb.left}px;top:${zy - rb.top}px`; sea.appendChild(bomb); Snd.whoosh(); buzz(15); await sleep(60); bomb.classList.add('fall'); await sleep(820); bomb.remove(); }
-        const cells = [...zb.querySelectorAll('.igb-zc')]; zb.disabled = true; zb.classList.add('bombed');
-        if (k === winAt) {
-          // direct hit – but the boat only goes down once the winning ticket is confirmed
-          const s = shipFor(r.win), pl = place(z, s); sunk = { s, pl }; zb.classList.add('hit'); await sleep(40); pl.el.classList.add('in', 'burn');
-          if (!fast) { Snd.thud(); buzz([40, 30, 40]); const [bx, by] = mid(pl.el); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0'], 22); }
-          pl.cells.forEach((ci, n) => { if (n % 2 === 0) setTimeout(() => cells[ci].classList.add('igb-boom'), fast ? 0 : n * 120); });
-          if (!fast) { msg.textContent = `DIRECT HIT! Verifying ticket #${r.ticket}…`; msg.className = 'ign-msg hot'; pl.el.classList.add('verify'); for (let n = 0; n < 6; n++) setTimeout(Snd.tick, n * 230); await sleep(1500); }
-          else await sleep(250);
-          pl.cells.forEach((ci, n) => setTimeout(() => cells[ci].classList.add('igb-boom'), fast ? 0 : n * 90)); cells.forEach((c, n) => { if (!pl.cells.includes(n)) setTimeout(() => c.classList.add('igb-splash'), fast ? 0 : 100 + n * 30); });
-          if (!fast) { Snd.big ? Snd.big() : Snd.thud(); buzz([40, 30, 40, 30, 80]); const [bx, by] = mid(pl.el); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0', '#6b7597'], 36); }
+        zb.disabled = true; zb.classList.add('bombed');
+        const boom = (pl, final) => { const zs = new Set(pl.cells.map(c => c[0])); pl.cells.forEach(([zi, ci], n) => setTimeout(() => zoneBtns[zi].querySelectorAll('.igb-zc')[ci].classList.add('igb-boom'), fast ? 0 : n * 90));
+          zs.forEach(zi => zoneBtns[zi].querySelectorAll('.igb-zc').forEach((c, ci) => { if (!pl.cells.some(x => x[0] === zi && x[1] === ci)) setTimeout(() => c.classList.add('igb-splash'), fast ? 0 : 100 + ci * 30); })); };
+        if (r.win && !hit && k === hAt && across) {
+          // direct hit on part of a boat – it carries on into a neighbouring zone, which must be bombed too
+          hit = { z }; zb.classList.add('hitz'); if (!fast) { Snd.thud(); buzz([40, 30, 40]); const [bx, by] = mid(zb); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0'], 22); msg.textContent = 'DIRECT HIT! Bomb a next-door zone to finish it!'; msg.className = 'ign-msg hot'; }
+          await sleep(fast ? 220 : 1100);
+        } else if (r.win && (hit || (k === hAt && !across))) {
+          // the winning boat is now fully covered – it only goes down once the winning ticket checks out
+          const pl = hit ? placeAcross(hit.z, z, s) : placeOne(z, s); sunk = { s, pl }; await sleep(40); pl.el.classList.add('in', 'burn');
+          if (!fast) { Snd.thud(); buzz([40, 30, 40]); const [bx, by] = mid(pl.el); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0'], 22); msg.textContent = `DIRECT HIT! Verifying ticket #${r.ticket}…`; msg.className = 'ign-msg hot'; pl.el.classList.add('verify'); for (let n = 0; n < 6; n++) setTimeout(Snd.tick, n * 230); await sleep(1500); } else await sleep(250);
+          boom(pl); if (!fast) { Snd.big ? Snd.big() : Snd.thud(); buzz([40, 30, 40, 30, 80]); const [bx, by] = mid(pl.el); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0', '#6b7597'], 36); }
           await sleep(fast ? 250 : 700); pl.el.classList.remove('burn', 'verify'); pl.el.classList.add('sunk'); if (!fast) { msg.textContent = `${s.name.toUpperCase()} SUNK – VERIFIED!`; msg.className = 'ign-msg hot'; } await sleep(fast ? 250 : 1200);
         } else {
-          zb.classList.add('miss'); cells.forEach((c, n) => setTimeout(() => c.classList.add('igb-splash'), fast ? 0 : n * 35)); if (!fast) { Snd.pop(); Snd.thud(); buzz(25); }
+          zb.classList.add('miss'); zb.querySelectorAll('.igb-zc').forEach((c, n) => setTimeout(() => c.classList.add('igb-splash'), fast ? 0 : n * 35)); if (!fast) { Snd.pop(); Snd.thud(); buzz(25); }
           const left = SHIP_BOMBS - k - 1; if (!fast) { msg.textContent = left ? `Splash – nothing there! ${left} bomb${left > 1 ? 's' : ''} left` : 'Splash – nothing there!'; msg.className = 'ign-msg'; } await sleep(fast ? 260 : 900);
         }
       }
-      zoneBtns.forEach(b => { b.onclick = null; b.disabled = true; });
-      // the rest of the fleet is shown at the end, hidden in the zones that were never bombed
-      const free = shuffle([...Array(9).keys()].filter(x => !bombed.has(x))), rest = fleet.filter(s => !(sunk && sunk.s.prize.i === s.prize.i));
-      rest.slice(0, free.length).forEach((s, n) => { const pl = place(free[n], s); pl.el.classList.add('in', 'ghost'); });
+      zoneBtns.forEach(b => { b.onclick = null; b.disabled = true; b.classList.remove('cand', 'dim'); });
+      // the rest of the fleet is shown at the end, lying in zones that were never bombed (across two where it fits)
+      const left = new Set([...Array(9).keys()].filter(x => !bombed.has(x)));
+      shuffle(fleet.filter(f => !(sunk && sunk.s.prize.i === f.prize.i)).slice()).forEach(f => { if (!left.size) return; let pl = null;
+        if (f.len >= 2) { const pairs = []; left.forEach(a => nbrs(a).forEach(b => { if (a < b && left.has(b)) pairs.push([a, b]); })); if (pairs.length) { const [a, b] = pick(pairs); left.delete(a); left.delete(b); pl = placeAcross(a, b, f); } }
+        if (!pl) { const a = pick([...left]); left.delete(a); pl = placeOne(a, f); } pl.el.classList.add('in', 'ghost'); });
       if (r.win) { sea.classList.add('won'); msg.textContent = `SUNK! ${winText(r.win)}`; msg.className = 'ign-msg win'; Snd.coin(); if (!fast) { const [x, y] = mid(sunk.pl.el); ring(root, x, y, t.accent); shards(root, x, y, [t.accent, '#fff', t.win], 28); coins(root, t, 16, x, y); } }
       else { msg.textContent = t.lose || 'All bombs missed – no boats sunk'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 1100); return r;
