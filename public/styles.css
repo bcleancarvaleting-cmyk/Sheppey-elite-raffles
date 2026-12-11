@@ -2890,54 +2890,73 @@ body.stream .recentbar{display:none!important}
 .rp-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6vw * 0.5625 * 0.12 + 46px);z-index:60;display:flex;gap:8px;opacity:.9}
 .st-live.rp{background:#2f5bff}
 
-/* ---------- Battleships instant win ---------- */
+/* ---------- Battleships instant win (10x10 board) ---------- */
 .igb-wrap{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
-.igb-ammo{display:flex;gap:6px;font-size:20px;min-height:26px}
-.igb-ammo i{font-style:normal;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));transition:.3s}
-.igb-ammo i.used{opacity:.22;filter:grayscale(1);transform:scale(.8)}
-.igb-sea{position:relative;width:min(100%,360px);aspect-ratio:1;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#17639a,#0c3f6e 65%,#082a4d);box-shadow:inset 0 0 0 3px #3a2506,inset 0 0 0 6px #e8bb45,inset 0 0 0 8px #5a3f08,inset 0 0 30px rgba(0,0,0,.6),0 8px 20px rgba(0,0,0,.55)}
-.igb-radar{position:absolute;inset:-40%;background:conic-gradient(from 0deg,rgba(120,255,200,.22),transparent 22%);animation:igbsweep 5s linear infinite;pointer-events:none}
-@keyframes igbsweep{to{transform:rotate(360deg)}}
-.igb-zones{position:absolute;inset:6px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
-.igb-ships{position:absolute;inset:6px;pointer-events:none;z-index:3}
-.igb-zone{position:relative;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);padding:0;border:0;background:rgba(255,255,255,.02);box-shadow:inset 0 0 0 1px rgba(160,220,255,.28);cursor:pointer;color:#fff;transition:background .2s}
-.igb-zone:hover:not(:disabled):not(.lock){background:rgba(255,214,90,.2);box-shadow:inset 0 0 0 2px #ffd65a}
-.igb-zone>b{position:absolute;left:5px;top:3px;font:700 11px/1 'Russo One',system-ui;letter-spacing:.06em;color:rgba(200,235,255,.7);pointer-events:none}
-.igb-zone:disabled{cursor:default}
-.igb-zone.bombed{background:rgba(5,20,40,.35)}
-.igb-zc{position:relative;display:block}
-.igb-zc.igb-splash::after{content:'';position:absolute;inset:25%;border-radius:50%;border:2px solid rgba(220,245,255,.85);animation:igbsplash .9s ease-out both}
-.igb-zc.igb-boom::before{content:'💥';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,5.5vw,24px);z-index:5;animation:igbboom .9s ease-out both}
-@keyframes igbsplash{from{transform:scale(.2);opacity:1}to{transform:scale(1.5);opacity:0}}
-@keyframes igbboom{0%{transform:scale(.2);opacity:0}30%{transform:scale(1.5);opacity:1}100%{transform:scale(1);opacity:.9}}
-.igb-bomb{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;z-index:8;font-style:normal;transform:translateY(-330px) scale(2.2);opacity:0}
-.igb-bomb::before{content:'💣';font-size:26px;line-height:1}
-.igb-bomb.fall{transition:transform .8s cubic-bezier(.5,0,1,.6),opacity .15s;transform:translateY(0) scale(1);opacity:1}
-.igb-ship{position:absolute;left:calc(var(--c)*100%/12);top:calc(var(--r)*100%/12);width:calc(var(--l)*100%/12);height:calc(var(--w)*100%/12);opacity:0;transition:opacity .3s,transform .6s}
-.igb-ship.v{transform-origin:0 0;transform:translateX(calc(100%*var(--w)/var(--l))) rotate(90deg)}
+.igb-ammo{display:flex;align-items:center;gap:6px;min-height:26px}
+.igb-ammo b{font:700 10px 'Russo One',system-ui;letter-spacing:.16em;color:rgba(255,225,150,.8);margin-right:4px}
+.igb-ammo .sh{display:block;width:8px;height:22px;border-radius:50% 50% 24% 24%/62% 62% 14% 14%;background:linear-gradient(90deg,#8a6a1e,#ffe38a 45%,#8a6a1e);box-shadow:0 2px 4px rgba(0,0,0,.6);transition:.3s}
+.igb-ammo .sh.used{opacity:.2;filter:grayscale(1);transform:scale(.85)}
+.igb-sea{position:relative;width:min(100%,380px);aspect-ratio:1;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 30%,#2a8fc7,#0f5088 55%,#082a52);box-shadow:inset 0 0 0 3px #3a2506,inset 0 0 0 6px #e8bb45,inset 0 0 0 8px #5a3f08,inset 0 0 0 9px #ffe38a,inset 0 0 36px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.6)}
+.igb-w1,.igb-w2{position:absolute;inset:-20%;pointer-events:none;opacity:.5}
+.igb-w1{background:repeating-linear-gradient(100deg,rgba(255,255,255,.07) 0 3px,transparent 3px 18px);animation:igbw1 9s linear infinite}
+.igb-w2{background:radial-gradient(ellipse 30px 8px at 20% 30%,rgba(255,255,255,.12),transparent 70%),radial-gradient(ellipse 36px 9px at 70% 62%,rgba(255,255,255,.1),transparent 70%),radial-gradient(ellipse 26px 7px at 40% 85%,rgba(255,255,255,.1),transparent 70%);background-size:140px 120px;animation:igbw2 14s linear infinite}
+@keyframes igbw1{to{transform:translate(36px,10px)}}
+@keyframes igbw2{to{background-position:140px 120px}}
+.igb-grid,.igb-ships{position:absolute;inset:11px}
+.igb-grid{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);z-index:4}
+.igb-ships{pointer-events:none;z-index:3}
+.igb-cell{position:relative;padding:0;border:0;background:transparent;box-shadow:inset 0 0 0 .5px rgba(190,235,255,.3);cursor:crosshair}
+.igb-cell::before{content:'';position:absolute;inset:34%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2b3652,#03060e 70%);box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+.igb-cell:hover:not(:disabled){background:rgba(255,214,90,.24);box-shadow:inset 0 0 0 1.5px #ffd65a}
+.igb-cell:disabled{cursor:default}
+.igb-cell.cand{background:rgba(255,214,90,.2);box-shadow:inset 0 0 0 1.5px #ffd65a;animation:igbcand .7s ease-in-out infinite alternate}
+@keyframes igbcand{to{background:rgba(255,214,90,.4)}}
+.igb-pg{position:absolute;inset:24%;border-radius:50%;transform:scale(0);z-index:2}
+.igb-cell.miss .igb-pg{background:radial-gradient(circle at 35% 30%,#fff,#8be6ff 42%,#1b8fd0);box-shadow:0 2px 4px rgba(0,0,0,.5),0 0 8px rgba(120,230,255,.7);animation:igbpeg .35s .05s ease-out both}
+.igb-cell.hit .igb-pg{background:radial-gradient(circle at 35% 30%,#ffd2c2,#ff4a2a 42%,#9a1005);box-shadow:0 2px 4px rgba(0,0,0,.5),0 0 10px rgba(255,90,40,.9);animation:igbpeg .35s .05s ease-out both}
+@keyframes igbpeg{from{transform:scale(2.4);opacity:0}to{transform:scale(1);opacity:1}}
+.igb-cell.hit::after{content:'🔥';position:absolute;left:0;right:0;top:-34%;text-align:center;font-size:clamp(11px,3.6vw,17px);line-height:1;z-index:5;pointer-events:none;animation:igbfl .35s ease-in-out infinite alternate}
+@keyframes igbfl{to{transform:translateY(-2px) scale(1.15);opacity:.85}}
+.igb-fx{position:absolute;inset:0;z-index:9;pointer-events:none}
+/* the falling shell */
+.igb-shell{position:absolute;width:8px;height:24px;margin:-12px 0 0 -4px;border-radius:50% 50% 24% 24%/62% 62% 14% 14%;background:linear-gradient(90deg,#6c7280,#e4e8f0 45%,#6c7280);box-shadow:0 0 6px rgba(255,255,255,.5);transform:translateY(-340px) scale(2.2);opacity:0}
+.igb-shell.fall{transition:transform .72s cubic-bezier(.55,0,1,.7),opacity .1s;transform:translateY(0) scale(1);opacity:1}
+/* water splash */
+.igb-sp{position:absolute;width:0;height:0}
+.igb-sp u{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;border:2px solid rgba(235,250,255,.9);animation:igbrip 1.2s ease-out forwards}
+.igb-sp u.b{animation-delay:.18s}
+.igb-sp s{position:absolute;left:-5px;bottom:0;width:10px;height:0;border-radius:50% 50% 30% 30%;background:linear-gradient(#fff,rgba(190,235,255,.5));animation:igbcol .7s ease-out forwards}
+.igb-sp i{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#e8f8ff;animation:igbdr .85s ease-out forwards}
+.igb-sp.big u{border-width:3px;animation-name:igbripb}
+.igb-sp.big s{width:18px;left:-9px;animation-name:igbcolb}
+@keyframes igbrip{to{transform:scale(7);opacity:0}}
+@keyframes igbripb{to{transform:scale(14);opacity:0}}
+@keyframes igbcol{0%{height:0;opacity:1}45%{height:30px;opacity:1}100%{height:6px;opacity:0}}
+@keyframes igbcolb{0%{height:0;opacity:1}45%{height:54px;opacity:1}100%{height:8px;opacity:0}}
+@keyframes igbdr{0%{transform:rotate(var(--a)) translateY(0);opacity:1}60%{opacity:1}100%{transform:rotate(var(--a)) translateY(calc(var(--d)*-1)) translateY(12px);opacity:0}}
+/* explosion */
+.igb-ex{position:absolute;width:0;height:0}
+.igb-ex em{position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,#fff6c0,#ffb23d 40%,#ff4d2e 70%,transparent 72%);animation:igbbl .7s ease-out forwards}
+.igb-ex u{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,rgba(70,70,80,.8),rgba(40,40,50,0) 70%);animation:igbsm 1.6s ease-out forwards}
+.igb-ex i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,rgba(90,90,100,.75),transparent 70%);opacity:0;animation:igbsm2 1.5s var(--dl) ease-out forwards}
+@keyframes igbbl{0%{transform:scale(.1);opacity:1}50%{transform:scale(1.6);opacity:1}100%{transform:scale(2.2);opacity:0}}
+@keyframes igbsm{from{transform:scale(.5);opacity:.9}to{transform:translateY(-30px) scale(3);opacity:0}}
+@keyframes igbsm2{0%{transform:translate(0,0) scale(.4);opacity:.8}100%{transform:translate(var(--x),-46px) scale(2.4);opacity:0}}
+/* the boats – real warships seen from above */
+.igb-ship{--base:none;position:absolute;left:calc(var(--c)*100%/10);top:calc(var(--r)*100%/10);width:calc(var(--l)*100%/10);height:10%;opacity:0;transform:var(--base);transition:opacity .35s}
+.igb-ship.v{--base:translateX(calc(100%/var(--l))) rotate(90deg);transform-origin:0 0}
 .igb-ship.in{opacity:1}
-.igb-ship.ghost{opacity:.4;filter:grayscale(.7)}
-.igb-ship.sunk{animation:igbsink 1.2s ease-in forwards}
-.igb-ship.sunk.v{animation-name:igbsinkv}
-@keyframes igbsink{to{transform:translateY(40%) rotate(10deg);opacity:.25}}
-@keyframes igbsinkv{from{transform:translateX(calc(100%*var(--w)/var(--l))) rotate(90deg)}to{transform:translateX(calc(100%*var(--w)/var(--l))) rotate(100deg) translateY(-30%);opacity:.25}}
-.igb-hull,.igb-svg{display:block;width:100%;height:100%}
-.igb-badge{position:absolute;left:50%;top:-34%;transform:translateX(-50%);z-index:2}
-.igb-ship.v .igb-badge{transform:translateX(-50%) rotate(-90deg)}
-.igb-badge .ig-ic{font-size:clamp(14px,5vw,22px);width:clamp(16px,5vw,24px);height:clamp(16px,5vw,24px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}
-.igb-nm{display:none}
+.igb-ship.ghost{opacity:.5;filter:saturate(.5) brightness(.85)}
+.igb-hull,.igb-svg{display:block;width:100%;height:100%;overflow:visible}
+.igb-svg{filter:drop-shadow(0 3px 3px rgba(0,10,30,.55))}
+.igb-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-width:34px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle,rgba(10,16,40,.8),rgba(10,16,40,.5));box-shadow:0 0 0 1.5px #ffd65a,0 2px 6px rgba(0,0,0,.6);z-index:2}
+.igb-ship.v .igb-badge{transform:translate(-50%,-50%) rotate(-90deg)}
+.igb-badge .ig-ic{font-size:clamp(11px,3.4vw,16px);width:clamp(12px,3.6vw,18px);height:clamp(12px,3.6vw,18px)}
+.igb-ship.burn{animation:igbburn .3s ease-in-out infinite alternate}
+@keyframes igbburn{to{filter:brightness(1.5) drop-shadow(0 0 8px #ff7a2e)}}
+.igb-ship.verify::after{content:'';position:absolute;inset:-6px -8px;border-radius:10px;border:2px solid #ffd65a;animation:igbver .6s ease-in-out infinite alternate}
+@keyframes igbver{to{box-shadow:0 0 14px #ffd65a;opacity:.4}}
+.igb-ship.sunk{animation:igbsink 1.5s ease-in forwards}
+@keyframes igbsink{to{transform:var(--base) translateY(14%) rotate(6deg) scale(.88);opacity:0;filter:brightness(.35) blur(1.5px)}}
 .igb-sea.won{animation:igbwon 1.2s ease-out}
-@keyframes igbwon{0%,100%{filter:none}40%{filter:brightness(1.4) saturate(1.3)}}
-.igb-zone.miss::after{content:'MISS';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 12px 'Russo One',system-ui;letter-spacing:.14em;color:rgba(220,240,255,.8);background:rgba(4,16,36,.5);z-index:4}
-.igb-zone.hit{box-shadow:inset 0 0 0 2px #ffb23d}
-
-.igb-ship.burn{animation:igbburn .35s ease-in-out infinite alternate}
-@keyframes igbburn{to{filter:brightness(1.6) drop-shadow(0 0 6px #ff7a2e)}}
-.igb-ship.verify::after{content:'';position:absolute;inset:-4px;border-radius:6px;border:2px solid #ffd65a;animation:igbver .6s ease-in-out infinite alternate}
-@keyframes igbver{to{box-shadow:0 0 12px #ffd65a;opacity:.4}}
-.igb-zone>b{font-size:10px}
-.igb-zone.hitz{box-shadow:inset 0 0 0 2px #ff7a2e;background:rgba(255,110,40,.18)}
-.igb-zone.hitz::after{content:'HIT 🔥';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 12px 'Russo One',system-ui;letter-spacing:.12em;color:#ffd9a8;z-index:4}
-.igb-zone.cand{background:rgba(255,214,90,.16);box-shadow:inset 0 0 0 2px #ffd65a;animation:igbcand .7s ease-in-out infinite alternate}
-@keyframes igbcand{to{background:rgba(255,214,90,.34)}}
-.igb-zone.dim{opacity:.45;cursor:not-allowed}
+@keyframes igbwon{0%,100%{filter:none}40%{filter:brightness(1.35) saturate(1.3)}}
