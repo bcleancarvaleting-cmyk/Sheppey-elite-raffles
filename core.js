@@ -839,7 +839,7 @@ ${name} ${phone || ''} ${town || ''}
       return {
         revenue: { total: sum(conf), today: sum(conf.filter(o => confirmedAt(o) >= today)), week: sum(conf.filter(o => confirmedAt(o) >= t - 7 * DAY)), month: sum(conf.filter(o => confirmedAt(o) >= t - 30 * DAY)) },
         pending: { count: db.orders.filter(o => o.status === 'pending').length, value: sum(db.orders.filter(o => o.status === 'pending')) },
-        todo: { withdrawals: db.withdrawals.filter(w => w.status === 'pending').length, withdrawValue: db.withdrawals.filter(w => w.status === 'pending').reduce((a, w) => a + w.amount, 0), ids: db.users.filter(u => u.idStatus === 'pending').length, cardReported: db.orders.filter(o => o.status === 'pending' && o.card?.reported).length },
+        todo: { iwToPay: db.comps.reduce((a, c) => a + (c.iwTickets || []).filter(x => x.won && !x.won.pending && !x.won.paidOut && x.won.choice !== 'pending' && !(x.won.choice === 'cash' || x.won.choice === 'tickets') && (!c.instant[x.i].cash || !x.won.userId || c.instant[x.i].choose)).length, 0), withdrawals: db.withdrawals.filter(w => w.status === 'pending').length, withdrawValue: db.withdrawals.filter(w => w.status === 'pending').reduce((a, w) => a + w.amount, 0), ids: db.users.filter(u => u.idStatus === 'pending').length, cardReported: db.orders.filter(o => o.status === 'pending' && o.card?.reported).length },
         app: { installs: db.installs.length, push: db.pushSubs.length }, live: !!(db.live && db.live.on),
         salesToday: todaySeries[nowHour] || 0, salesSameTimeLastWeek: sameTimeLastWeek,
         ordersToday: db.orders.filter(o => Date.parse(o.createdAt) >= today && o.total > 0).length,
@@ -1631,7 +1631,7 @@ ${name} ${phone || ''} ${town || ''}
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
         if (/^\/api\/admin\/import/.test(p) && !P.staff) return no('Only the owner can import customers.');
         if (!P.money) {
-          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing)/.test(p)) return no();
+          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
           if (/^\/api\/admin\/users\/[a-f0-9]{16}\/(credit|iddoc|identity|payout)/.test(p)) return no();
           if (/\/donation$/.test(p)) return no();
@@ -1970,6 +1970,31 @@ ${name} ${phone || ''} ${town || ''}
         if (b.delete) db.ideas.splice(db.ideas.indexOf(i), 1);
         else if (['live', 'hidden', 'running', 'done'].includes(b.status)) i.status = b.status;
         return ok({ ok: true }, { dirty: true });
+      }
+      if (p === '/api/admin/instant-winners' && M === 'GET') {
+        const out = [];
+        for (const c of db.comps) for (const x of c.iwTickets || []) { if (!x.won) continue;
+          const P = c.instant[x.i], u = x.won.userId && db.users.find(z => z.id === x.won.userId), ch = x.won.choice || '', paid = x.won.paidOut || null;
+          // does the prize reach the winner by itself (cash / credit on their balance, or free tickets) or do we have to pay it?
+          let state, how;
+          if (x.won.pending) { state = 'waiting'; how = 'Waiting for the winner to play their ticket (revealed automatically after 24 h)'; }
+          else if (ch === 'pending') { state = 'choose'; how = 'Waiting for the winner to choose cash or tickets'; }
+          else if (ch === 'tickets') { state = 'auto'; how = 'Chose free tickets – added to their entries'; }
+          else if (ch === 'cash' || (P.cash > 0 && u && !P.choose)) { state = 'auto'; how = P.credit ? 'Added to their site credit' : 'Added to their cash balance'; }
+          else { state = paid ? 'paid' : 'topay'; how = !u && P.cash > 0 ? 'No account – nothing was credited, pay them directly' : 'Prize to send / pay'; }
+          if (paid) state = 'paid';
+          const wd = u ? db.withdrawals.filter(w => w.userId === u.id && w.status === 'pending').reduce((a, w) => a + w.amount, 0) : 0;
+          out.push({ compId: c.id, comp: c.title, ticket: x.ticket, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit, value: P.value || 0, at: x.won.at, revealedAt: x.won.revealedAt || null, state, how,
+            paid: paid ? { at: paid.at, by: paid.by, note: paid.note || '' } : null, userId: u ? u.id : null, name: u ? fullName(u) : x.won.name, email: u ? u.email : '', phone: u ? u.phone || '' : '', town: x.won.town || '', withdrawPending: wd }); }
+        out.sort((a, z) => String(z.at).localeCompare(String(a.at)));
+        return ok(out.slice(0, 1000));
+      }
+      if ((m = /^\/api\/admin\/instantpay\/([a-f0-9]{16})\/(\d{1,9})$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]), x = c && (c.iwTickets || []).find(z => z.ticket === +m[2]);
+        if (!x || !x.won) return err(404, 'Instant win not found.');
+        if (b.paid === false) { delete x.won.paidOut; log('unmarked instant prize paid', `${c.title} #${x.ticket}`); }
+        else { x.won.paidOut = { at: iso(now()), by: admin.email, note: str(b.note, 200) }; log('marked instant prize paid', `${c.title} #${x.ticket} · ${c.instant[x.i].prize}`); }
+        return ok({ ok: true });
       }
       if (p === '/api/admin/choices' && M === 'GET') {
         const out = [];
