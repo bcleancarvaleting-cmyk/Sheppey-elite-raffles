@@ -463,7 +463,7 @@
     btn.addEventListener('click', () => { if (!auto) hit(); });
     const one = (r, a) => new Promise(done => { cur = r; hits = 0; resolve = done; auto = a; out.innerHTML = ''; hint.textContent = a ? '' : 'Tap the piñata – 3 hits to smash it!'; if (a) (async () => { for (let k = 0; k < 3; k++) { await sleep(230); hit(); } })(); });
     return { mode: 'tap', labels: { one: '🪅 Get a piñata', all: '💥 Smash all' },
-      async play(R) { if (R.length === 1) { await one(R[0], false); hint.textContent = 'Tap the piñata to smash it!'; return; } for (const r of R.slice(0, 12)) await one(r, true); hint.textContent = ''; await summary(root, t, R); },
+      async play(R, auto) { if (R.length === 1 && !auto) { await one(R[0], false); hint.textContent = 'Tap the piñata to smash it!'; return; } for (const r of R.slice(0, 12)) { const x = await one(r, true); if (auto && x && x.win) { Snd.coin(); buzz(25); await sleep(900); } } hint.textContent = ''; if (!auto) await summary(root, t, R); },
       destroy() { } };
   }
 
@@ -509,7 +509,7 @@
     sc.querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => shoot(b.dataset.z, false)));
     const one = (r, a) => new Promise(done => { cur = r; resolve = done; msg.textContent = a ? '' : 'Pick your spot'; sc.classList.toggle('ready', !a); if (a) setTimeout(() => shoot(pick(Object.keys(Z)), true), 220); });
     return { mode: 'tap', labels: { one: '⚽ Take a penalty', all: '⚽ Shoot all' },
-      async play(R) { if (R.length === 1) { await one(R[0], false); sc.classList.remove('ready'); return; } for (const r of R.slice(0, 12)) await one(r, true); await summary(root, t, R); },
+      async play(R, auto) { if (R.length === 1 && !auto) { await one(R[0], false); sc.classList.remove('ready'); return; } for (const r of R.slice(0, 12)) { const x = await one(r, true); if (auto && x && x.win) { Snd.coin(); buzz(25); await sleep(900); } } if (!auto) await summary(root, t, R); },
       destroy() { ro.disconnect(); } };
   }
 
@@ -562,8 +562,8 @@
       msg.textContent = t.lose || 'No line this time'; msg.className = 'igb-msg lose'; await sleep(fast ? 300 : 500); return res;
     }
     return { mode: 'spin', labels: { one: '🎱 Play a card', all: '🎱 Play all cards' },
-      async play(R) { if (R.length === 1) { const r = await game(R[0], false); await celebrate(root, t, r, o.prizes); return; }
-        for (const r of R.slice(0, 12)) { const x = await game(r, true); if (x.win) { Snd.coin(); buzz(25); } } await summary(root, t, R); },
+      async play(R, auto) { if (R.length === 1 && !auto) { const r = await game(R[0], false); await celebrate(root, t, r, o.prizes); return; }
+        for (const r of R.slice(0, 12)) { const x = await game(r, true); if (x.win) { Snd.coin(); buzz(25); if (auto) await sleep(900); } } if (!auto) await summary(root, t, R); },
       destroy() { ro.disconnect(); dvis.stop(); cancelAnimationFrame(raf); } };
   }
 
@@ -584,8 +584,8 @@
       end(r) { if (r.win) { const P = prizes.find(x => x.i === r.win.i); wn.textContent = P && P.cash ? gbp(P.cash) : '🏆'; cab.classList.add('won'); } } };
   }
   // single play = animated + celebration, several = quick auto-play + round-up
-  function finishAll(R, t, o, root, one) { return (async () => { if (R.length === 1) { const r = await one(R[0], false); await celebrate(root, t, r, o.prizes); return; }
-    for (const r of R.slice(0, 12)) { const x = await one(r, true); if (x.win) { Snd.coin(); buzz(25); } } await summary(root, t, R); })(); }
+  function finishAll(R, t, o, root, one, auto) { return (async () => { if (R.length === 1 && !auto) { const r = await one(R[0], false); await celebrate(root, t, r, o.prizes); return; }
+    for (const r of R.slice(0, 12)) { const x = await one(r, true); if (x.win) { Snd.coin(); buzz(25); if (auto) await sleep(900); } } if (!auto) await summary(root, t, R); })(); }
   const mid = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
   // shards / confetti thrown from a point (client coords) – used for balloon pops and box openings
   function shards(root, cx, cy, cols, n = 26, grav = 0.32) {
@@ -611,7 +611,7 @@
       if (r.win) { msg.textContent = winText(r.win); msg.className = 'ign-msg win'; } else { msg.textContent = t.lose || 'Not this time'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 600); return r;
     }
-    return { mode: 'spin', labels: cfg.labels, play: R => finishAll(R, t, o, root, one), destroy() { } };
+    return { mode: 'spin', labels: cfg.labels, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
   const tint = (t, i) => [t.c1, t.c2, t.accent, t.win || '#22d36b', '#9b6bff', '#ff8a2b'][i % 6];
   function boxSvg(t, i) {
@@ -677,7 +677,7 @@
       else { msg.textContent = t.lose || 'No match this time'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 600); return r;
     }
-    return { mode: 'spin', labels: { one: '🃏 Deal a hand', all: '🃏 Deal all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
+    return { mode: 'spin', labels: { one: '🃏 Deal a hand', all: '🃏 Deal all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
 
   // ---------- Dice Roll: real 3D cubes on a casino craps table ----------
@@ -702,7 +702,7 @@
       else { msg.textContent = `${a} and ${b} – ${t.lose || 'not a double'}`; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 600); return r;
     }
-    return { mode: 'spin', labels: { one: '🎲 Roll the dice', all: '🎲 Roll all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
+    return { mode: 'spin', labels: { one: '🎲 Roll the dice', all: '🎲 Roll all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
 
   // ---------- Battleships: classic 10x10 board – take your shots, sink the whole prize boat to win ----------
@@ -787,7 +787,7 @@
       }
       F.end(r); await sleep(fast ? 350 : 1100); return r;
     }
-    return { mode: 'spin', labels: { one: '💥 Fire the shots', all: '💥 Fire all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
+    return { mode: 'spin', labels: { one: '💥 Fire the shots', all: '💥 Fire all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
 
   // ---------- Coin Flip: thick gold coin, tossed high, lands with a bounce ----------
@@ -809,7 +809,7 @@
       else { msg.textContent = `It's ${land ? 'tails' : 'heads'} – ${t.lose || 'not this time'}`; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 600); return r;
     }
-    return { mode: 'spin', labels: { one: '🪙 Flip the coin', all: '🪙 Flip all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
+    return { mode: 'spin', labels: { one: '🪙 Flip the coin', all: '🪙 Flip all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
 
   const KINDS = { plinko: Plinko, wheel: Wheel, scratch: Scratch, slots: Slots, pinata: Pinata, penalty: Penalty, bingo: Bingo, boxes: Boxes, balloons: Balloons, cards: Cards, dice: Dice, coin: Coin, battle: Battle };

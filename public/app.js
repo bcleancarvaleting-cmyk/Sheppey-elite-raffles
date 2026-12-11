@@ -573,7 +573,7 @@ async function viewPlay(compId, waitRef) {
     $('#plSum').innerHTML = wins.length ? `<div class="play-sum">🏆 <b>You've won ${wins.length} instant prize${wins.length > 1 ? 's' : ''}</b> in this competition<div class="ps-list">${[...m].map(([p, n]) => `<span>${n} × ${esc(p)}</span>`).join('')}</div></div>` : '';
     $('#plLeft').textContent = left.length; const isScr = playGame.mode === 'scratch';
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
-    all.textContent = autoRun ? '⏹ Stop auto spins' : isScr ? playGame.labels.all : `${playGame.labels.all} (${left.length})`; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
+    all.textContent = autoRun ? '⏹ Stop auto play' : isScr ? playGame.labels.all : `🔁 Auto play (${left.length})`; all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
   let sessPlays = 0, autoRun = false;
   const rev = () => { const el = $('#plRev'); if (!el) return; if (!sessPlays) { el.innerHTML = ''; return; }
     const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
@@ -590,7 +590,7 @@ async function viewPlay(compId, waitRef) {
       autoRun = true; let n = 0, w0 = wins.length; sum();
       while (autoRun && left.length && location.hash.startsWith('#play')) { const R = await take(1); n++; await playGame.play(R, true); sum(); await new Promise(r => setTimeout(r, 250)); }
       const stopped = !autoRun && left.length; autoRun = false;
-      const w = wins.length - w0; toast(stopped ? `⏹ Auto spin stopped – ${left.length} play${left.length === 1 ? '' : 's'} still waiting` : w ? `🎉 ${w} instant win${w > 1 ? 's' : ''} from ${n} plays!` : `${n} plays revealed – no wins this time`); }); };
+      const w = wins.length - w0; toast(stopped ? `⏹ Auto play stopped – ${left.length} play${left.length === 1 ? '' : 's'} still waiting` : w ? `🎉 ${w} instant win${w > 1 ? 's' : ''} from ${n} plays!` : `${n} plays revealed – no wins this time`); }); };
   sum();
 }
 async function playsCta() {
