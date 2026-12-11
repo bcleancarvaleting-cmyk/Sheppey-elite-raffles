@@ -704,82 +704,89 @@
     return { mode: 'spin', labels: { one: '🎲 Roll the dice', all: '🎲 Roll all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
 
-  // ---------- Battleships: 12x12 sea in 9 zones – drop the bomb, a prize boat is only sunk once the win is verified ----------
-  // fleet by prize rank: [name, length, width] – the top prize always gets the biggest boat, every boat is a different size
-  const FLEETS = { 1: [['Carrier', 4, 2]], 2: [['Carrier', 4, 2], ['Cruiser', 3, 1]], 3: [['Carrier', 4, 2], ['Cruiser', 3, 1], ['Gunboat', 2, 1]],
-    4: [['Carrier', 4, 2], ['Battleship', 3, 2], ['Cruiser', 3, 1], ['Gunboat', 2, 1]], 5: [['Carrier', 4, 2], ['Battleship', 3, 2], ['Frigate', 4, 1], ['Cruiser', 3, 1], ['Gunboat', 2, 1]],
-    6: [['Carrier', 4, 2], ['Battleship', 3, 2], ['Frigate', 4, 1], ['Cruiser', 3, 1], ['Gunboat', 2, 1], ['Dinghy', 1, 1]] };
-  const SHIP_BOMBS = 3, GN = 12, ZS = 4, ZLET = 'ABC';
-  const shipSvg = (len, wid, uid, acc) => { const W = len * 100, hull = `M10 58 H${W - 34} L${W - 6} 70 L${W - 28} 88 H24 Q10 82 10 58Z`;
-    const turrets = len >= 3 ? [[W * 0.2, 54], [W * 0.8 - 30, 54]] : len === 2 ? [[W * 0.22, 54]] : [];
-    return `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" class="igb-svg" aria-hidden="true"><defs><linearGradient id="igbh${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7d0e6"/><stop offset=".45" stop-color="#7d8aab"/><stop offset="1" stop-color="#3a4566"/></linearGradient><linearGradient id="igbd${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf8"/><stop offset="1" stop-color="#9aa6c4"/></linearGradient></defs>
-      <ellipse cx="${W / 2}" cy="92" rx="${W * 0.46}" ry="6" fill="rgba(0,0,0,.35)"/>
-      <path d="${hull}" fill="url(#igbh${uid})" stroke="#1d2540" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M22 80 H${W - 30}" stroke="${esc(acc)}" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M14 62 H${W - 36}" stroke="rgba(255,255,255,.55)" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      <rect x="${W * 0.4}" y="28" width="${W * 0.2}" height="32" rx="4" fill="url(#igbd${uid})" stroke="#1d2540" stroke-width="2.5" vector-effect="non-scaling-stroke"/><rect x="${W * 0.43}" y="34" width="${W * 0.14}" height="8" rx="2" fill="#223055"/><rect x="${W * 0.495}" y="8" width="3" height="22" fill="#1d2540"/><path d="M${W * 0.5 + 3} 8 l${Math.min(16, W * 0.12)} 5 -${Math.min(16, W * 0.12)} 5z" fill="${esc(acc)}"/>
-      ${turrets.map(([x, y]) => `<circle cx="${x + 14}" cy="${y}" r="11" fill="url(#igbd${uid})" stroke="#1d2540" stroke-width="2.5" vector-effect="non-scaling-stroke"/><rect x="${x + 14}" y="${y - 3}" width="24" height="6" rx="2" fill="#1d2540"/>`).join('')}</svg>`; };
+  // ---------- Battleships: classic 10x10 board – take your shots, sink the whole prize boat to win ----------
+  // boats by prize rank (biggest prize = biggest boat): [name, length, look]
+  const FLEETS = { 1: [['Battleship', 4, 'bb']], 2: [['Aircraft Carrier', 5, 'cv'], ['Cruiser', 3, 'ca']], 3: [['Aircraft Carrier', 5, 'cv'], ['Battleship', 4, 'bb'], ['Destroyer', 2, 'dd']],
+    4: [['Aircraft Carrier', 5, 'cv'], ['Battleship', 4, 'bb'], ['Cruiser', 3, 'ca'], ['Destroyer', 2, 'dd']], 5: [['Aircraft Carrier', 5, 'cv'], ['Battleship', 4, 'bb'], ['Cruiser', 3, 'ca'], ['Submarine', 3, 'sub'], ['Destroyer', 2, 'dd']],
+    6: [['Aircraft Carrier', 5, 'cv'], ['Battleship', 4, 'bb'], ['Cruiser', 3, 'ca'], ['Submarine', 3, 'sub'], ['Destroyer', 2, 'dd'], ['Patrol Boat', 2, 'dd']] };
+  const BN = 10, SHOTS = 6, SEGS = {};
+  // every straight run of L squares on the board
+  const segsOf = L => SEGS[L] || (SEGS[L] = (() => { const out = []; for (let r = 0; r < BN; r++) for (let c = 0; c < BN; c++) { if (c + L <= BN) out.push(Array.from({ length: L }, (_, k) => r * BN + c + k)); if (L > 1 && r + L <= BN) out.push(Array.from({ length: L }, (_, k) => (r + k) * BN + c)); } return out; })());
+  // a warship seen from above, bow to the right, drawn in a (len x 1) box
+  const shipSvg = (kind, len, uid, acc) => { const W = len * 100, a = esc(acc), g = `igbh${uid}`, d = `igbd${uid}`, sub = kind === 'sub';
+    const hull = sub ? `M6 50 C6 26 40 22 70 22 H${W - 70} C${W - 26} 24 ${W - 6} 40 ${W - 6} 50 C${W - 6} 60 ${W - 26} 76 ${W - 70} 78 H70 C40 78 6 74 6 50Z` : `M6 50 C6 20 24 8 46 8 H${W - 74} C${W - 34} 12 ${W - 8} 40 ${W - 3} 50 C${W - 8} 60 ${W - 34} 88 ${W - 74} 92 H46 C24 92 6 80 6 50Z`;
+    const tur = x => `<g><circle cx="${x}" cy="50" r="13" fill="url(#${d})" stroke="#1d2540" stroke-width="2.5"/><rect x="${x}" y="43" width="28" height="5" rx="2" fill="#1d2540"/><rect x="${x}" y="52" width="28" height="5" rx="2" fill="#1d2540"/><circle cx="${x - 2}" cy="50" r="4.5" fill="#e9edf8"/></g>`;
+    const bridge = (x, w = 34) => `<rect x="${x}" y="34" width="${w}" height="32" rx="6" fill="url(#${d})" stroke="#1d2540" stroke-width="2.5"/><rect x="${x + 6}" y="40" width="${w - 12}" height="7" rx="2" fill="#223055"/><circle cx="${x + w / 2}" cy="57" r="4.5" fill="${a}" stroke="#1d2540" stroke-width="1.5"/><path d="M${x + w / 2} 57 v-22" stroke="#1d2540" stroke-width="2.5"/>`;
+    let body = '';
+    if (kind === 'cv') body = `<rect x="16" y="22" width="${W - 56}" height="56" rx="12" fill="#39435e" stroke="#1d2540" stroke-width="2.5"/><path d="M34 50 H${W - 70}" stroke="#e9edf8" stroke-width="3" stroke-dasharray="16 11" opacity=".85"/>${[0.2, 0.36, 0.52].map(f => `<path d="M${W * f - 9} 62 h18 M${W * f} 54 v16" stroke="#cfd6e6" stroke-width="4" stroke-linecap="round"/>`).join('')}<rect x="${W * 0.62}" y="8" width="52" height="18" rx="5" fill="url(#${d})" stroke="#1d2540" stroke-width="2.5"/><rect x="${W * 0.62 + 8}" y="12" width="36" height="5" rx="2" fill="#223055"/>`;
+    else if (kind === 'bb') body = `${tur(W * 0.17)}${tur(W * 0.33)}${bridge(W * 0.48)}${tur(W * 0.74)}<rect x="${W * 0.62}" y="42" width="16" height="16" rx="3" fill="#5b6688" stroke="#1d2540" stroke-width="2"/>`;
+    else if (kind === 'ca') body = `${tur(W * 0.2)}${bridge(W * 0.42)}${tur(W * 0.72)}`;
+    else if (kind === 'dd') body = `${tur(W * 0.24)}${bridge(W * 0.46, 30)}<circle cx="${W * 0.78}" cy="50" r="8" fill="#5b6688" stroke="#1d2540" stroke-width="2"/>`;
+    else body = `<path d="M30 50 H${W - 40}" stroke="rgba(255,255,255,.18)" stroke-width="3"/><rect x="${W * 0.42}" y="36" width="46" height="28" rx="14" fill="#3c4668" stroke="#0d1226" stroke-width="2.5"/><path d="M${W * 0.5} 36 v-14 h12" stroke="#0d1226" stroke-width="3" fill="none"/>`;
+    return `<svg viewBox="0 0 ${W} 100" class="igb-svg" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sub ? '#56628a' : '#d3dae9'}"/><stop offset=".5" stop-color="${sub ? '#2d3658' : '#8e99b4'}"/><stop offset="1" stop-color="${sub ? '#161c36' : '#475070'}"/></linearGradient><linearGradient id="${d}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3cbe0"/><stop offset="1" stop-color="#6f7b99"/></linearGradient></defs>
+      <ellipse cx="${W / 2}" cy="52" rx="${W * 0.5}" ry="40" fill="rgba(0,20,50,.35)"/><ellipse cx="10" cy="50" rx="16" ry="26" fill="rgba(255,255,255,.4)"/>
+      <path d="${hull}" fill="url(#${g})" stroke="#1d2540" stroke-width="3"/>${sub ? '' : `<path d="M22 14 H${W - 80}" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linecap="round"/><path d="M22 ${sub ? 70 : 86} H${W - 80}" stroke="${a}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`}${body}</svg>`; };
   function Battle(host, o) {
     const t = o.theme, root = o.root, prizes = o.prizes || []; host.classList.add('ig-battle');
-    const zones = Array.from({ length: 9 }, (_, z) => `<button type="button" class="igb-zone" data-z="${z}" aria-label="Zone ${ZLET[Math.floor(z / 3)]}${z % 3 + 1}"><b>${ZLET[Math.floor(z / 3)]}${z % 3 + 1}</b>${Array.from({ length: ZS * ZS }, () => '<i class="igb-zc"></i>').join('')}</button>`).join('');
-    const F = frame(host, o, `<div class="igb-wrap"><div class="igb-ammo" aria-label="Bombs left"></div><div class="igb-sea"><i class="igb-radar"></i><div class="igb-ships"></div><div class="igb-zones">${zones}</div></div></div>`, 'Choose a zone and drop the bomb!');
-    const sea = F.play.querySelector('.igb-sea'), shipsEl = F.play.querySelector('.igb-ships'), zoneBtns = [...F.play.querySelectorAll('.igb-zone')], ammo = F.play.querySelector('.igb-ammo'), msg = F.msg;
-    // every prize becomes a boat: the biggest prize gets the biggest boat, all different sizes
+    const cellsHTML = Array.from({ length: BN * BN }, (_, i) => `<button type="button" class="igb-cell" data-i="${i}" aria-label="Square ${'ABCDEFGHIJ'[Math.floor(i / BN)]}${i % BN + 1}"><i class="igb-pg"></i></button>`).join('');
+    const F = frame(host, o, `<div class="igb-wrap"><div class="igb-ammo" aria-label="Shots left"></div><div class="igb-sea"><i class="igb-w1"></i><i class="igb-w2"></i><div class="igb-ships"></div><div class="igb-grid">${cellsHTML}</div><div class="igb-fx"></div></div></div>`, `Take ${SHOTS} shots – sink the boat!`);
+    const sea = F.play.querySelector('.igb-sea'), shipsEl = F.play.querySelector('.igb-ships'), fx = F.play.querySelector('.igb-fx'), cells = [...F.play.querySelectorAll('.igb-cell')], ammo = F.play.querySelector('.igb-ammo'), msg = F.msg;
     const ranked = prizes.slice().sort((a, b) => valOf(b) - valOf(a) || a.count - b.count).slice(0, 6), plan = FLEETS[Math.max(1, ranked.length)] || FLEETS[6];
-    const fleet = ranked.map((p, k) => ({ prize: p, name: plan[k][0], len: plan[k][1], wid: plan[k][2] }));
-    const shipFor = win => fleet.find(s => s.prize.i === win.i) || { prize: { i: win.i, icon: win.icon, prize: win.prize }, name: 'Carrier', len: 4, wid: 2 };
+    const fleet = ranked.map((p, k) => ({ prize: p, name: plan[k][0], len: plan[k][1], kind: plan[k][2] }));
+    const shipFor = win => fleet.find(s => s.prize.i === win.i) || { prize: { i: win.i, icon: win.icon, prize: win.prize }, name: 'Battleship', len: 4, kind: 'bb' };
     let uid = 0;
-    // boats are placed fresh every round, always completely inside one zone
-    // a boat can lie across the line between two neighbouring zones (axis: 'h' side by side, 'v' one above the other)
-    const zr = z => Math.floor(z / 3), zc = z => z % 3, nbrs = z => [z - 3, z + 3, zc(z) > 0 ? z - 1 : -1, zc(z) < 2 ? z + 1 : -1].filter(x => x >= 0 && x < 9);
-    const mkShip = (s, r0, c0, v) => { const el = document.createElement('div'); el.className = 'igb-ship' + (v ? ' v' : ''); el.style.cssText = `--c:${c0};--r:${r0};--l:${s.len};--w:${s.wid}`;
-      el.innerHTML = `<span class="igb-hull">${shipSvg(s.len, s.wid, ++uid, t.accent)}</span><span class="igb-badge">${iconHTML(s.prize.icon, 'big')}</span>`; shipsEl.appendChild(el); return el; };
-    // cells of a footprint as [zone, index inside that zone]
-    const cellsOf = (r0, c0, fr, fc) => { const out = []; for (let a = 0; a < fr; a++) for (let b = 0; b < fc; b++) { const R = r0 + a, C = c0 + b; out.push([Math.floor(R / ZS) * 3 + Math.floor(C / ZS), (R % ZS) * ZS + C % ZS]); } return out; };
-    const placeOne = (zone, s) => { const v = Math.random() < 0.5, fr = v ? s.len : s.wid, fc = v ? s.wid : s.len, r0 = zr(zone) * ZS + rint(0, ZS - fr), c0 = zc(zone) * ZS + rint(0, ZS - fc); return { el: mkShip(s, r0, c0, v), cells: cellsOf(r0, c0, fr, fc) }; };
-    const placeAcross = (za, zb, s) => { const [lo, hi] = za < zb ? [za, zb] : [zb, za], v = hi - lo === 3, a = rint(1, s.len - 1); let r0, c0;
-      if (v) { r0 = zr(hi) * ZS - a; c0 = zc(lo) * ZS + rint(0, ZS - s.wid); } else { c0 = zc(hi) * ZS - a; r0 = zr(lo) * ZS + rint(0, ZS - s.wid); }
-      const fr = v ? s.len : s.wid, fc = v ? s.wid : s.len; return { el: mkShip(s, r0, c0, v), cells: cellsOf(r0, c0, fr, fc) }; };
-    const drawAmmo = n => { ammo.innerHTML = Array.from({ length: SHIP_BOMBS }, (_, i) => `<i class="${i < n ? '' : 'used'}">💣</i>`).join(''); };
+    const mkShip = (s, seg) => { const v = seg.length > 1 && seg[1] - seg[0] === BN, el = document.createElement('div'); el.className = 'igb-ship' + (v ? ' v' : ''); el.style.cssText = `--c:${seg[0] % BN};--r:${Math.floor(seg[0] / BN)};--l:${s.len}`;
+      el.innerHTML = `<span class="igb-hull">${shipSvg(s.kind, s.len, ++uid, t.accent)}</span><span class="igb-badge">${iconHTML(s.prize.icon, 'big')}</span>`; shipsEl.appendChild(el); return el; };
+    const drawAmmo = n => { ammo.innerHTML = '<b>SHOTS</b>' + Array.from({ length: SHOTS }, (_, i) => `<i class="sh${i < n ? '' : ' used'}"></i>`).join(''); };
+    const at = el => { const a = el.getBoundingClientRect(), b = sea.getBoundingClientRect(); return [a.left + a.width / 2 - b.left, a.top + a.height / 2 - b.top]; };
+    const burst = (cls, x, y, html, ms) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = `left:${x}px;top:${y}px`; d.innerHTML = html; fx.appendChild(d); setTimeout(() => d.remove(), ms); };
+    const splash = (x, y, big) => burst('igb-sp' + (big ? ' big' : ''), x, y, '<u></u><u class="b"></u><s></s>' + Array.from({ length: big ? 14 : 9 }, (_, n) => `<i style="--a:${Math.round(n * (360 / (big ? 14 : 9)) + rint(-10, 10))}deg;--d:${rint(big ? 24 : 14, big ? 46 : 30)}px"></i>`).join(''), 1600);
+    const blast = (x, y) => burst('igb-ex', x, y, '<em></em><u></u>' + Array.from({ length: 5 }, (_, n) => `<i style="--x:${rint(-14, 14)}px;--dl:${n * 90}ms"></i>`).join(''), 1800);
     async function one(r, fast) {
-      F.start(r); shipsEl.innerHTML = ''; zoneBtns.forEach(b => { b.className = 'igb-zone'; b.disabled = false; b.querySelectorAll('.igb-zc').forEach(c => { c.className = 'igb-zc'; }); });
-      sea.classList.remove('won'); msg.className = 'ign-msg'; msg.textContent = fast ? '' : 'Choose a zone and drop the bomb!'; drawAmmo(SHIP_BOMBS);
-      // a boat bigger than one square lies across two zones: it needs a bomb in each to go down
-      const s = r.win ? shipFor(r.win) : null, across = !!s && s.len >= 2, hAt = r.win ? rint(0, across ? SHIP_BOMBS - 2 : SHIP_BOMBS - 1) : -1, bombed = new Set(); let sunk = null, hit = null;
-      for (let k = 0; k < SHIP_BOMBS && !sunk; k++) {
-        const free = [...Array(9).keys()].filter(x => !bombed.has(x)), allowed = hit ? free.filter(x => nbrs(hit.z).includes(x)) : free;
-        zoneBtns.forEach(b => { const ok = allowed.includes(+b.dataset.z); b.classList.toggle('cand', !fast && !!hit && ok); b.classList.toggle('dim', !!hit && !ok && !b.disabled); });
-        const z = await new Promise(res => { if (fast) { setTimeout(() => res(pick(allowed)), 150); } else zoneBtns.forEach(b => { b.onclick = () => { if (!b.disabled && allowed.includes(+b.dataset.z)) res(+b.dataset.z); }; }); });
-        bombed.add(z); const zb = zoneBtns[z]; zoneBtns.forEach(b => { b.onclick = null; b.classList.remove('cand', 'dim'); }); drawAmmo(SHIP_BOMBS - k - 1);
-        const [zx, zy] = mid(zb), rb = sea.getBoundingClientRect();
-        if (!fast) { msg.textContent = 'Bomb away…'; msg.className = 'ign-msg hot'; const bomb = document.createElement('i'); bomb.className = 'igb-bomb'; bomb.style.cssText = `left:${zx - rb.left}px;top:${zy - rb.top}px`; sea.appendChild(bomb); Snd.whoosh(); buzz(15); await sleep(60); bomb.classList.add('fall'); await sleep(820); bomb.remove(); }
-        zb.disabled = true; zb.classList.add('bombed');
-        const boom = (pl, final) => { const zs = new Set(pl.cells.map(c => c[0])); pl.cells.forEach(([zi, ci], n) => setTimeout(() => zoneBtns[zi].querySelectorAll('.igb-zc')[ci].classList.add('igb-boom'), fast ? 0 : n * 90));
-          zs.forEach(zi => zoneBtns[zi].querySelectorAll('.igb-zc').forEach((c, ci) => { if (!pl.cells.some(x => x[0] === zi && x[1] === ci)) setTimeout(() => c.classList.add('igb-splash'), fast ? 0 : 100 + ci * 30); })); };
-        if (r.win && !hit && k === hAt && across) {
-          // direct hit on part of a boat – it carries on into a neighbouring zone, which must be bombed too
-          hit = { z }; zb.classList.add('hitz'); if (!fast) { Snd.thud(); buzz([40, 30, 40]); const [bx, by] = mid(zb); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0'], 22); msg.textContent = 'DIRECT HIT! Bomb a next-door zone to finish it!'; msg.className = 'ign-msg hot'; }
-          await sleep(fast ? 220 : 1100);
-        } else if (r.win && (hit || (k === hAt && !across))) {
-          // the winning boat is now fully covered – it only goes down once the winning ticket checks out
-          const pl = hit ? placeAcross(hit.z, z, s) : placeOne(z, s); sunk = { s, pl }; await sleep(40); pl.el.classList.add('in', 'burn');
-          if (!fast) { Snd.thud(); buzz([40, 30, 40]); const [bx, by] = mid(pl.el); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0'], 22); msg.textContent = `DIRECT HIT! Verifying ticket #${r.ticket}…`; msg.className = 'ign-msg hot'; pl.el.classList.add('verify'); for (let n = 0; n < 6; n++) setTimeout(Snd.tick, n * 230); await sleep(1500); } else await sleep(250);
-          boom(pl); if (!fast) { Snd.big ? Snd.big() : Snd.thud(); buzz([40, 30, 40, 30, 80]); const [bx, by] = mid(pl.el); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0', '#6b7597'], 36); }
-          await sleep(fast ? 250 : 700); pl.el.classList.remove('burn', 'verify'); pl.el.classList.add('sunk'); if (!fast) { msg.textContent = `${s.name.toUpperCase()} SUNK – VERIFIED!`; msg.className = 'ign-msg hot'; } await sleep(fast ? 250 : 1200);
+      F.start(r); shipsEl.innerHTML = ''; fx.innerHTML = ''; cells.forEach(b => { b.className = 'igb-cell'; b.disabled = false; });
+      sea.classList.remove('won'); msg.className = 'ign-msg'; msg.textContent = fast ? '' : `Take ${SHOTS} shots – sink the boat!`; drawAmmo(SHOTS);
+      // a win needs every square of the prize boat hit inside the shots; the boat is placed to fit the player's own shots
+      const s = r.win ? shipFor(r.win) : null, L = s ? s.len : 0, shot = new Set(), hits = []; let hAt = r.win ? rint(0, SHOTS - L) : -1, cands = null, sunk = null;
+      for (let k = 0; k < SHOTS && !sunk; k++) {
+        const free = [...Array(BN * BN).keys()].filter(x => !shot.has(x)), allowed = cands ? [...new Set(cands.flat())].filter(x => !shot.has(x)) : free;
+        cells.forEach(b => b.classList.toggle('cand', !fast && !!cands && allowed.includes(+b.dataset.i)));
+        const i = await new Promise(res => { if (fast) setTimeout(() => res(pick(allowed)), 110); else cells.forEach(b => { b.onclick = () => { if (!b.disabled && allowed.includes(+b.dataset.i)) res(+b.dataset.i); }; }); });
+        cells.forEach(b => { b.onclick = null; b.classList.remove('cand'); }); shot.add(i); drawAmmo(SHOTS - k - 1);
+        let isHit = false;
+        if (r.win) {
+          if (cands) { isHit = true; cands = cands.filter(sg => sg.includes(i)); }
+          else if (k === hAt) { let cs = segsOf(L).filter(sg => sg.includes(i) && sg.every(x => x === i || !shot.has(x)));
+            if (!cs.length && k < SHOTS - L) hAt = k + 1;
+            else { if (!cs.length) { cs = segsOf(L).filter(sg => sg.includes(i)); cs.slice(0, 1).flat().forEach(x => { if (x !== i && shot.has(x)) { shot.delete(x); cells[x].className = 'igb-cell'; } }); } cands = cs; isHit = true; } }
+        }
+        const cel = cells[i], [x, y] = at(cel);
+        if (!fast) { msg.textContent = 'Incoming…'; msg.className = 'ign-msg hot'; const sh = document.createElement('i'); sh.className = 'igb-shell'; sh.style.cssText = `left:${x}px;top:${y}px`; fx.appendChild(sh); Snd.whoosh(); buzz(15); await sleep(40); sh.classList.add('fall'); await sleep(720); sh.remove(); }
+        cel.disabled = true;
+        if (isHit) {
+          hits.push(i); cel.classList.add('hit'); if (!fast) { blast(x, y); Snd.thud(); buzz([40, 30, 40]); const [px, py] = mid(cel); shards(root, px, py, ['#ffb23d', '#ff4d2e', '#fff3b0'], 18); }
+          if (hits.length === L) { sunk = { s, seg: cands[0] }; } else if (!fast) { msg.textContent = 'DIRECT HIT! Fire nearby to finish it!'; msg.className = 'ign-msg hot'; }
+          await sleep(fast ? 200 : 900);
         } else {
-          zb.classList.add('miss'); zb.querySelectorAll('.igb-zc').forEach((c, n) => setTimeout(() => c.classList.add('igb-splash'), fast ? 0 : n * 35)); if (!fast) { Snd.pop(); Snd.thud(); buzz(25); }
-          const left = SHIP_BOMBS - k - 1; if (!fast) { msg.textContent = left ? `Splash – nothing there! ${left} bomb${left > 1 ? 's' : ''} left` : 'Splash – nothing there!'; msg.className = 'ign-msg'; } await sleep(fast ? 260 : 900);
+          cel.classList.add('miss'); if (!fast) { splash(x, y); Snd.pop(); buzz(25); const left = SHOTS - k - 1; msg.textContent = left ? `Splash – missed! ${left} shot${left > 1 ? 's' : ''} left` : 'Splash – missed!'; msg.className = 'ign-msg'; } await sleep(fast ? 220 : 800);
         }
       }
-      zoneBtns.forEach(b => { b.onclick = null; b.disabled = true; b.classList.remove('cand', 'dim'); });
-      // the rest of the fleet is shown at the end, lying in zones that were never bombed (across two where it fits)
-      const left = new Set([...Array(9).keys()].filter(x => !bombed.has(x)));
-      shuffle(fleet.filter(f => !(sunk && sunk.s.prize.i === f.prize.i)).slice()).forEach(f => { if (!left.size) return; let pl = null;
-        if (f.len >= 2) { const pairs = []; left.forEach(a => nbrs(a).forEach(b => { if (a < b && left.has(b)) pairs.push([a, b]); })); if (pairs.length) { const [a, b] = pick(pairs); left.delete(a); left.delete(b); pl = placeAcross(a, b, f); } }
-        if (!pl) { const a = pick([...left]); left.delete(a); pl = placeOne(a, f); } pl.el.classList.add('in', 'ghost'); });
-      if (r.win) { sea.classList.add('won'); msg.textContent = `SUNK! ${winText(r.win)}`; msg.className = 'ign-msg win'; Snd.coin(); if (!fast) { const [x, y] = mid(sunk.pl.el); ring(root, x, y, t.accent); shards(root, x, y, [t.accent, '#fff', t.win], 28); coins(root, t, 16, x, y); } }
-      else { msg.textContent = t.lose || 'All bombs missed – no boats sunk'; msg.className = 'ign-msg lose'; }
+      cells.forEach(b => { b.onclick = null; b.disabled = true; b.classList.remove('cand'); });
+      if (sunk) {
+        // every square is hit – the boat appears burning, the win is verified, then she goes down
+        const el = mkShip(sunk.s, sunk.seg); await sleep(40); el.classList.add('in', 'burn'); const [bx, by] = mid(el);
+        if (!fast) { msg.textContent = `${sunk.s.name.toUpperCase()} HIT! Verifying ticket #${r.ticket}…`; msg.className = 'ign-msg hot'; el.classList.add('verify'); ring(root, bx, by, '#ffb23d'); for (let n = 0; n < 6; n++) setTimeout(Snd.tick, n * 230); await sleep(1500); } else await sleep(250);
+        if (!fast) { Snd.big ? Snd.big() : Snd.thud(); buzz([40, 30, 40, 30, 80]); ring(root, bx, by, '#ffb23d'); shards(root, bx, by, ['#ffb23d', '#ff4d2e', '#fff3b0', '#6b7597'], 36); sunk.seg.forEach((ci, n) => setTimeout(() => { const [cx, cy] = at(cells[ci]); blast(cx, cy); }, n * 120)); }
+        await sleep(fast ? 200 : 700); el.classList.remove('burn', 'verify'); el.classList.add('sunk'); if (!fast) { const [cx, cy] = at(cells[sunk.seg[Math.floor(sunk.seg.length / 2)]]); splash(cx, cy, true); Snd.pop(); msg.textContent = `${sunk.s.name.toUpperCase()} SUNK – VERIFIED!`; msg.className = 'ign-msg hot'; }
+        await sleep(fast ? 250 : 1300);
+        sea.classList.add('won'); msg.textContent = `SUNK! ${winText(r.win)}`; msg.className = 'ign-msg win'; Snd.coin(); if (!fast) { ring(root, bx, by, t.accent); shards(root, bx, by, [t.accent, '#fff', t.win], 28); coins(root, t, 16, bx, by); }
+      } else {
+        // no boat down: show the fleet that was hiding on the board
+        const used = new Set(shot); fleet.forEach(f => { for (let n = 0; n < 60; n++) { const sg = pick(segsOf(f.len)); if (sg.some(x => used.has(x))) continue; sg.forEach(x => used.add(x)); mkShip(f, sg).classList.add('in', 'ghost'); break; } });
+        msg.textContent = t.lose || 'All shots missed – no boats sunk'; msg.className = 'ign-msg lose';
+      }
       F.end(r); await sleep(fast ? 350 : 1100); return r;
     }
-    return { mode: 'spin', labels: { one: '💣 Drop the bombs', all: '💣 Bomb all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
+    return { mode: 'spin', labels: { one: '💥 Fire the shots', all: '💥 Fire all' }, play: R => finishAll(R, t, o, root, one), destroy() { } };
   }
 
   // ---------- Coin Flip: thick gold coin, tossed high, lands with a bounce ----------
