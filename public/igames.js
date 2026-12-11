@@ -571,9 +571,10 @@
   // NEW GAMES (casino edition): Mystery Boxes, Balloon Pop, Match 3 Cards, Dice Roll, Coin Flip
   const decoyPool = (t, o) => [...(o.prizes || []).map(p => p.icon).filter(Boolean), ...String(t.fill || '🍒,🍋,🔔,⭐').split(',').map(s => s.trim()).filter(Boolean)];
   // casino cabinet shared by the new games: marquee header, gold-bezel velvet playfield with sweeping spotlights, LED readouts, prize table
-  function frame(host, o, playHTML, hint) {
+  function frame(host, o, playHTML, hint, brand) {
     const t = o.theme, prizes = o.prizes || [], top = topPrize(prizes);
-    const cab = put(host, `<div class="sl-cab ign-cab"><div class="sl-top"><div class="sl-title">${esc(t.title || 'INSTANT WINS')}</div>${top ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
+    const head = brand ? `<div class="sl-top igt-top"><div class="igt-brand"><img src="${esc(o.logo || 'logo-sm.jpg')}" alt=""><span class="igt-bt">SHEPPEY <i>EL</i><b>ITE</b><br>RAFFLES<small>PLAY • WIN • BE ELITE</small></span></div><div class="igt-game"><u></u><span>${esc(brand)}</span><u></u></div>` : `<div class="sl-top"><div class="sl-title">${esc(t.title || 'INSTANT WINS')}</div>`;
+    const cab = put(host, `<div class="sl-cab ign-cab">${head}${top ? `<div class="sl-jp"><small>TOP PRIZE</small><b>${iconHTML(top.icon)} ${esc(top.prize)}</b></div>` : ''}</div>
       <div class="ign-mw"><div class="ign-msg">${hint}</div></div><div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-play">${playHTML}</div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
       ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b>${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
@@ -729,7 +730,7 @@
   function Battle(host, o) {
     const t = o.theme, root = o.root, prizes = o.prizes || []; host.classList.add('ig-battle');
     const cellsHTML = Array.from({ length: BN * BN }, (_, i) => `<button type="button" class="igb-cell" data-i="${i}" aria-label="Square ${'ABCDEFGHIJ'[Math.floor(i / BN)]}${i % BN + 1}"><i class="igb-pg"></i></button>`).join('');
-    const F = frame(host, o, `<div class="igb-wrap"><div class="igb-ammo" aria-label="Shots left"></div><div class="igb-sea"><i class="igb-w1"></i><i class="igb-w2"></i><div class="igb-ships"></div><div class="igb-grid">${cellsHTML}</div><div class="igb-fx"></div></div></div>`, `Take ${SHOTS} shots – sink the boat!`);
+    const F = frame(host, o, `<div class="igb-wrap"><div class="igb-ammo" aria-label="Shots left"></div><div class="igb-sea"><i class="igb-w1"></i><i class="igb-w2"></i><div class="igb-ships"></div><div class="igb-grid">${cellsHTML}</div><div class="igb-fx"></div></div></div>`, `Take ${SHOTS} shots – sink the boat!`, '⚓ BATTLESHIPS');
     const sea = F.play.querySelector('.igb-sea'), shipsEl = F.play.querySelector('.igb-ships'), fx = F.play.querySelector('.igb-fx'), cells = [...F.play.querySelectorAll('.igb-cell')], ammo = F.play.querySelector('.igb-ammo'), msg = F.msg;
     const ranked = prizes.slice().sort((a, b) => valOf(b) - valOf(a) || a.count - b.count).slice(0, 6), plan = FLEETS[Math.max(1, ranked.length)] || FLEETS[6];
     const fleet = ranked.map((p, k) => ({ prize: p, name: plan[k][0], len: plan[k][1], kind: plan[k][2] }));
