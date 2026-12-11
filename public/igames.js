@@ -790,26 +790,42 @@
     return { mode: 'spin', labels: { one: '💥 Fire the shots', all: '💥 Fire all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
 
-  // ---------- Coin Flip: thick gold coin, tossed high, lands with a bounce ----------
+  // ---------- Coin Flip: a Sheppey Elite poker chip, flipped with real-life physics ----------
   function Coin(host, o) {
-    const t = o.theme, root = o.root; host.classList.add('ig-coin'); let ang = 0;
-    const edge = Array.from({ length: 12 }, (_, i) => `<i style="transform:translateZ(${(i - 5.5) * 1.1}px)"></i>`).join('');
-    const F = frame(host, o, `<div class="igv-coinarea"><i class="igv-cshadow"></i><div class="igv-toss"><div class="igv-coin"><span class="igv-edge">${edge}</span><span class="igv-cf h"><b>★</b><small>HEADS</small></span><span class="igv-cf tl"><b>£</b><small>TAILS</small></span></div></div></div><div class="ign-call"><button type="button" data-c="0">HEADS</button><button type="button" data-c="1">TAILS</button></div>`, 'Call it – heads or tails?');
-    const msg = F.msg, area = F.play.querySelector('.igv-coinarea'), tossEl = F.play.querySelector('.igv-toss'), coin = F.play.querySelector('.igv-coin'), calls = [...F.play.querySelectorAll('.ign-call button')];
+    const t = o.theme, root = o.root, logo = esc(o.logo || 'logo-sm.jpg'); host.classList.add('ig-coin'); let ang = 0, spin = 0;
+    const N = 48, R = 64, T = 14, W = Math.ceil(2 * Math.PI * R / N) + 1;
+    const rim = Array.from({ length: N }, (_, i) => `<i class="${i % 6 < 2 ? 'w' : ''}" style="width:${W}px;height:${T}px;margin:${-T / 2}px 0 0 ${-W / 2}px;transform:rotateZ(${(i * 360 / N).toFixed(2)}deg) translateY(${-R}px) rotateX(90deg)"></i>`).join('');
+    const ringTxt = id => `<svg class="igc-txt" viewBox="0 0 100 100"><defs><path id="${id}" d="M50 50 m-35 0 a35 35 0 1 1 70 0 a35 35 0 1 1 -70 0"/></defs><text><textPath href="#${id}" startOffset="0">SHEPPEY ELITE RAFFLES • PLAY • WIN • BE ELITE •</textPath></text></svg>`;
+    const uid = Math.random().toString(36).slice(2, 7);
+    const F = frame(host, o, `<div class="igv-coinarea"><i class="igv-cshadow"></i><div class="igv-toss"><div class="igv-coin"><span class="igv-rim">${rim}</span>
+      <span class="igv-cf h"><em class="igc-core"><img src="${logo}" alt=""></em>${ringTxt('igch' + uid)}<small>HEADS</small></span>
+      <span class="igv-cf tl"><em class="igc-core"><b>SER</b><s>★ ★ ★</s></em>${ringTxt('igct' + uid)}<small>TAILS</small></span></div></div></div><div class="ign-call"><button type="button" data-c="0">HEADS</button><button type="button" data-c="1">TAILS</button></div>`, 'Call it – heads or tails?');
+    const msg = F.msg, area = F.play.querySelector('.igv-coinarea'), tossEl = F.play.querySelector('.igv-toss'), coin = F.play.querySelector('.igv-coin'), shadow = F.play.querySelector('.igv-cshadow'), calls = [...F.play.querySelectorAll('.ign-call button')];
+    const pose = (a, y, tiltY, rz) => { const h = Math.max(0, -y), k = Math.min(1, h / 105); tossEl.style.transform = `translateY(${y}px) scale(${(1 + 0.32 * k).toFixed(3)})`; coin.style.transform = `rotateX(${a}deg) rotateY(${tiltY}deg) rotateZ(${rz}deg)`;
+      shadow.style.transform = `scale(${(1 - 0.45 * k).toFixed(3)})`; shadow.style.opacity = (0.85 - 0.55 * k).toFixed(2); };
+    pose(0, 0, 0, 0);
+    // toss: constant-speed flip on a parabola, then two bounces and a rocking settle – like a chip dropped on the felt
+    const flip = (from, to, D, rzEnd, sounds) => new Promise(res => { const t0 = performance.now(), F1 = 0.64, B1 = 0.82, B2 = 0.92, rock = rzEnd < 0 ? -1 : 1; let s1 = 0, s2 = 0;
+      const step = now => { const p = Math.min(1, (now - t0) / D); let y = 0, a = to, tiltY = 0, rz = rzEnd;
+        if (p < F1) { const u = p / F1; y = -105 * 4 * u * (1 - u); a = from + (to - from) * u; tiltY = 9 * Math.sin(u * Math.PI * 3) * (1 - u * 0.4); rz = rzEnd * u; }
+        else if (p < B1) { const u = (p - F1) / (B1 - F1); y = -26 * 4 * u * (1 - u); a = to + rock * 11 * Math.sin(u * Math.PI); tiltY = 3 * Math.sin(u * Math.PI * 2); if (!s1) { s1 = 1; sounds(0); } }
+        else if (p < B2) { const u = (p - B1) / (B2 - B1); y = -9 * 4 * u * (1 - u); a = to - rock * 5 * Math.sin(u * Math.PI); if (!s2) { s2 = 1; sounds(1); } }
+        else { const u = (p - B2) / (1 - B2); a = to + rock * 3 * Math.sin(u * Math.PI * 4) * (1 - u); }
+        pose(a, y, tiltY, rz); if (p < 1) requestAnimationFrame(step); else { pose(to, 0, 0, rzEnd); res(); } };
+      requestAnimationFrame(step); });
     async function one(r, fast) {
       F.start(r); msg.textContent = fast ? '' : 'Call it – heads or tails?'; msg.className = 'ign-msg'; area.classList.remove('won'); calls.forEach(b => { b.disabled = false; b.classList.remove('on'); });
       const c = fast ? rint(0, 1) : await new Promise(res => calls.forEach(b => b.onclick = () => res(+b.dataset.c)));
-      calls.forEach(b => { b.onclick = null; b.disabled = true; }); calls[c].classList.add('on'); const land = r.win ? c : 1 - c, D = fast ? 1100 : 2300;
-      const base = Math.ceil(ang / 360) * 360; ang = base + 360 * (fast ? 4 : 7) + (land ? 180 : 0);
-      coin.style.transition = `transform ${D}ms cubic-bezier(.25,.6,.3,1)`; coin.style.transform = `rotateX(${ang}deg)`;
-      tossEl.style.setProperty('--dur', D + 'ms'); area.classList.remove('flying'); void area.offsetWidth; area.classList.add('flying'); Snd.whoosh(); buzz(20);
-      if (!fast) for (let k = 0; k < 9; k++) setTimeout(Snd.tick, 200 + k * 190);
-      await sleep(D + 60); area.classList.remove('flying'); area.classList.add('landed'); Snd.thud(); Snd.coin(); buzz(25); await sleep(fast ? 220 : 520); area.classList.remove('landed');
+      calls.forEach(b => { b.onclick = null; b.disabled = true; }); calls[c].classList.add('on'); const land = r.win ? c : 1 - c, D = fast ? 1300 : 2600;
+      const base = Math.round(ang / 360) * 360, to = base + 360 * (fast ? 4 : 7) + (land ? 180 : 0), rzEnd = spin + rint(-50, 50); Snd.whoosh(); buzz(20);
+      if (!fast) for (let k = 0; k < 12; k++) setTimeout(Snd.tick, 120 + k * 120);
+      await flip(ang, to, D, rzEnd, n => { Snd.clack(); if (!n) { Snd.thud(); buzz(25); } else Snd.clack(); });
+      ang = to; spin = rzEnd % 360; await sleep(fast ? 200 : 450); Snd.coin();
       if (r.win) { area.classList.add('won'); msg.textContent = `${land ? 'TAILS' : 'HEADS'}! ${winText(r.win)}`; msg.className = 'ign-msg win'; if (!fast) { const [x, y] = mid(coin); ring(root, x, y, t.accent); shards(root, x, y, [t.accent, '#fff', t.win], 26); coins(root, t, 14, x, y); } }
       else { msg.textContent = `It's ${land ? 'tails' : 'heads'} – ${t.lose || 'not this time'}`; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 350 : 600); return r;
     }
-    return { mode: 'spin', labels: { one: '🪙 Flip the coin', all: '🪙 Flip all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
+    return { mode: 'spin', labels: { one: '🪙 Flip the chip', all: '🪙 Flip all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto), destroy() { } };
   }
 
   const KINDS = { plinko: Plinko, wheel: Wheel, scratch: Scratch, slots: Slots, pinata: Pinata, penalty: Penalty, bingo: Bingo, boxes: Boxes, balloons: Balloons, cards: Cards, dice: Dice, coin: Coin, battle: Battle };

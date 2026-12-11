@@ -2742,20 +2742,25 @@ body.stream .recentbar{display:none!important}
 .igv-die.land{animation:igvsettle .4s}@keyframes igvsettle{0%{transform:translateY(-8px)}100%{transform:none}}
 .igv-dice.won .igv-die{filter:drop-shadow(0 0 18px var(--ig-win))}
 /* coin flip */
-.igv-coinarea{position:relative;height:210px;width:100%;display:flex;align-items:flex-end;justify-content:center;perspective:700px}
-.igv-cshadow{position:absolute;bottom:6px;left:50%;width:120px;height:20px;margin-left:-60px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.75),transparent 70%)}
-.igv-toss{position:relative;width:128px;height:128px;margin-bottom:22px}
-.igv-coin{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(0)}
-.igv-cf{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;color:#6a4a08;border:6px solid #a8780f;background:radial-gradient(circle at 35% 28%,#fff9cf,#f7d255 45%,#c99a22 80%,#9a6e10);box-shadow:inset 0 0 0 3px #ffe58a,inset 0 0 0 5px rgba(122,86,10,.85),inset 0 -8px 14px rgba(120,80,0,.4)}
-.igv-cf::before{content:"";position:absolute;inset:11px;border-radius:50%;border:2px dotted rgba(122,86,10,.6)}
-.igv-cf.h{transform:translateZ(7px)}.igv-cf.tl{transform:rotateX(180deg) translateZ(7px)}
-.igv-cf b{font:400 54px/1 "Russo One",sans-serif;text-shadow:0 2px 0 rgba(255,246,190,.8),0 -1px 0 rgba(90,60,0,.5)}.igv-cf small{font:400 10px "Russo One",sans-serif;letter-spacing:.2em;margin-top:2px}
-.igv-edge{position:absolute;inset:0;transform-style:preserve-3d}.igv-edge i{position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,#8a5a00,#f0c84a,#8a5a00);border:1px solid #7a5208}
-.igv-coinarea.flying .igv-toss{animation:igvtoss var(--dur,2300ms) cubic-bezier(.3,.6,.4,1) both}
-@keyframes igvtoss{0%{transform:translateY(0) scale(1)}42%{transform:translateY(-150px) scale(1.55)}78%{transform:translateY(0) scale(1)}86%{transform:translateY(-22px) scale(1.06)}100%{transform:translateY(0) scale(1)}}
-.igv-coinarea.flying .igv-cshadow{animation:igvcs var(--dur,2300ms) cubic-bezier(.3,.6,.4,1) both}
-@keyframes igvcs{0%{transform:scale(1);opacity:.8}42%{transform:scale(.45);opacity:.3}78%{transform:scale(1);opacity:.8}86%{transform:scale(.85)}100%{transform:scale(1)}}
-.igv-coinarea.landed .igv-toss{animation:igvland .4s}@keyframes igvland{0%{transform:translateY(-14px)}60%{transform:translateY(0) scale(1.04)}100%{transform:none}}
+.igv-coinarea{position:relative;height:250px;width:100%;display:flex;align-items:flex-end;justify-content:center;perspective:760px}
+.igv-cshadow{position:absolute;bottom:8px;left:50%;width:128px;height:22px;margin-left:-64px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.8),transparent 70%)}
+.igv-toss{position:relative;width:128px;height:128px;margin-bottom:26px;will-change:transform}
+.igv-coin{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.igv-rim{position:absolute;inset:0;transform-style:preserve-3d}
+.igv-rim i{position:absolute;left:50%;top:50%;background:linear-gradient(180deg,#2a4fb8,#0f2160 50%,#2a4fb8);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.35)}
+.igv-rim i.w{background:linear-gradient(180deg,#fff,#cfd6ea 50%,#fff)}
+.igv-cf{position:absolute;inset:0;border-radius:50%;display:flex;align-items:flex-end;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18),inset 0 0 16px rgba(0,0,0,.55)}
+.igv-cf.h{transform:translateZ(7px);background:radial-gradient(circle at 35% 28%,#3d73ff,#1f5bff 45%,#0d2a8a)}
+.igv-cf.tl{transform:rotateX(180deg) translateZ(7px);background:radial-gradient(circle at 35% 28%,#ff5a6e,#e0102a 45%,#7d0618)}
+.igv-cf::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -7deg,#fff 0 14deg,transparent 14deg 45deg);-webkit-mask:radial-gradient(circle closest-side,transparent 0 79%,#000 80% 99%,transparent 100%);mask:radial-gradient(circle closest-side,transparent 0 79%,#000 80% 99%,transparent 100%)}
+.igv-cf::after{content:"";position:absolute;inset:25%;border-radius:50%;border:2px solid #f3cf6a;box-shadow:0 0 0 2px rgba(0,0,0,.35),inset 0 0 8px rgba(0,0,0,.5);background:rgba(8,12,34,.35)}
+.igc-core{position:absolute;inset:27%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;z-index:2;font-style:normal;background:radial-gradient(circle,#10183f,#05060f)}
+.igc-core img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.igc-core b{font:400 22px/1 "Russo One",sans-serif;letter-spacing:.04em;background:linear-gradient(180deg,#fff8d6,#ffd84d 50%,#c8961e 52%,#fff0b8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.igc-core s{text-decoration:none;font-size:8px;color:#f3cf6a;letter-spacing:.2em;margin-top:2px}
+.igc-txt{position:absolute;inset:0;width:100%;height:100%;z-index:3}
+.igc-txt text{font:400 6.4px "Russo One",sans-serif;letter-spacing:.9px;fill:#ffe9a3}
+.igv-cf small{position:absolute;bottom:10px;left:0;right:0;text-align:center;font:400 8px "Russo One",sans-serif;letter-spacing:.3em;color:#fff;opacity:0;z-index:4}
 .igv-coinarea.won .igv-toss{filter:drop-shadow(0 0 24px var(--ig-win)) drop-shadow(0 0 10px var(--ig-acc))}
 .ign-call{display:flex;gap:12px}.ign-call button{font:400 14px "Russo One",sans-serif;letter-spacing:.08em;color:#ffe9a3;padding:12px 24px;border-radius:12px;cursor:pointer;border:2px solid transparent;background:linear-gradient(#10163a,#05060f) padding-box,linear-gradient(180deg,#fff0b8,#c8961e) border-box;box-shadow:0 4px 10px rgba(0,0,0,.5)}
 .ign-call button.on{background:linear-gradient(90deg,var(--ig-c1),var(--ig-c2)) padding-box,linear-gradient(180deg,#fff0b8,#c8961e) border-box;color:#fff}.ign-call button:disabled:not(.on){opacity:.45}
