@@ -3003,3 +3003,8 @@ body.stream .recentbar{display:none!important}
 @media(max-width:560px){.ctags .ct.sm{font-size:9.5px;padding:0 5px}}
 .ctags .csub{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media(max-width:560px){.ctags .cmr{gap:4px}.ctags .ct.sm{padding:0 4px;letter-spacing:0;gap:2px}}
+/* competition card tag row: centred */
+.ctags .cmr{justify-content:center}
+.ctags .cmr.n1 .ct,.ctags .cmr.n2 .ct{flex:0 0 auto;min-width:104px;padding:0 14px}
+.ctags .cmr.n3 .ct{flex:1 1 0}
+.ctags .csub{text-align:center}
