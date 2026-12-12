@@ -18,7 +18,7 @@
     emailFrom: '',
     contactEmail: '',
     bankName: '', accountName: '', sortCode: '', accountNumber: '',
-    reservationHours: 12, jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms',
+    reservationHours: 12, topupOn: false, topupMin: 500, topupMax: 50000, topupPacks: [{ amount: 1000, bonus: 100 }, { amount: 2500, bonus: 375 }, { amount: 5000, bonus: 1000 }], jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms',
     refReward: 0, refFriendReward: 0, refRewardMin: 500, refRewardFrom: null,
     levelsOn: true, levelsFrom: null, levels: [{ name: 'Bronze', min: 10000, pct: 1 }, { name: 'Silver', min: 20000, pct: 2 }, { name: 'Gold', min: 30000, pct: 3 }],
     cardPayments: false,
@@ -952,6 +952,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/site' && M === 'GET') {
         const jpd = await jpCommit(db);
         return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, flash: (() => { const t = now(), L = (db.flash || []).filter(f => !f.cancelled && Date.parse(f.endAt) > t && Date.parse(f.startAt) - t < DAY).sort((a, z) => a.startAt.localeCompare(z.startAt)); return L.slice(0, 3).map(flashPublic); })(), postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
+          topup: s.topupOn ? { packs: s.topupPacks, min: s.topupMin, max: s.topupMax } : null,
           facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, minSpend: Number(s.minSpend) || 0, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
@@ -1277,6 +1278,7 @@ ${name} ${phone || ''} ${town || ''}
               out[id] = { status: c.status, image: c.image || '', gameMode: c.gameMode || 'standard', drawnAt: ws.length ? ws[ws.length - 1].at : null, winners: ws.length, won: ws.filter(w => w.userId === u.id).map(w => ({ prize: w.prize, ticket: w.ticket })), held: userHeld(db, u.id, id) }; }
             return out; })(),
           wallet: { balance: u.balance, credit: u.credit || 0, ledger: u.ledger.slice(0, 50) },
+          topups: (db.topups || []).filter(t => t.userId === u.id).slice(0, 10).map(t => ({ id: t.id, ref: t.ref, amount: t.amount, bonus: t.bonus, status: t.status, at: t.at, bank: t.status === 'pending' ? bankOf(s) : undefined })),
           withdrawals: db.withdrawals.filter(w => w.userId === u.id).map(w => ({ id: w.id, amount: w.amount, status: w.status, at: w.at, paidAt: w.paidAt || null, note: w.note || '' })),
           payout: u.payout ? { name: u.payout.name, last4: u.payout.last4, sortMask: u.payout.sortMask, at: u.payout.at } : null,
           identity: { status: u.idStatus || 'none', note: u.idNote || '', docs: (u.idDocs || []).map(d => ({ kind: d.kind, at: d.at })) },
@@ -1404,6 +1406,29 @@ ${name} ${phone || ''} ${town || ''}
         if (acc.length !== 8) return err(400, 'Account number must be 8 digits.');
         u.payout = { enc: await h.encrypt(JSON.stringify({ name, sortCode: sort, accountNumber: acc })), name, last4: acc.slice(-4), sortMask: '**-**-' + sort.slice(-2), at: iso(now()) };
         return ok({ ok: true }, { dirty: true });
+      }
+      if (p === '/api/me/topup' && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); ensureWallet(u);
+        if (!s.topupOn) return err(400, 'Adding funds is not available right now.');
+        if (u.blocked) return err(403, 'Your account cannot add funds.');
+        if (u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now()) return err(403, 'You are on a break, so you can\'t add funds until it ends.');
+        const amount = int(b.amount), min = Number(s.topupMin) || 500, max = Number(s.topupMax) || 50000;
+        if (!(amount >= min)) return err(400, `The minimum top-up is ${gbp(min)}.`);
+        if (amount > max) return err(400, `The maximum top-up is ${gbp(max)}.`);
+        db.topups = db.topups || [];
+        if (db.topups.filter(t => t.userId === u.id && t.status === 'pending').length >= 3) return err(400, 'You already have top-ups waiting for payment – pay or cancel those first.');
+        const packs = (s.topupPacks || []).filter(x => x.amount <= amount).sort((a, z) => z.amount - a.amount), pk = packs[0];
+        const bonus = pk && pk.bonus ? Math.round(amount * pk.bonus / pk.amount) : 0;
+        let ref; do { ref = 'TU' + Array.from(h.rand(6), x => REF_CHARS[x % REF_CHARS.length]).join(''); } while (db.topups.some(t => t.ref === ref) || db.orders.some(o => o.ref === ref));
+        const t = { id: newId(), ref, userId: u.id, amount, bonus, status: 'pending', at: iso(now()) };
+        db.topups.unshift(t);
+        return ok({ ok: true, topup: { id: t.id, ref, amount, bonus, status: 'pending', at: t.at }, bank: bankOf(s) }, { status: 201, dirty: true });
+      }
+      if ((m = /^\/api\/me\/topup\/([a-f0-9]{16})\/cancel$/.exec(p)) && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const t = (db.topups || []).find(x => x.id === m[1] && x.userId === u.id); if (!t) return err(404, 'Top-up not found.');
+        if (t.status !== 'pending') return err(400, 'That top-up is already ' + t.status + '.');
+        t.status = 'cancelled'; t.closedAt = iso(now()); return ok({ ok: true }, { dirty: true });
       }
       if (p === '/api/me/withdraw' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); ensureWallet(u);
@@ -1690,7 +1715,7 @@ ${name} ${phone || ''} ${town || ''}
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
         if (/^\/api\/admin\/import/.test(p) && !P.staff) return no('Only the owner can import customers.');
         if (!P.money) {
-          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics|boosts)/.test(p)) return no();
+          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics|boosts|topups)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
           if (/^\/api\/admin\/users\/[a-f0-9]{16}\/(credit|iddoc|identity|payout)/.test(p)) return no();
           if (/\/donation$/.test(p)) return no();
@@ -2068,6 +2093,29 @@ ${name} ${phone || ''} ${town || ''}
         let sent = 0; if (b.notify !== false && c.status === 'live') { const dur = mins >= 1440 ? `${Math.round(mins / 1440)} day${mins >= 2880 ? 's' : ''}` : mins >= 60 ? `${+(mins / 60).toFixed(1)} hour${mins > 60 ? 's' : ''}` : `${mins} min`;
           sent = pushTo(db, () => true, { title: `🔥 Ticket #${t} BOOSTED!`, body: `${c.title}: ticket #${t} is now worth ${prize}${mins ? ' for ' + dur + ' only' : ''}. Tap to get your tickets!`, url: '/#comp-' + c.id }); }
         return ok({ ok: true, sent }, { dirty: true });
+      }
+      if (p === '/api/admin/topups' && M === 'GET') {
+        const L = (db.topups || []).map(t => { const u = db.users.find(x => x.id === t.userId); return { id: t.id, ref: t.ref, amount: t.amount, bonus: t.bonus, status: t.status, at: t.at, closedAt: t.closedAt || null, userId: t.userId, name: u ? fullName(u) : 'Deleted', email: u ? u.email : '' }; });
+        const conf = L.filter(t => t.status === 'confirmed');
+        return ok({ on: !!s.topupOn, packs: s.topupPacks || [], min: s.topupMin, max: s.topupMax, list: L.slice(0, 200), totals: { received: conf.reduce((a, t) => a + t.amount, 0), bonus: conf.reduce((a, t) => a + t.bonus, 0), count: conf.length, pending: L.filter(t => t.status === 'pending').length } });
+      }
+      if ((m = /^\/api\/admin\/topups\/([a-f0-9]{16})\/(confirm|reject)$/.exec(p)) && M === 'POST') {
+        const t = (db.topups || []).find(x => x.id === m[1]); if (!t) return err(404, 'Top-up not found.');
+        if (t.status !== 'pending') return err(400, 'That top-up is already ' + t.status + '.');
+        const u = db.users.find(x => x.id === t.userId); if (!u) return err(404, 'Customer not found.');
+        if (m[2] === 'reject') { t.status = 'rejected'; t.closedAt = iso(now()); log('rejected top-up', `${t.ref} ${gbp(t.amount)}`); return ok({ ok: true }, { dirty: true }); }
+        addCredit(u, t.amount, 'topup', `Top-up ${t.ref}`); if (t.bonus) addCredit(u, t.bonus, 'bonus', `Top-up bonus (${t.ref})`);
+        t.status = 'confirmed'; t.closedAt = iso(now()); t.by = admin.email; log('confirmed top-up', `${t.ref} ${gbp(t.amount)} + ${gbp(t.bonus)} bonus · ${fullName(u)}`);
+        pushTo(db, x => x.userId === u.id, { title: '💷 Funds added!', body: `${gbp(t.amount + t.bonus)} credit is in your account${t.bonus ? ` (includes ${gbp(t.bonus)} bonus)` : ''}. Go play!`, url: '/#competitions' });
+        return ok({ ok: true }, { dirty: true });
+      }
+      if (p === '/api/admin/topups/settings' && M === 'POST') {
+        if ('on' in b) s.topupOn = !!b.on;
+        if ('min' in b) s.topupMin = Math.max(100, Math.min(1000000, int(b.min) || 500));
+        if ('max' in b) s.topupMax = Math.max(s.topupMin || 500, Math.min(10000000, int(b.max) || 50000));
+        if (Array.isArray(b.packs)) { const P = b.packs.map(x => ({ amount: Math.round(int(x.amount)), bonus: Math.round(int(x.bonus)) })).filter(x => x.amount >= 100 && x.amount <= 1000000 && x.bonus >= 0 && x.bonus <= x.amount).slice(0, 6).sort((a, z) => a.amount - z.amount); s.topupPacks = P; }
+        log('changed top-up settings', `${s.topupOn ? 'on' : 'off'} · ${(s.topupPacks || []).map(x => gbp(x.amount) + '+' + gbp(x.bonus)).join(', ')}`);
+        return ok({ ok: true }, { dirty: true });
       }
       if (p === '/api/admin/instant-winners' && M === 'GET') {
         const out = [];

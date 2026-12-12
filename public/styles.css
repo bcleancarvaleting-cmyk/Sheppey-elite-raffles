@@ -3112,3 +3112,11 @@ body.stream .recentbar{display:none!important}
 .jp-slim .js-d{flex:none;text-align:right;font:700 9.5px/1.2 Inter;color:#b9c3e8;letter-spacing:.04em;text-transform:uppercase}.jp-slim .js-d b{display:block;font:900 14px/1.2 Inter;color:#ffd84d;letter-spacing:0}
 .jp-slim .js-go{flex:none;font-style:normal;font-size:22px;color:#ff5a80;line-height:1}
 @media(max-width:420px){.jp-slim .jp-amt{font-size:24px}.jp-slim .js-d{font-size:8.5px}.jp-slim .js-d b{font-size:12.5px}.jp-slim .js-l{letter-spacing:.1em;font-size:9px}}
+
+/* add funds */
+.tu-panel{margin-bottom:16px}
+.tu-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.tu-pack{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:14px;border:1px solid rgba(255,196,0,.45);background:linear-gradient(160deg,#1a1d44,#10163a);color:#fff;cursor:pointer;font-family:Inter,sans-serif}
+.tu-pack b{font:400 22px/1 "Russo One",Inter}.tu-pack em{font-style:normal;font:900 11px/1 Inter;color:#2a1300;background:linear-gradient(90deg,#ffd23f,#ff9a1a);border-radius:99px;padding:4px 8px;letter-spacing:.04em}
+.tu-pack:active{transform:scale(.97)}.tu-pack:disabled{opacity:.5}
+.tu-pend{margin-top:14px;padding:12px;border-radius:14px;border:1px dashed rgba(255,196,0,.5);background:rgba(255,196,0,.05)}
