@@ -190,7 +190,7 @@ function bstTick() { document.querySelectorAll('.bst-cd').forEach(e => { const t
   if (t <= 0) { if (!e.dataset.done) { e.dataset.done = 1; e.textContent = 'Boost ended'; e.classList.add('end'); } return; }
   const h = Math.floor(t / 36e5), m = Math.floor(t % 36e5 / 6e4), sec = Math.floor(t % 6e4 / 1000), d = Math.floor(h / 24);
   e.textContent = '⏱ ' + (d ? `${d}d ${h % 24}h ${m}m` : h ? `${h}h ${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s` : `${m}:${String(sec).padStart(2, '0')}`) + ' left'; }); }
-setInterval(bstTick, 1000); new MutationObserver(() => bstTick()).observe(document.body, { childList: true, subtree: true });
+setInterval(bstTick, 1000);
 const bstName = P => P.was ? `<s class="bst-was">${esc(P.was)}</s> <b class="bst-now">${esc(P.prize)}</b>` : esc(P.prize);
 const iwValue = P => P.cash || P.value || (m => m ? Math.round(parseFloat(m[1].replace(/,/g, '')) * 100) : 0)(/£\s*([\d,]+(?:\.\d+)?)/.exec(P.prize || ''));
 function iwLine(list, opts = {}) {
