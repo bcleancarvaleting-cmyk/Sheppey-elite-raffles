@@ -1551,7 +1551,7 @@ async function topupStart(amount) {
   const r = await api('/api/me/topup', { amount, method: card ? 'card' : 'bank' });
   if (r.redirect) { location.href = r.redirect; return true; }
   if (r.script) { await new Promise((res, rej) => { if (window.DNAPayments) return res(); const sc = document.createElement('script'); sc.src = r.script; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); window.DNAPayments.openPaymentPage(r.paymentData); return true; }
-  toast('Top-up created – pay using the details below 👇'); viewAccount('withdraw'); return false;
+  toast('Top-up created – pay using the details below 👇'); viewAccount('topup'); return false;
 }
 async function viewTopupPaid(ref) {
   clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['My account', '#account']]); setNav(''); toTop();
@@ -1566,8 +1566,8 @@ async function viewTopupPaid(ref) {
   }
   if (!stay()) return; await loadMe().catch(() => { });
   if (res && res.state === 'paid') draw('ok', ['FUNDS', 'ADDED'], [`${gbp2((res.amount || 0) + (res.bonus || 0))} credit added`, res.bonus ? `Includes your ${gbp2(res.bonus)} bonus 🎉` : 'Thanks!'], '<a class="btn lg block" href="#competitions" style="margin-top:14px">Go and play</a><a class="btn ghost block" href="#account-withdraw" style="margin-top:8px">View my balance</a>');
-  else if (res && res.state === 'failed') draw('bad', ['PAYMENT', 'FAILED'], ['Your card payment didn’t go through', 'Nothing has been taken. You can try again.'], '<a class="btn lg block" href="#account-withdraw" style="margin-top:14px">Try again</a>');
-  else draw('wait', ['STILL', 'PROCESSING'], ['We’re still waiting for the bank', 'Your funds will be added automatically as soon as the payment is confirmed – no need to do anything.'], '<a class="btn ghost block" href="#account-withdraw" style="margin-top:14px">Back to my account</a>');
+  else if (res && res.state === 'failed') draw('bad', ['PAYMENT', 'FAILED'], ['Your card payment didn’t go through', 'Nothing has been taken. You can try again.'], '<a class="btn lg block" href="#account-topup" style="margin-top:14px">Try again</a>');
+  else draw('wait', ['STILL', 'PROCESSING'], ['We’re still waiting for the bank', 'Your funds will be added automatically as soon as the payment is confirmed – no need to do anything.'], '<a class="btn ghost block" href="#account-topup" style="margin-top:14px">Back to my account</a>');
 }
 function topupPanel() {
   const T = site.topup; if (!T) return '';
@@ -1746,8 +1746,8 @@ async function viewAccount(tab) {
   if (!me) { await loadMe(); }
   if (!me) { location.hash = 'home'; pendingAction = () => { location.hash = 'account-' + tab; }; return authDialog('login', 'Log in to see your account'); }
   await loadMe();
-  const TABS0 = [['tickets', 'My tickets', '🎟️'], ['bingo', 'Bingo cards', '🎱'], ['wins', 'My wins', '🏆'], ['withdraw', 'Cash & credit', '💷'], ['payouts', 'My payouts', '🏦'], ['identity', 'My identity', '🪪'], ['level', 'My level', '🥇'], ['badges', 'Badges', '🎖️'], ['favs', 'Favourites', '❤️'], ['safe', 'Safe play', '🛡️'], ['refer', 'Refer a friend', '🤝'], ['details', 'My details', '👤']];
-  const TABS = TABS0.filter(t => (t[0] !== 'level' || me.level) && (t[0] !== 'bingo' || me.hasBingo));
+  const TABS0 = [['topup', 'Add funds', '➕'], ['tickets', 'My tickets', '🎟️'], ['bingo', 'Bingo cards', '🎱'], ['wins', 'My wins', '🏆'], ['withdraw', 'Cash & credit', '💷'], ['payouts', 'My payouts', '🏦'], ['identity', 'My identity', '🪪'], ['level', 'My level', '🥇'], ['badges', 'Badges', '🎖️'], ['favs', 'Favourites', '❤️'], ['safe', 'Safe play', '🛡️'], ['refer', 'Refer a friend', '🤝'], ['details', 'My details', '👤']];
+  const TABS = TABS0.filter(t => (t[0] !== 'topup' || site.topup) && (t[0] !== 'level' || me.level) && (t[0] !== 'bingo' || me.hasBingo));
   if (!TABS.some(t => t[0] === tab)) tab = 'tickets';
   setCrumbs([['Home', '#home'], ['My account', '#account'], [TABS.find(t => t[0] === tab)[1], '#account-' + tab]]); setNav('');
   const u = me.user, os = me.orders, W = me.wallet || { balance: 0, ledger: [] }, SF = me.safe || { limits: {} }, ID = me.identity || { status: 'none' };
@@ -1789,10 +1789,12 @@ async function viewAccount(tab) {
   } else if (tab === 'wins') {
     body = me.wins.length ? me.wins.map((w, k) => segBox(`<div class="win2"><div class="w2-img" style="${img(w.image)}"></div><div><span class="sb-top">🏆 You won</span><b class="sb-val rbt">${esc(w.prize)}</b><div class="w2-sub">${w.prize === w.title ? '' : esc(w.title) + ' · '}ticket #${w.ticket}</div><div class="w2-sub">${fdt(w.at)} · ${w.choice ? (w.choice.state === 'pending' ? 'choose your prize below 👇' : w.choice.state === 'cash' ? 'you took the cash – it’s in your balance' : 'you took the tickets – they’re in My tickets') : 'we\'ll be in touch to arrange your prize'}</div>${w.choice && w.choice.state === 'pending' ? `<div class="pc-choose"><button class="btn block" data-choose="cash" data-comp="${w.compId}" data-tk="${w.ticket}">💷 Take ${gbp2(w.choice.cash)} cash</button><button class="btn block ghost" data-choose="tickets" data-comp="${w.compId}" data-tk="${w.ticket}">🎟️ Take ${w.choice.qty} tickets${w.choice.ticketsIn ? ' in ' + esc(w.choice.ticketsIn) : ''}</button><small class="muted">You can only choose once.</small></div>` : ''}</div></div>`, 'wincard', 10 + k)).join('')
       : `<div class="bx-empty"><div class="be-ico">🏆</div><b>No wins yet</b><p>Your luck could change today – every prize is drawn live.</p><a class="btn" href="#competitions">Enter now</a></div>`;
+  } else if (tab === 'topup') {
+    body = topupPanel() || '<div class="empty">Adding funds isn’t available right now.</div>';
   } else if (tab === 'withdraw') {
     const pendW = (me.withdrawals || []).find(w => w.status === 'pending');
     const ready = ID.status === 'verified' && me.payout;
-    body = topupPanel() + `<div class="panel wallet"><div class="wal2">${segBox(`<span class="sb-top">💷 Cash balance</span><b class="sb-val g" style="font-size:36px">${gbp2(W.balance)}</b><small class="muted">Cash prizes you win. Withdraw it to your bank or spend it on entries.</small>`, 'wbal', 50)}${segBox(`<span class="sb-top">🎟️ Credit balance</span><b class="sb-val gold" style="font-size:36px">${gbp2(W.credit || 0)}</b><small class="muted">Cashback & rewards. Used automatically on your next entries – can't be withdrawn.</small>${W.credit ? '<a class="btn sm" href="#competitions" style="margin-top:8px">Spend credit</a>' : ''}`, 'wbal', 49)}</div>
+    body = `<div class="panel wallet"><div class="wal2">${segBox(`<span class="sb-top">💷 Cash balance</span><b class="sb-val g" style="font-size:36px">${gbp2(W.balance)}</b><small class="muted">Cash prizes you win. Withdraw it to your bank or spend it on entries.</small>`, 'wbal', 50)}${segBox(`<span class="sb-top">🎟️ Credit balance</span><b class="sb-val gold" style="font-size:36px">${gbp2(W.credit || 0)}</b><small class="muted">Cashback & rewards. Used automatically on your next entries – can't be withdrawn.</small>${W.credit ? '<a class="btn sm" href="#competitions" style="margin-top:8px">Spend credit</a>' : ''}`, 'wbal', 49)}</div>
       ${!ready ? `<div class="warn" style="margin-top:14px">Before you can withdraw: ${ID.status !== 'verified' ? `<a href="#account-identity">verify your identity</a> ${idBadge}` : ''}${ID.status !== 'verified' && !me.payout ? ' and ' : ''}${!me.payout ? '<a href="#account-payouts">add your bank details</a>' : ''}</div>` : ''}
       ${pendW ? `<div class="pay-note" style="margin-top:14px">⏳ Withdrawal of <b>${gbp2(pendW.amount)}</b> requested ${fdt(pendW.at)} – we'll pay it to your account ending ${esc(me.payout?.last4 || '')} soon.</div>` :
       `<form id="wdForm" class="form2" style="margin-top:14px"><label>Amount to withdraw (£)</label><div class="row2"><div><input id="wdAmt" type="number" min="1" step="0.01" max="${(W.balance / 100).toFixed(2)}" value="${(W.balance / 100).toFixed(2)}" ${!ready || W.balance < 100 ? 'disabled' : ''}></div><div><button class="btn block" ${!ready || W.balance < 100 ? 'disabled' : ''}>Withdraw to bank</button></div></div><div class="err" id="wdErr"></div><p class="muted" style="font-size:12px">Minimum £1. Paid to your saved account${me.payout ? ` ending ${esc(me.payout.last4)}` : ''}, usually within 1 working day.</p></form>`}
@@ -1902,7 +1904,7 @@ async function viewAccount(tab) {
       <button class="btn ghost block" data-logout style="margin-top:14px">Log out</button>`;
   }
   $('#view').innerHTML = `<div class="wrap narrow">
-    <div class="acc-top acc-top2"><span class="av big">${esc(initials(u))}</span>${bigHead('HI', esc(u.first.toUpperCase()), 'clamp(24px,6.5vw,40px)')}<div class="acc-sub">${esc(u.email)} · 📍 ${esc(u.address.town)}</div>${me.level ? `<a href="#account-level" class="lv-chip ${me.level.level ? 'lv-' + me.level.level.toLowerCase() : ''}">${me.level.level ? (LVL_ICON[me.level.level] || '⭐') + ' ' + esc(me.level.level) + ' · ' + me.level.pct + '% back' : '🎯 ' + (me.level.next ? gbp(me.level.next.need) + ' to ' + esc(me.level.next.name) : 'My level')}</a>` : ''}</div>
+    <div class="acc-top acc-top2"><span class="av big">${esc(initials(u))}</span>${bigHead('HI', esc(u.first.toUpperCase()), 'clamp(24px,6.5vw,40px)')}<div class="acc-sub">${esc(u.email)} · 📍 ${esc(u.address.town)}</div><div class="acc-chips">${site.topup ? '<a href="#account-topup" class="tu-top">➕ Add funds</a>' : ''}${me.level ? `<a href="#account-level" class="lv-chip ${me.level.level ? 'lv-' + me.level.level.toLowerCase() : ''}">${me.level.level ? (LVL_ICON[me.level.level] || '⭐') + ' ' + esc(me.level.level) + ' · ' + me.level.pct + '% back' : '🎯 ' + (me.level.next ? gbp(me.level.next.need) + ' to ' + esc(me.level.next.name) : 'My level')}</a>` : ''}</div></div>
     <div id="welcome"></div>
     ${notifSwitch()}
     <div id="acctPlay"></div>
@@ -1934,9 +1936,9 @@ function wireAccount(tab) {
   on('#pwForm', async () => { await api('/api/me/password', { current: $('#pC').value, next: $('#pN').value }); $('#pwForm').reset(); toast('Password updated'); });
   on('#poForm', async () => { await api('/api/me/payout', { name: $('#poN').value, sortCode: $('#poS').value, accountNumber: $('#poA').value, password: $('#poP').value }); toast('Bank details saved securely'); viewAccount('payouts'); });
   on('#tuForm', async () => { const v = Math.round(parseFloat($('#tuAmt').value) * 100); if (!(v > 0)) throw new Error('Enter an amount.'); await topupStart(v); });
-  $$('[data-tum]').forEach(b => b.onclick = () => { tuMethod = b.dataset.tum; viewAccount('withdraw'); });
+  $$('[data-tum]').forEach(b => b.onclick = () => { tuMethod = b.dataset.tum; viewAccount('topup'); });
   $$('[data-tu]').forEach(b => b.onclick = async () => { b.disabled = true; try { await topupStart(+b.dataset.tu); } catch (e) { toast(e.message, true); b.disabled = false; } });
-  $$('[data-tucancel]').forEach(b => b.onclick = async () => { if (!confirm('Cancel this top-up?')) return; try { await api('/api/me/topup/' + b.dataset.tucancel + '/cancel', {}); toast('Cancelled'); viewAccount('withdraw'); } catch (e) { toast(e.message, true); } });
+  $$('[data-tucancel]').forEach(b => b.onclick = async () => { if (!confirm('Cancel this top-up?')) return; try { await api('/api/me/topup/' + b.dataset.tucancel + '/cancel', {}); toast('Cancelled'); viewAccount('topup'); } catch (e) { toast(e.message, true); } });
   on('#wdForm', async () => { await api('/api/me/withdraw', { amount: Math.round(parseFloat($('#wdAmt').value) * 100) }); toast('Withdrawal requested 💷'); viewAccount('withdraw'); });
   on('#limForm', async () => { const v = k => Math.round((parseFloat($('#lim-' + k).value) || 0) * 100); const r = await api('/api/me/safe', { limits: { day: v('day'), week: v('week'), month: v('month') } }); toast(r.pending ? 'Saved – higher limits start in 24 hours' : 'Limits saved'); viewAccount('safe'); });
   on('#exForm', async () => { if (!confirm('Start your break? You won’t be able to enter until it ends, and it can’t be undone.')) return; const r = await api('/api/me/safe', { exclude: $('#exP').value, password: $('#exPw').value }); me = null; renderTop(); location.hash = 'home'; openDlg(`<h3 class="d">Your break has started</h3><p>You won't be able to enter competitions until <b>${fdt(r.until)}</b>. Look after yourself – support is available at <a href="https://www.begambleaware.org" target="_blank" rel="noopener">BeGambleAware.org</a>.</p><button class="btn block" data-close-dlg>OK</button>`); });
@@ -2217,7 +2219,7 @@ async function route() {
   if (h === 'ideas') return viewIdeas();
   if (h === 'games') return viewGames();
   if ((m = /^paid-(TU[A-Z0-9]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewTopupPaid(m[1]); }
-  if ((m = /^payfail-(TU[A-Z0-9]+)$/.exec(h))) { api('/api/pay/failed', { ref: m[1] }).catch(() => { }); toast('Your card payment didn’t go through – nothing was taken', true); location.hash = 'account-withdraw'; return; }
+  if ((m = /^payfail-(TU[A-Z0-9]+)$/.exec(h))) { api('/api/pay/failed', { ref: m[1] }).catch(() => { }); toast('Your card payment didn’t go through – nothing was taken', true); location.hash = 'account-topup'; return; }
   if ((m = /^paid-([A-Z0-9-]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewPayProcessing(m[1]); }
   if ((m = /^payfail-([A-Z0-9-]+)$/.exec(h))) return viewPayFail(m[1]);
   if ((m = /^(paid|payfail)-([A-Z0-9-]+)$/.exec(h))) { history.replaceState(null, '', '#account-tickets'); toast(m[1] === 'paid' ? 'Thanks – we\u2019re confirming your card payment' : 'Card payment didn\u2019t go through – you can still pay by bank transfer', m[1] !== 'paid'); return viewAccount('tickets'); }
@@ -2236,7 +2238,7 @@ async function route() {
   if ((m = /^verify-([a-f0-9]{48})$/.exec(h))) return doVerify(m[1]);
   if ((m = /^unsub-([a-f0-9]{16})-([a-f0-9]{24})$/.exec(h))) { history.replaceState(null, '', '#home'); viewHome('home');
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
-  if ((m = /^account(?:-(tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
+  if ((m = /^account(?:-(topup|tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);
   return viewHome(['competitions', 'free', 'how', 'postal'].includes(h) ? h : 'home');
