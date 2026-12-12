@@ -279,6 +279,8 @@ function card(c) {
   return `<a class="ccard ${gs ? 'is-game' : ''}" href="#comp-${c.id}">
     <div class="img ${(c.bundles || []).length && c.status === 'live' ? 'has-offer' : ''}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
       ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : ''}
+      ${(() => { if (c.status !== 'live') return ''; const B = (c.instant || []).filter(P => P.was && P.count > (P.won || 0)); if (!B.length) return ''; const P = B.slice().sort((a, b) => (Date.parse(a.until) || 9e15) - (Date.parse(b.until) || 9e15))[0];
+        return `<span class="boost-bar"><b>🔥 BOOSTED</b><span class="bb-p"><s>${esc(P.was)}</s> → <em>${esc(P.prize)}</em></span>${bstCd(P.until)}</span>`; })()}
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="offer-bar">🎁 OFFER ON · BUY ${c.bundles[0].buy} <b>+${c.bundles[0].free} FREE</b></span>` : ''}
     </div>
     <div class="body">
@@ -288,7 +290,7 @@ function card(c) {
         sty = (c.autoDrawStyles || []).length === 1 ? ({ plinko: 'Plinko', slots: 'Slots', lms: 'Last Man' }[c.autoDrawStyles[0]] || '') : '',
         draw = game ? chip('ty ty-game', '🎮 Live game', '🎮 Game') : c.autoDraw ? chip('ty ty-auto', '🤖 Auto draw', '🤖 Auto') : chip('ty ty-draw', '🎥 Live draw', '🎥 Live'),
         rest = [[free, chip('ty ty-free', '🎁 Free', '🎁 Free'), ''], [c.appOnly, chip('app', '📱 App only', '📱 App'), 'App only'], [c.eligibility === 'kent', chip('kent', '📍 Kent only', '📍 Kent'), 'Kent only'], [c.membersOnly, chip('club', '👑 Members only', '👑 Club'), 'Members only']].filter(x => x[0]),
-        prim = [hasIw ? ((c.instant || []).some(P => P.was && P.count > (P.won || 0)) ? chip('ty ty-instant ty-boost', '🔥 Boosted', '🔥 Boosted') + ((u => u ? bstCd(u) : '')((c.instant || []).filter(P => P.was && P.until).map(P => P.until).sort()[0])) : chip('ty ty-instant', '⚡ Instant', '⚡ Instant')) : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
+        prim = [hasIw ? ((c.instant || []).some(P => P.was && P.count > (P.won || 0)) ? chip('ty ty-instant ty-boost', '🔥 Boosted', '🔥 Boosted') : chip('ty ty-instant', '⚡ Instant', '⚡ Instant')) : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
         sub = [hasIw ? (GN[c.iwGame] ? `${n.toLocaleString()} instant · ${GN[c.iwGame]}` : `${n.toLocaleString()} instant win${n > 1 ? 's' : ''}`) : sty ? sty + ' draw' : '', ...rest.slice(room).map(x => x[2]).filter(Boolean),
           (c.prizes || []).length > 1 && c.status !== 'drawn' ? `${c.prizes.length} winners` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `🍀 ${c.refundCount} money back` : ''].filter(Boolean);
         return `<div class="ctags"><div class="cmr n${chips.length}">${chips.join('')}</div></div>`; })()}
