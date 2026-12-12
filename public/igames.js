@@ -573,6 +573,9 @@
   // casino cabinet shared by the new games: marquee header, gold-bezel velvet playfield with sweeping spotlights, LED readouts, prize table
   // one branded header for every instant-win game: logo + wordmark + game name (same as the homepage header)
   const GAME_ICON = { plinko: '🔴', wheel: '🎡', scratch: '🃏', slots: '🎰', pinata: '🪅', penalty: '⚽', bingo: '🎱', boxes: '🎁', balloons: '🎈', cards: '🃏', dice: '🎲', coin: '🪙', battle: '⚓', dropper: '🎰' };
+  const boostBar = prizes => { const B = (prizes || []).filter(p => p.was); if (!B.length) return ''; const P = B.slice().sort((a, b) => (Date.parse(a.until) || 9e15) - (Date.parse(b.until) || 9e15))[0],
+      seg = `<span class="bb-s"><b>BOOSTED</b><s>${esc(P.was)}</s><i>→</i><em>${esc(P.prize)}</em></span>`;
+    return `<div class="sl-boost"><span class="bb-fl">🔥</span><span class="bb-win"><span class="bb-track">${seg.repeat(4)}</span></span>${P.until ? `<span class="bst-cd" data-until="${esc(P.until)}">⏱ …</span>` : ''}</div>`; };
   const brandHead = (kind, o) => `<div class="sl-top igt-top"><div class="igt-brand"><img src="${esc((o && o.logo) || 'logo-sm.jpg')}" alt=""><span class="igt-bt">SHEPPEY <i>EL</i><b>ITE</b><br>RAFFLES<small>PLAY • WIN • BE ELITE</small></span></div><div class="igt-game"><u></u><span>${GAME_ICON[kind] || '🎮'} ${esc(String(NAMES[kind] || 'Instant Win').toUpperCase())}</span><u></u></div></div>`;
   function frame(host, o, playHTML, hint) {
     const t = o.theme, prizes = o.prizes || [], top = topPrize(prizes);
@@ -580,7 +583,7 @@
     const cab = put(host, `<div class="sl-cab ign-cab">${head}
       <div class="ign-mw"><div class="ign-msg">${hint}</div></div><div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-play">${playHTML}</div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
-      ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b${p.was ? ' class="bst-now"' : ''}>${p.was ? `<s class="bst-was">${esc(p.was)}</s> ` : ''}${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
+      ${prizes.length ? `${boostBar(prizes)}<div class="sl-table">${prizes.map(p => `<span class="${p.was ? 'sl-bst' : ''}">${iconHTML(p.icon)}<b>${p.was ? `<em class="slb-t">🔥 BOOSTED</em><s class="bst-was">${esc(p.was)}</s> <u class="bst-now">${esc(p.prize)}</u>` : esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
     const tk = cab.querySelector('.ign-tk'), wn = cab.querySelector('.ign-wn');
     return { cab, play: cab.querySelector('.ign-play'), msg: cab.querySelector('.ign-msg'),
       start(r) { tk.textContent = '#' + r.ticket; wn.textContent = '£0'; cab.classList.remove('won'); },
