@@ -3085,3 +3085,14 @@ body.stream .recentbar{display:none!important}
 
 .iwt.bst{border-color:rgba(255,190,40,.8)!important;background:rgba(255,140,0,.14)!important;box-shadow:0 0 12px rgba(255,140,0,.4)}
 .iwt.bst small{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.iwt.bst .bst-cd{margin:0}
+
+/* slim scrolling trust strip */
+.trust-strip{position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--line2);background:linear-gradient(90deg,#0d1533,#111a40 50%,#0d1533);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.ts-track{display:flex;width:max-content;animation:tsScroll 28s linear infinite}
+.trust-strip:hover .ts-track{animation-play-state:paused}
+@keyframes tsScroll{to{transform:translateX(-33.3333%)}}
+.ts-i{display:inline-flex;align-items:center;gap:8px;padding:0 22px;height:38px;white-space:nowrap;font:800 11.5px/1 Inter;letter-spacing:.08em;text-transform:uppercase;color:#dfe6ff;text-decoration:none}
+.ts-i i{font-style:normal;font-size:16px}
+.ts-i b{font-weight:900;background:linear-gradient(90deg,#5b8bff,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ts-i::after{content:"✦";margin-left:22px;color:rgba(255,255,255,.25)}
+@media(prefers-reduced-motion:reduce){.ts-track{animation:none}}
