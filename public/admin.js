@@ -1265,7 +1265,8 @@ async function vBoosts(only) {
   $('#main').innerHTML = `<div class="ph"><h1 class="d">🔥 Boost instant wins</h1><div class="muted">${nOn} boost${nOn === 1 ? '' : 's'} running${only ? ' · <a href="#boost">show all competitions</a>' : ''}</div></div>
   <div class="card"><p class="muted" style="margin:0">Pick a prize and give it a bigger value, e.g. <b>£10 Cash</b> → <b>£100 Cash</b>. Customers see the old prize crossed out and the new one glowing, with a countdown if you set a time (e.g. £30 for 1 hour). The winning ticket numbers don't change, so the draw stays fair, and anyone who wins gets the boosted prize while it's on. Prizes already won keep what they won.</p></div>
   ${show.length ? show.map(c => `<div class="card bst-c"><h3>${esc(c.title)} <small class="muted">· ${esc(c.status)}</small> <a href="#comp-edit-${c.compId}" class="muted" style="font-size:13px">Edit competition →</a></h3>
-    <div class="bst-tk" data-c="${c.compId}"><b>🎯 Boost a ticket number</b>
+    <div class="bst-tabs" data-c="${c.compId}"><button class="${(c.tickets || []).length && !c.prizes.some(P => P.boost) ? '' : 'on'}" data-bt="all">🔥 All instant wins <small>(${c.prizes.length} prize${c.prizes.length === 1 ? '' : 's'})</small></button><button class="${(c.tickets || []).length && !c.prizes.some(P => P.boost) ? 'on' : ''}" data-bt="num">🎯 Pick a number${(c.tickets || []).length ? ` <small>(${c.tickets.length} boosted)</small>` : ''}</button></div>
+    <div class="bst-pane" data-p="num" ${(c.tickets || []).length && !c.prizes.some(P => P.boost) ? '' : 'hidden'}><div class="bst-tk" data-c="${c.compId}"><b>🎯 Boost a specific ticket number</b>
       <div class="bst-form" style="margin-top:8px"><label>Ticket #<input data-tn inputmode="numeric" placeholder="e.g. 8282" style="max-width:100px"></label>
         <label>New prize<input data-tp placeholder="e.g. £500 Cash"></label>
         <label>Cash £<input data-tc inputmode="decimal" placeholder="500"></label>
@@ -1274,7 +1275,8 @@ async function vBoosts(only) {
         <button class="btn sm" data-tgo>🔥 Boost ticket</button></div>
       <div class="muted" style="font-size:12px;margin-top:6px">Only instant win (prize) tickets can be boosted, e.g. ticket 8282 from £1 → £500. ${(c.tickets || []).length ? '' : 'None running.'}</div>
       ${(c.tickets || []).map(T => `<div class="bst-row on" style="padding:8px 0"><div class="bst-top"><div>🎟️ <b>#${T.ticket}</b> <s class="bst-was">${esc(T.was)}</s> → <b class="bst-now">${esc(T.prize)}</b> ${T.until ? `<span class="bst-cd">⏱ ends ${dt(T.until)}</span>` : ''}${T.won ? ' <span class="muted">· won</span>' : ''}</div><button class="btn sm ghost" data-tend="${T.ticket}">End boost</button></div></div>`).join('')}</div>
-    ${c.prizes.map(P => { const left = P.count - P.won; return `<div class="bst-row ${P.boost ? 'on' : ''}" data-c="${c.compId}" data-i="${P.i}">
+    </div>
+    <div class="bst-pane" data-p="all" ${(c.tickets || []).length && !c.prizes.some(P => P.boost) ? 'hidden' : ''}>${c.prizes.map(P => { const left = P.count - P.won; return `<div class="bst-row ${P.boost ? 'on' : ''}" data-c="${c.compId}" data-i="${P.i}">
       <div class="bst-top"><div class="bst-name">${P.icon ? esc(P.icon) + ' ' : ''}${P.boost ? `<s class="bst-was">${esc(P.prize)}</s> <b class="bst-now">${esc(P.boost.prize)}</b> <em class="bst-tag">🔥 BOOSTED</em>${P.boost.until ? ` <span class="bst-cd">⏱ ends ${dt(P.boost.until)}</span>` : ' <span class="bst-cd">no end time</span>'}` : `<b>${esc(P.prize)}</b>`}<small class="muted"> · ${left}/${P.count} left${worth(P) ? ' · ' + gbp(worth(P)) : ''}</small></div>
         <div>${P.boost ? '<button class="btn sm ghost" data-bend>End boost</button> ' : ''}<button class="btn sm" data-bopen>${P.boost ? 'Change' : '🔥 Boost'}</button></div></div>
       <div class="bst-form" hidden><label>New prize name<input data-bp placeholder="e.g. £100 Cash" value="${esc(P.boost ? P.boost.prize : '')}"></label>
@@ -1283,7 +1285,8 @@ async function vBoosts(only) {
         <label>For how long<select data-bm><option value="0">Until I end it</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="10080">7 days</option></select></label>
         <label class="bst-n"><span><input type="checkbox" data-bn checked> 🔔 Notify app users</span></label>
         <label>Emoji<input data-bi maxlength="4" placeholder="${esc(P.icon || '💰')}" value="${esc(P.boost ? P.boost.icon : '')}" style="max-width:80px"></label>
-        <button class="btn sm" data-bgo>Start boost</button></div></div>`; }).join('')}</div>`).join('') : '<div class="card muted">No competitions with instant wins yet.</div>'}`;
+        <button class="btn sm" data-bgo>Start boost</button></div></div>`; }).join('')}</div></div>`).join('') : '<div class="card muted">No competitions with instant wins yet.</div>'}`;
+  $$('.bst-tabs').forEach(t => t.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { const card = t.closest('.bst-c'); t.querySelectorAll('[data-bt]').forEach(x => x.classList.toggle('on', x === b)); card.querySelectorAll('.bst-pane').forEach(pn => pn.hidden = pn.dataset.p !== b.dataset.bt); }));
   $$('.bst-tk').forEach(r => {
     const post = (b, msg) => api('/api/admin/comps/' + r.dataset.c + '/boost-ticket', b).then(j => { toast(msg + (j.sent ? ` · sent to ${j.sent} device${j.sent > 1 ? 's' : ''}` : '')); vBoosts(only); }).catch(e => toast(e.message, true));
     r.querySelector('[data-tgo]').onclick = () => post({ ticket: +r.querySelector('[data-tn]').value, prize: r.querySelector('[data-tp]').value, cash: pnc(r.querySelector('[data-tc]').value), minutes: +r.querySelector('[data-tm]').value, notify: r.querySelector('[data-tn2]').checked }, '🔥 Ticket boosted');
