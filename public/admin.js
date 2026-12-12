@@ -60,10 +60,10 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['iwwins', '⚡', 'Instant winners'], ['boost', '🔥', 'Boost instant wins'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { analytics: 'money', boost: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['topups', '➕', 'Top-ups (add funds)'], ['iwwins', '⚡', 'Instant winners'], ['boost', '🔥', 'Boost instant wins'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { topups: 'money', analytics: 'money', boost: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
-const NAV_GROUPS = [['Overview', ['dashboard', 'analytics']], ['Sales', ['orders', 'comps', 'draws', 'iwwins', 'boost', 'choices', 'flash', 'jackpot', 'promos']], ['Customers', ['customers', 'board', 'inbox', 'chat', 'import']], ['Money', ['payouts', 'donations']],
+const NAV_GROUPS = [['Overview', ['dashboard', 'analytics']], ['Sales', ['orders', 'comps', 'draws', 'iwwins', 'boost', 'choices', 'flash', 'jackpot', 'promos']], ['Customers', ['customers', 'board', 'inbox', 'chat', 'import']], ['Money', ['payouts', 'topups', 'donations']],
   ['Marketing', ['marketing', 'emails', 'app', 'social', 'ideas']], ['Site', ['games', 'hold', 'site-settings', 'security']]];
 const navOpen = new Set(['Overview', 'Sales']);
 function shell(active, pending, D) {
@@ -118,6 +118,7 @@ async function route() {
     if (h === 'iwwins') return await vIwWins();
     if ((m = /^boost(?:-([a-f0-9]{16}))?$/.exec(h))) return await vBoosts(m[1]);
     if (h === 'analytics') return await vAnalytics();
+    if (h === 'topups') return await vTopups();
     if (h === 'choices') return await vChoices();
     if (h === 'ideas') return await vIdeas();
     if (h === 'board') return await vBoard();
@@ -1258,6 +1259,24 @@ async function vChoices() {
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Prize choices</h1></div><div class="card"><h3>⏳ Waiting for the winner to choose <span class="muted" style="font-size:13px">${pend.length}</span></h3>${pend.length ? pend.map(row).join('') : '<p class="muted">Nobody is waiting – every winner has chosen.</p>'}</div><div class="card" style="margin-top:14px"><h3>Chosen</h3>${L.filter(x => x.state !== 'pending').map(row).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
 }
 // ================= INSTANT WINNERS =================
+async function vTopups() {
+  const D = await api('/api/admin/topups'), pnc = v => Math.round((parseFloat(String(v).replace(/[£,\s]/g, '')) || 0) * 100);
+  const packsTxt = (D.packs || []).map(k => `${k.amount / 100}=${k.bonus / 100}`).join(', '), pend = D.list.filter(t => t.status === 'pending');
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">➕ Top-ups (add funds)</h1><div class="muted">${D.totals.count} confirmed · ${gbp(D.totals.received)} received · ${gbp(D.totals.bonus)} in bonuses</div></div>
+  <div class="card"><h3>Settings</h3><div class="row" style="gap:14px;flex-wrap:wrap;align-items:flex-end">
+    <label class="switch"><input type="checkbox" id="tuOn" ${D.on ? 'checked' : ''}> Let customers add funds</label>
+    <label>Packs <small class="muted">£ amount = £ bonus, comma separated</small><input id="tuPacks" value="${esc(packsTxt)}" placeholder="10=1, 25=3.75, 50=10" style="min-width:260px"></label>
+    <label>Min £<input id="tuMin" value="${D.min / 100}" style="max-width:80px"></label><label>Max £<input id="tuMax" value="${D.max / 100}" style="max-width:90px"></label>
+    <button class="btn sm" id="tuSave">Save</button></div>
+    <p class="muted" style="margin:10px 0 0;font-size:12.5px">Customers pay by bank transfer using the reference shown. When you see the money, press <b>Confirm</b> and the amount plus bonus is added to their <b>credit</b> (spendable on entries, not withdrawable). Custom amounts earn the bonus rate of the largest pack they reach.</p></div>
+  <div class="card"><h3>Waiting for payment ${pend.length ? `<span class="badge">${pend.length}</span>` : ''}</h3>
+    ${pend.length ? `<div class="tw"><table class="t"><thead><tr><th>Requested</th><th>Customer</th><th>Reference</th><th>Amount</th><th>Bonus</th><th></th></tr></thead><tbody>${pend.map(t => `<tr><td>${dt(t.at)}<br><small class="muted">${ago(t.at)}</small></td><td><a href="#customer-${t.userId}" style="color:var(--text);font-weight:800">${esc(t.name)}</a><br><small class="muted">${esc(t.email)}</small></td><td><code>${esc(t.ref)}</code></td><td><b>${gbp(t.amount)}</b></td><td>${t.bonus ? gbp(t.bonus) : '—'}</td><td style="white-space:nowrap"><button class="btn sm" data-tuc="${t.id}">✅ Confirm paid</button> <button class="btn sm ghost" data-tur="${t.id}">Reject</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing waiting.</p>'}</div>
+  <div class="card"><h3>History</h3>${D.list.filter(t => t.status !== 'pending').length ? `<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Customer</th><th>Ref</th><th>Amount</th><th>Bonus</th><th>Status</th></tr></thead><tbody>${D.list.filter(t => t.status !== 'pending').map(t => `<tr><td>${dt(t.closedAt || t.at)}</td><td>${esc(t.name)}</td><td><code>${esc(t.ref)}</code></td><td>${gbp(t.amount)}</td><td>${t.bonus ? gbp(t.bonus) : '—'}</td><td>${t.status === 'confirmed' ? '✅ Added' : t.status === 'rejected' ? '❌ Rejected' : '🚫 Cancelled'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No top-ups yet.</p>'}</div>`;
+  $('#tuSave').onclick = () => { const packs = $('#tuPacks').value.split(',').map(x => x.trim()).filter(Boolean).map(x => { const [a, b] = x.split('='); return { amount: pnc(a), bonus: pnc(b) }; });
+    api('/api/admin/topups/settings', { on: $('#tuOn').checked, packs, min: pnc($('#tuMin').value), max: pnc($('#tuMax').value) }).then(() => { toast('Saved'); vTopups(); }).catch(e => toast(e.message, true)); };
+  $$('[data-tuc]').forEach(b => b.onclick = () => { if (!confirm('Only confirm once the money is in your bank. Add the funds now?')) return; api('/api/admin/topups/' + b.dataset.tuc + '/confirm', {}).then(() => { toast('Funds added ✅'); vTopups(); }).catch(e => toast(e.message, true)); });
+  $$('[data-tur]').forEach(b => b.onclick = () => api('/api/admin/topups/' + b.dataset.tur + '/reject', {}).then(() => { toast('Rejected'); vTopups(); }).catch(e => toast(e.message, true)));
+}
 async function vBoosts(only) {
   const L = await api('/api/admin/boosts'), pnc = v => Math.round((parseFloat(String(v).replace(/[£,\s]/g, '')) || 0) * 100);
   const show = only ? L.filter(c => c.compId === only) : L, nOn = L.reduce((a, c) => a + c.prizes.filter(P => P.boost).length, 0);
