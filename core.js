@@ -2046,7 +2046,10 @@ ${name} ${phone || ''} ${town || ''}
         if (!cash && !value && P.cash) return err(400, 'Add the boosted cash amount.');
         const mins = Math.max(0, Math.min(60 * 24 * 60, int(b.minutes) || 0));
         P.boost = { on: true, until: mins ? iso(now() + mins * 60000) : undefined, prize, cash, value, icon: b.icon ? iwIcon(b.icon) : '', credit: P.credit ? true : undefined, at: iso(now()), by: admin.email };
-        log('boosted instant win', `${c.title} · ${P.prize} → ${prize}`); return ok({ ok: true }, { dirty: true });
+        log('boosted instant win', `${c.title} · ${P.prize} → ${prize}`);
+        let sent = 0; if (b.notify !== false && c.status === 'live') { const dur = mins >= 1440 ? `${Math.round(mins / 1440)} day${mins >= 2880 ? 's' : ''}` : mins >= 60 ? `${+(mins / 60).toFixed(1)} hour${mins > 60 ? 's' : ''}` : `${mins} min`;
+          sent = pushTo(db, () => true, { title: '🔥 Instant win BOOSTED!', body: `${c.title}: ${P.prize} is now ${prize}${mins ? ' for ' + dur + ' only' : ''}. Tap to play!`, url: '/#comp-' + c.id }); }
+        return ok({ ok: true, sent }, { dirty: true });
       }
       if (p === '/api/admin/instant-winners' && M === 'GET') {
         const out = [];
