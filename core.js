@@ -279,7 +279,7 @@
       return { id: c.id, title: c.title, description: c.description, image: c.image, category: c.category, type: c.type,
         price: c.price, cashAlt: c.cashAlt, totalTickets: c.totalTickets, maxPerPerson: c.maxPerPerson, quickAdd: c.quickAdd,
         endsAt: c.endsAt, autoDrawMin: c.autoDrawMin ?? 15, autoDrawStyles: c.autoDrawStyles || ['plinko'], autoDraw: autoOn(c) && !(c.gameMode && c.gameMode !== 'standard') ? { min: c.autoDrawMin ?? 15, paused: !!c.autoDrawPaused, note: c.autoDrawNote || '', at: ['soldout', 'ended', 'drawing'].includes(c.status) && !c.autoDrawPaused ? (c.autoDrawAt || (autoWhen(c) ? iso(autoWhen(c)) : null)) : null } : null, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
-        bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: c.type !== 'free' && hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((B, i) => { const P = effP(B); return { prize: P.prize, icon: P.icon || '', credit: !!P.credit, ...boostInfo(B), count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length }; }), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
+        bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: c.type !== 'free' && hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((B, i) => { const P = effP(B); return { prize: P.prize, icon: P.icon || '', credit: !!P.credit, ...boostInfo(B), count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length }; }), tboost: (c.iwTickets || []).filter(x => !x.won && tOn(x)).slice(0, 40).map(x => ({ t: x.ticket, prize: x.boost.prize, was: c.instant[x.i].prize, until: x.boost.until || undefined })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, prizeCost: c.prizeCost || 0, otherCost: c.otherCost || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
         appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, refundCount: c.refundCount || 0, refundPay: c.refundPay === 'cash' ? 'cash' : 'credit', refunds: (c.refunds || []).map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
         auto: !!c.auto, eliteWeek: c.eliteWeek || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
@@ -2104,8 +2104,9 @@ ${name} ${phone || ''} ${town || ''}
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Competition not found.');
         const i = int(b.i), P = c.instant && c.instant[i]; if (!P) return err(404, 'Prize not found.');
         if (b.on === false) { if (P.boost) { delete P.boost; log('ended instant win boost', `${c.title} · ${P.prize}`); } return ok({ ok: true }, { dirty: true }); }
-        const cash = Math.max(0, Math.min(10000000, int(b.cash) || 0)), value = cash ? 0 : Math.max(0, Math.min(10000000, int(b.value) || 0)), prize = str(b.prize, 80).trim() || (cash ? '£' + (cash % 100 ? (cash / 100).toFixed(2) : cash / 100) + (P.credit ? ' credit' : ' Cash') : '');
+        let cash = Math.max(0, Math.min(10000000, int(b.cash) || 0)), value = cash ? 0 : Math.max(0, Math.min(10000000, int(b.value) || 0)), prize = str(b.prize, 80).trim() || (cash ? '£' + (cash % 100 ? (cash / 100).toFixed(2) : cash / 100) + (P.credit ? ' credit' : ' Cash') : '');
         if (!prize) return err(400, 'Type the boosted prize, e.g. £100 Cash.');
+        prize = nicePrize(prize, cash, P.credit);
         if (!cash && !value && P.cash) return err(400, 'Add the boosted cash amount.');
         const mins = Math.max(0, Math.min(60 * 24 * 60, int(b.minutes) || 0));
         P.boost = { on: true, until: mins ? iso(now() + mins * 60000) : undefined, prize, cash, value, icon: b.icon ? iwIcon(b.icon) : '', credit: P.credit ? true : undefined, at: iso(now()), by: admin.email };
@@ -2121,8 +2122,9 @@ ${name} ${phone || ''} ${town || ''}
         const base = c.instant[x.i];
         if (b.on === false) { if (x.boost) { delete x.boost; log('ended ticket boost', `${c.title} · #${t}`); } return ok({ ok: true }, { dirty: true }); }
         if (x.won) return err(400, `Ticket #${t} has already been won.`);
-        const cash = Math.max(0, Math.min(10000000, int(b.cash) || 0)), value = cash ? 0 : Math.max(0, Math.min(10000000, int(b.value) || 0)), prize = str(b.prize, 80).trim() || (cash ? '£' + (cash % 100 ? (cash / 100).toFixed(2) : cash / 100) + (base.credit ? ' credit' : ' Cash') : '');
+        let cash = Math.max(0, Math.min(10000000, int(b.cash) || 0)), value = cash ? 0 : Math.max(0, Math.min(10000000, int(b.value) || 0)), prize = str(b.prize, 80).trim() || (cash ? '£' + (cash % 100 ? (cash / 100).toFixed(2) : cash / 100) + (base.credit ? ' credit' : ' Cash') : '');
         if (!prize) return err(400, 'Type the boosted prize, e.g. £500 Cash.');
+        prize = nicePrize(prize, cash, base.credit);
         const mins = Math.max(0, Math.min(60 * 24 * 60, int(b.minutes) || 0));
         x.boost = { on: true, until: mins ? iso(now() + mins * 60000) : undefined, prize, cash, value, icon: b.icon ? iwIcon(b.icon) : '', at: iso(now()), by: admin.email };
         log('boosted ticket', `${c.title} · #${t}: ${base.prize} → ${prize}`);
@@ -3188,6 +3190,7 @@ ${name} ${phone || ''} ${town || ''}
     // Boosted instant prize: the sealed prize list (and its public hash) never changes – a boost is an overlay that decides what is shown and paid from now on.
     const bOn = P => !!(P && P.boost && P.boost.on && (!P.boost.until || Date.parse(P.boost.until) > now()));
     const effP = P => bOn(P) ? { ...P, prize: P.boost.prize, cash: P.boost.cash, value: P.boost.value, icon: P.boost.icon || P.icon, credit: P.boost.credit === undefined ? P.credit : !!P.boost.credit } : P;
+    const nicePrize = (txt, cash, credit) => { const t = String(txt || '').trim(); const m = /^£?\s*(\d+(?:\.\d{1,2})?)$/.exec(t); if (!m) return t; const v = Number(m[1]); const f = '£' + (v % 1 ? v.toFixed(2) : v); return cash ? f + (credit ? ' credit' : ' Cash') : f; };
     const tOn = x => !!(x && x.boost && x.boost.on && (!x.boost.until || Date.parse(x.boost.until) > now()));
     const effX = (c, x) => { const B = c.instant[x.i]; return tOn(x) ? { ...B, prize: x.boost.prize, cash: x.boost.cash, value: x.boost.value, icon: x.boost.icon || B.icon } : effP(B); };
     const wonP = (c, x) => { const B = c.instant[x.i]; return x.won && x.won.snap ? { ...B, ...x.won.snap } : (x.won && x.won.pending ? effX(c, x) : B); };
