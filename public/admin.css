@@ -489,3 +489,9 @@ tr.iw-hot td{background:rgba(255,159,26,.1)}tr.iw-hot td:first-child{box-shadow:
 .bst-cd{font-size:11px;font-weight:800;color:#ffd23f;background:rgba(255,140,0,.16);border:1px solid rgba(255,190,40,.5);border-radius:99px;padding:1px 8px}
 .bst-n{flex-direction:row!important;align-items:center;color:var(--text)!important;font-size:13px!important}.bst-n input{width:auto}
 .bst-tk{padding:12px;margin:6px 0 10px;border:1px dashed rgba(255,190,40,.5);border-radius:12px}
+
+.bst-tabs{display:flex;gap:6px;margin:10px 0 6px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05)}
+.bst-tabs button{flex:1;padding:9px 8px;border:0;border-radius:9px;background:none;color:var(--muted);font:800 13px Inter,sans-serif;cursor:pointer}
+.bst-tabs button small{font-weight:600;opacity:.8}
+.bst-tabs button.on{background:linear-gradient(135deg,#ff7a18,#ffd23f);color:#2a1300;box-shadow:0 0 14px rgba(255,160,0,.45)}
+.bst-pane[hidden]{display:none}
