@@ -280,7 +280,8 @@ function card(c) {
     <div class="img ${(c.bundles || []).length && c.status === 'live' ? 'has-offer' : ''}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
       ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? '<span class="game-tag g-banker">👑 Elite Player</span>' : ''}
       ${(() => { if (c.status !== 'live') return ''; const B = (c.instant || []).filter(P => P.was && P.count > (P.won || 0)); if (!B.length) return ''; const P = B.slice().sort((a, b) => (Date.parse(a.until) || 9e15) - (Date.parse(b.until) || 9e15))[0];
-        return `<span class="boost-bar"><b>🔥 BOOSTED</b><span class="bb-p"><s>${esc(P.was)}</s> → <em>${esc(P.prize)}</em></span>${bstCd(P.until)}</span>`; })()}
+        const seg = `<span class="bb-s"><b>BOOSTED</b><s>${esc(P.was)}</s><i>→</i><em>${esc(P.prize)}</em></span>`;
+        return `<span class="boost-bar"><span class="bb-fl">🔥</span><span class="bb-win"><span class="bb-track">${seg.repeat(4)}</span></span>${P.until ? bstCd(P.until) : ''}</span>`; })()}
       ${(c.bundles || []).length && c.status === 'live' ? `<span class="offer-bar">🎁 OFFER ON · BUY ${c.bundles[0].buy} <b>+${c.bundles[0].free} FREE</b></span>` : ''}
     </div>
     <div class="body">
