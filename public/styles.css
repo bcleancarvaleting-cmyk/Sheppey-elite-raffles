@@ -3129,10 +3129,21 @@ body.stream .recentbar{display:none!important}
 .tu-top{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;background:linear-gradient(135deg,#1f5bff,#ff2846);color:#fff;font:800 13px Inter,sans-serif;text-decoration:none;box-shadow:0 0 16px rgba(70,90,255,.45);white-space:nowrap}
 
 /* boosted ticket tile */
-.iwp .iwt.bst{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 6px!important;text-align:center;border:2px solid #ffb12e!important;background:linear-gradient(160deg,rgba(255,140,0,.22),rgba(40,15,0,.6))!important;box-shadow:0 0 16px rgba(255,140,0,.45)}
-.iwt.bst .bst-f{font-style:normal;font:900 9px/1 Inter;letter-spacing:.08em;color:#2a1300;background:linear-gradient(90deg,#ffd23f,#ff9a1a);border-radius:99px;padding:3px 7px}
-.iwt.bst b{font:400 15px "Russo One",Inter;color:#fff}
-.iwt.bst s{max-width:100%;white-space:normal;overflow:visible;font:700 11px/1.15 Inter;color:#9ba3c4;text-decoration-color:#ef4444;text-decoration-thickness:2px;word-break:break-word}
-.iwt.bst i{font-style:normal;color:#ffb12e;font-weight:900;line-height:1}
-.iwt.bst strong{max-width:100%;white-space:normal;font:400 19px/1.1 "Russo One",Inter;color:#ffd23f;text-shadow:0 0 8px rgba(255,190,40,.9),0 0 16px rgba(255,140,0,.6);word-break:break-word}
-.iwt.bst .bst-cd{margin:2px 0 0;font-size:10px;white-space:nowrap}
+.iwp .iwt.bst{background:linear-gradient(160deg,#5a3a00,#2a1700) padding-box,linear-gradient(135deg,#ffe08a,#ffb12e 50%,#ff8a00) border-box!important;border:2px solid transparent!important;box-shadow:0 0 14px rgba(255,170,30,.6);position:relative;overflow:hidden;gap:1px}
+.iwp .iwt.bst::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,230,140,.35) 50%,transparent 65%);transform:translateX(-100%);animation:bbShine 3.2s ease-in-out infinite;pointer-events:none}
+.iwp .iwt.bst b{background:none;-webkit-text-fill-color:#ffd23f;color:#ffd23f}
+.iwp .iwt.bst small.bst-s{color:#ffe9a3;font-weight:800;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.iwp .iwt.bst .bst-cd,.iwp .iwt.bst .bst-f{margin:2px 0 0;font:800 8.5px/1 Inter;padding:2px 5px;font-style:normal;white-space:nowrap;color:#2a1300;background:linear-gradient(90deg,#ffd23f,#ff9a1a);border:0;border-radius:99px}
+.sl-boost{display:flex;align-items:stretch;height:24px;margin-top:10px;border-radius:8px;overflow:hidden;position:relative;background:linear-gradient(180deg,#ffb12e,#ff6a00);border:1px solid #ffe08a;box-shadow:0 0 14px rgba(255,140,0,.55)}
+.sl-boost .bb-fl{flex:none;display:flex;align-items:center;padding:0 7px;font-size:13px;background:#1a0a00}
+.sl-boost .bb-win{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.sl-boost .bb-track{display:flex;flex:none;white-space:nowrap;animation:bbScroll 9s linear infinite}
+.sl-boost .bb-s{display:inline-flex;align-items:center;gap:6px;padding-right:22px;font:900 11px/1 Inter;color:#2a1000}
+.sl-boost .bb-s b{background:#2a1000;color:#ffd23f;border-radius:4px;padding:3px 5px;font-size:8.5px;letter-spacing:.08em}
+.sl-boost .bb-s s{opacity:.6;text-decoration-color:#b00020;text-decoration-thickness:2px}.sl-boost .bb-s i{font-style:normal}
+.sl-boost .bb-s em{font-style:normal;color:#fff;text-shadow:0 1px 0 #b34700;font-size:12px}
+.sl-boost .bst-cd{flex:none;align-self:center;margin:0 5px;background:#1a0a00;color:#ffd23f;border:0;border-radius:6px;padding:3px 6px;font-size:10px}
+.sl-table .sl-bst{flex-direction:column;align-items:center;gap:2px;padding:4px 10px;border-radius:10px;border:1.5px solid #ffb12e;background:linear-gradient(160deg,rgba(255,140,0,.25),rgba(40,15,0,.6));box-shadow:0 0 12px rgba(255,140,0,.5)}
+.sl-table .sl-bst b{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.sl-table .sl-bst .slb-t{font:900 8px/1 Inter;font-style:normal;letter-spacing:.08em;color:#2a1300;background:linear-gradient(90deg,#ffd23f,#ff9a1a);border-radius:99px;padding:2px 6px}
+.sl-table .sl-bst .bst-was{font-size:10px}.sl-table .sl-bst u{text-decoration:none;font:400 14px "Russo One",Inter;color:#ffd23f}
