@@ -2353,6 +2353,9 @@ $('#chatForm').onsubmit = async e => {
 function jpBox(J, page) {
   if (!J) return '';
   const pct = Math.min(100, J.pot / J.cap * 100), last = J.last, fresh = last && Date.now() - Date.parse(last.at) < 4 * 86400e3;
+  if (!page) { const slim = `<div class="jp-in jp-slim"><div class="js-r1"><span class="js-l">💰 SHEPPEY ELITE JACKPOT</span><span class="js-n"><span>DROPS</span> <b>ANY TIME</b></span></div>
+    <div class="js-r2"><div class="jp-amt" data-jp="${J.pot}">${gbp2(J.pot)}</div><div class="js-m">${blocks(pct, 'Jackpot ' + gbp2(J.pot) + ', must drop by ' + gbp2(J.cap))}<small>⬆ Growing with every ticket</small></div><div class="js-d">Must drop by<b>${gbp2(J.cap)}</b></div><em class="js-go">›</em></div></div>`;
+    return `<section class="jp-sec"><div class="wrap"><a class="jp" href="#jackpot" aria-label="Jackpot – how it works">${segBox(slim, 'jp-box', 90)}</a></div></section>`; }
   const inner = `<div class="jp-in"><div class="jp-neon"><span>DROPS</span> <b>ANY TIME</b></div>
     <div class="jp-lbl">💰 SHEPPEY ELITE JACKPOT</div>
     <div class="jp-amt" data-jp="${J.pot}">${gbp2(J.pot)}</div>
