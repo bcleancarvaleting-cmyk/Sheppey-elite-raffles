@@ -1272,14 +1272,15 @@ async function vBoosts(only) {
         <label>Cash amount £<input data-bc inputmode="decimal" placeholder="${P.cash ? 'e.g. 100' : 'optional'}" value="${P.boost && P.boost.cash ? P.boost.cash / 100 : ''}"></label>
         <label>Worth £ <small class="muted">(non-cash)</small><input data-bv inputmode="decimal" placeholder="optional" value="${P.boost && P.boost.value ? P.boost.value / 100 : ''}"></label>
         <label>For how long<select data-bm><option value="0">Until I end it</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="10080">7 days</option></select></label>
+        <label class="bst-n"><span><input type="checkbox" data-bn checked> 🔔 Notify app users</span></label>
         <label>Emoji<input data-bi maxlength="4" placeholder="${esc(P.icon || '💰')}" value="${esc(P.boost ? P.boost.icon : '')}" style="max-width:80px"></label>
         <button class="btn sm" data-bgo>Start boost</button></div></div>`; }).join('')}</div>`).join('') : '<div class="card muted">No competitions with instant wins yet.</div>'}`;
   $$('.bst-row').forEach(r => {
-    const post = (b, msg) => api('/api/admin/comps/' + r.dataset.c + '/boost', { i: +r.dataset.i, ...b }).then(() => { toast(msg); vBoosts(only); }).catch(e => toast(e.message, true));
+    const post = (b, msg) => api('/api/admin/comps/' + r.dataset.c + '/boost', { i: +r.dataset.i, ...b }).then(j => { toast(msg + (j.sent ? ` · sent to ${j.sent} device${j.sent > 1 ? 's' : ''}` : '')); vBoosts(only); }).catch(e => toast(e.message, true));
     r.querySelector('[data-bopen]').onclick = () => { const f = r.querySelector('.bst-form'); f.hidden = !f.hidden; };
     const e = r.querySelector('[data-bend]'); if (e) e.onclick = () => post({ on: false }, 'Boost ended');
     r.querySelector('[data-bgo]').onclick = () => { const c = pnc(r.querySelector('[data-bc]').value), v = pnc(r.querySelector('[data-bv]').value);
-      post({ prize: r.querySelector('[data-bp]').value, cash: c, value: v, icon: r.querySelector('[data-bi]').value.trim(), minutes: +r.querySelector('[data-bm]').value }, '🔥 Boost is live'); };
+      post({ prize: r.querySelector('[data-bp]').value, cash: c, value: v, icon: r.querySelector('[data-bi]').value.trim(), minutes: +r.querySelector('[data-bm]').value, notify: r.querySelector('[data-bn]').checked }, '🔥 Boost is live'); };
   });
 }
 async function vIwWins() {
