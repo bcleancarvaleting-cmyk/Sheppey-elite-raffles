@@ -488,3 +488,4 @@ tr.iw-hot td{background:rgba(255,159,26,.1)}tr.iw-hot td:first-child{box-shadow:
 .bst-form[hidden]{display:none}
 .bst-cd{font-size:11px;font-weight:800;color:#ffd23f;background:rgba(255,140,0,.16);border:1px solid rgba(255,190,40,.5);border-radius:99px;padding:1px 8px}
 .bst-n{flex-direction:row!important;align-items:center;color:var(--text)!important;font-size:13px!important}.bst-n input{width:auto}
+.bst-tk{padding:12px;margin:6px 0 10px;border:1px dashed rgba(255,190,40,.5);border-radius:12px}
