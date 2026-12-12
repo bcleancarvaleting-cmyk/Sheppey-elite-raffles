@@ -2033,9 +2033,9 @@ ${name} ${phone || ''} ${town || ''}
         return ok({ ok: true }, { dirty: true });
       }
       if (p === '/api/admin/boosts' && M === 'GET') {
-        return ok(db.comps.filter(c => (c.instant || []).length && !['drawn', 'hidden'].includes(c.status) || (c.instant || []).some(P => P.boost && P.boost.on)).map(c => ({ compId: c.id, title: c.title, image: c.image, status: c.status, game: iwGameOf(c),
+        return ok(db.comps.filter(c => (c.instant || []).length && !['drawn', 'hidden'].includes(c.status) || (c.instant || []).some(P => bOn(P))).map(c => ({ compId: c.id, title: c.title, image: c.image, status: c.status, game: iwGameOf(c),
           prizes: c.instant.map((P, i) => ({ i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, value: P.value || 0, credit: !!P.credit, count: P.count, won: (c.iwTickets || []).filter(x => x.i === i && x.won).length,
-            boost: P.boost && P.boost.on ? { prize: P.boost.prize, cash: P.boost.cash || 0, value: P.boost.value || 0, icon: P.boost.icon || '', at: P.boost.at } : null })) })));
+            boost: bOn(P) ? { until: P.boost.until || null, prize: P.boost.prize, cash: P.boost.cash || 0, value: P.boost.value || 0, icon: P.boost.icon || '', at: P.boost.at } : null })) })));
       }
       if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/boost$/.exec(p)) && M === 'POST') {
         const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Competition not found.');
@@ -2044,7 +2044,8 @@ ${name} ${phone || ''} ${town || ''}
         const cash = Math.max(0, Math.min(10000000, int(b.cash) || 0)), value = cash ? 0 : Math.max(0, Math.min(10000000, int(b.value) || 0)), prize = str(b.prize, 80).trim() || (cash ? gbp(cash) + (P.credit ? ' credit' : ' cash') : '');
         if (!prize) return err(400, 'Type the boosted prize, e.g. £100 Cash.');
         if (!cash && !value && P.cash) return err(400, 'Add the boosted cash amount.');
-        P.boost = { on: true, prize, cash, value, icon: b.icon ? iwIcon(b.icon) : '', credit: P.credit ? true : undefined, at: iso(now()), by: admin.email };
+        const mins = Math.max(0, Math.min(60 * 24 * 60, int(b.minutes) || 0));
+        P.boost = { on: true, until: mins ? iso(now() + mins * 60000) : undefined, prize, cash, value, icon: b.icon ? iwIcon(b.icon) : '', credit: P.credit ? true : undefined, at: iso(now()), by: admin.email };
         log('boosted instant win', `${c.title} · ${P.prize} → ${prize}`); return ok({ ok: true }, { dirty: true });
       }
       if (p === '/api/admin/instant-winners' && M === 'GET') {
@@ -3082,10 +3083,11 @@ ${name} ${phone || ''} ${town || ''}
     const IW_GAMES = ['none', 'plinko', 'wheel', 'scratch', 'slots', 'pinata', 'penalty', 'bingo', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper'];
     const wonShown = x => !!(x.won && !x.won.pending);
     // Boosted instant prize: the sealed prize list (and its public hash) never changes – a boost is an overlay that decides what is shown and paid from now on.
-    const effP = P => P && P.boost && P.boost.on ? { ...P, prize: P.boost.prize, cash: P.boost.cash, value: P.boost.value, icon: P.boost.icon || P.icon, credit: P.boost.credit === undefined ? P.credit : !!P.boost.credit } : P;
+    const bOn = P => !!(P && P.boost && P.boost.on && (!P.boost.until || Date.parse(P.boost.until) > now()));
+    const effP = P => bOn(P) ? { ...P, prize: P.boost.prize, cash: P.boost.cash, value: P.boost.value, icon: P.boost.icon || P.icon, credit: P.boost.credit === undefined ? P.credit : !!P.boost.credit } : P;
     const wonP = (c, x) => { const B = c.instant[x.i]; return x.won && x.won.snap ? { ...B, ...x.won.snap } : (x.won && x.won.pending ? effP(B) : B); };
-    const snapIf = (c, x) => { const B = c.instant[x.i]; if (B && B.boost && B.boost.on && x.won) { const E = effP(B); x.won.snap = { prize: E.prize, cash: E.cash || 0, value: E.value || 0, icon: E.icon || '', credit: !!E.credit }; } };
-    const boostInfo = P => P.boost && P.boost.on ? { was: P.prize, wasCash: P.cash || 0, wasValue: P.value || 0, wasIcon: P.icon || '' } : {};
+    const snapIf = (c, x) => { const B = c.instant[x.i]; if (bOn(B) && x.won) { const E = effP(B); x.won.snap = { prize: E.prize, cash: E.cash || 0, value: E.value || 0, icon: E.icon || '', credit: !!E.credit }; } };
+    const boostInfo = P => bOn(P) ? { until: P.boost.until || undefined, was: P.prize, wasCash: P.cash || 0, wasValue: P.value || 0, wasIcon: P.icon || '' } : {};
     const iwGameOf = c => IW_GAMES.includes(c.iwGame) ? c.iwGame : 'none';
     const DEFAULT_THEMES = {
       standard: { name: 'Standard', c1: '#1f5bff', c2: '#ff1f3d', bg: '#070c20', accent: '#ffd84d', win: '#22d36b', deco: 'classic', title: 'INSTANT WINS', particles: '🎉,✨,💷,⭐', lose: 'Not this time', pinata: '🪅', ball: '', fill: '🍒,🍋,🔔,⭐,💎,7️⃣', keeper: '#ff1f3d', kit: '#1f5bff' },
