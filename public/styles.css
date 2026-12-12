@@ -3120,3 +3120,7 @@ body.stream .recentbar{display:none!important}
 .tu-pack b{font:400 22px/1 "Russo One",Inter}.tu-pack em{font-style:normal;font:900 11px/1 Inter;color:#2a1300;background:linear-gradient(90deg,#ffd23f,#ff9a1a);border-radius:99px;padding:4px 8px;letter-spacing:.04em}
 .tu-pack:active{transform:scale(.97)}.tu-pack:disabled{opacity:.5}
 .tu-pend{margin-top:14px;padding:12px;border-radius:14px;border:1px dashed rgba(255,196,0,.5);background:rgba(255,196,0,.05)}
+
+.tu-m{display:flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:12px;background:rgba(255,255,255,.06)}
+.tu-m button{flex:1;padding:10px 6px;border:0;border-radius:9px;background:none;color:var(--muted);font:800 13px Inter,sans-serif;cursor:pointer}
+.tu-m button.on{background:linear-gradient(135deg,#1f5bff,#ff2846);color:#fff;box-shadow:0 0 14px rgba(70,90,255,.4)}
