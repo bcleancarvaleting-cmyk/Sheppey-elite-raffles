@@ -502,3 +502,5 @@ tr.iw-hot td{background:rgba(255,159,26,.1)}tr.iw-hot td:first-child{box-shadow:
 .bst-chip small{font:600 10px Inter,sans-serif;color:var(--muted);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bst-chip.won{opacity:.4;text-decoration:line-through}.bst-chip.bo{border-color:#ffb12e;background:rgba(255,140,0,.16);color:#ffd23f}
 .bst-chip.sel{outline:2px solid #ffd23f;background:rgba(255,210,63,.2)}.bst-chip[hidden]{display:none}
+
+@media(max-width:760px){.dt,.dt tbody,.dt tr,.dt td{display:block;width:100%}.dt tr{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}.dt tr:last-child{border-bottom:0}.dt td{padding:4px 0;border:0;text-align:left!important}.dt td .btn{margin:2px 6px 2px 0}.dt .mini{align-items:flex-start}}
