@@ -1420,8 +1420,17 @@ ${name} ${phone || ''} ${town || ''}
         const packs = (s.topupPacks || []).filter(x => x.amount <= amount).sort((a, z) => z.amount - a.amount), pk = packs[0];
         const bonus = pk && pk.bonus ? Math.round(amount * pk.bonus / pk.amount) : 0;
         let ref; do { ref = 'TU' + Array.from(h.rand(6), x => REF_CHARS[x % REF_CHARS.length]).join(''); } while (db.topups.some(t => t.ref === ref) || db.orders.some(o => o.ref === ref));
-        const t = { id: newId(), ref, userId: u.id, amount, bonus, status: 'pending', at: iso(now()) };
+        const card = b.method === 'card';
+        if (card && !cardLive(s)) return err(400, 'Card payments aren\u2019t switched on yet – please pay by bank transfer.');
+        const t = { id: newId(), ref, userId: u.id, amount, bonus, status: 'pending', at: iso(now()), method: card ? 'card' : 'bank' };
         db.topups.unshift(t);
+        if (card) {
+          const origin = (s.siteUrl || req.origin || '').replace(/\/+$/, ''), fake = { ref, total: amount, due: amount };
+          try {
+            if (cardProvider(s) === 'cashflows') { const r = await h.cfStart({ order: fake, user: u, origin, cfg: await cfConfig(db) }); t.cf = { jobRef: r.jobRef, payRef: r.payRef, at: iso(now()) }; t.cfJobs = [t.cf]; return ok({ ok: true, ref, redirect: r.redirect }, { status: 201, dirty: true }); }
+            return ok({ ok: true, ref, ...(await h.dnaStart({ order: fake, user: u, origin, cfg: await dnaConfig(db) })) }, { status: 201, dirty: true });
+          } catch (e) { console.warn('Top-up card start failed:', e.message); t.status = 'cancelled'; t.closedAt = iso(now()); return err(502, 'Card payment couldn\u2019t start – please try again or pay by bank transfer.'); }
+        }
         return ok({ ok: true, topup: { id: t.id, ref, amount, bonus, status: 'pending', at: t.at }, bank: bankOf(s) }, { status: 201, dirty: true });
       }
       if ((m = /^\/api\/me\/topup\/([a-f0-9]{16})\/cancel$/.exec(p)) && M === 'POST') {
@@ -1512,6 +1521,8 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/pay/failed' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const tu = (db.topups || []).find(x => x.ref === str(b.ref, 20) && x.userId === u.id);
+        if (tu) { if (tu.status === 'pending' && tu.method === 'card') { const r = tu.cf || tu.cfJobs ? await cfApplyTopup(db, tu) : { state: 'pending' }; if (r.state !== 'paid' && tu.status === 'pending') { tu.status = 'cancelled'; tu.closedAt = iso(now()); } } return ok({ status: tu.status, topup: true, items: [] }, { dirty: true }); }
         const o = db.orders.find(x => x.ref === str(b.ref, 20) && x.userId === u.id); if (!o) return err(404, 'Order not found.');
         if (o.status === 'confirmed') return ok({ status: 'confirmed' });
         const released = o.cardOnly && !(o.card && o.card.verified) ? (failOrder(db, o, 'card-abandoned') || (o.status === 'cancelled' && /^card-/.test(o.cancelReason || ''))) : false;
@@ -1545,18 +1556,43 @@ ${name} ${phone || ''} ${town || ''}
         if (anyFail && !anyPending && !unknown) { mark({ reported: false }); if (o.status === 'pending' && o.cardOnly) failOrder(db, o, 'card-declined'); return { state: 'failed' }; }
         return { state: 'pending' };
       }
+      // ---- top-ups paid by card: credit exactly once, only after a signed lookup / verified callback
+      function tuCredit(db, t, by) {
+        if (t.status !== 'pending') return false; const u = db.users.find(x => x.id === t.userId); if (!u) return false;
+        addCredit(u, t.amount, 'topup', `Top-up ${t.ref}`); if (t.bonus) addCredit(u, t.bonus, 'bonus', `Top-up bonus (${t.ref})`);
+        t.status = 'confirmed'; t.closedAt = iso(now()); t.by = by;
+        pushTo(db, x => x.userId === u.id, { title: '💷 Funds added!', body: `${gbp(t.amount + t.bonus)} credit is in your account${t.bonus ? ` (includes ${gbp(t.bonus)} bonus)` : ''}. Go play!`, url: '/#competitions' });
+        return true;
+      }
+      async function cfApplyTopup(db, t) {
+        const jobs = t.cfJobs && t.cfJobs.length ? t.cfJobs : t.cf ? [t.cf] : []; if (!jobs.length) return { state: 'unknown' };
+        if (t.status === 'confirmed') return { state: 'paid' };
+        const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
+        let paid = null, anyPending = false, anyFail = false, unknown = false;
+        for (const j of jobs) { let r; try { r = await h.cfRetrieve(cfg, j.jobRef, j.payRef); } catch (e) { unknown = true; continue; } j.status = r.status; j.checkedAt = iso(now()); if (/^paid$/i.test(r.status)) { if (!paid) paid = r; } else if (CF_FAIL.test(r.status)) anyFail = true; else anyPending = true; }
+        if (paid) { if (Math.abs(Number(paid.amount) - t.amount / 100) > 0.001) { t.problem = `Cashflows says paid but the amount (${paid.amount}) doesn\u2019t match the top-up`; return { state: 'problem' }; } tuCredit(db, t, 'Cashflows'); return { state: 'paid' }; }
+        if (anyFail && !anyPending && !unknown) { if (t.status === 'pending') { t.status = 'cancelled'; t.closedAt = iso(now()); } return { state: 'failed' }; }
+        return { state: 'pending' };
+      }
       if (p === '/api/pay/cashflows/callback' && M === 'POST') {
+        const jr0 = str(b.paymentJobReference, 40), tu0 = jr0 && (db.topups || []).find(x => (x.cfJobs || (x.cf ? [x.cf] : [])).some(j => j.jobRef === jr0));
+        if (tu0) { const jb = (tu0.cfJobs || [tu0.cf]).find(j => j.jobRef === jr0); if (b.paymentReference && jb && !jb.payRef) jb.payRef = str(b.paymentReference, 40); await cfApplyTopup(db, tu0); return ok({ paymentJobReference: jr0, paymentReference: str(b.paymentReference, 40) }, { dirty: true }); }
         const jr = str(b.paymentJobReference, 40), o = jr && db.orders.find(x => (x.cfJobs || (x.cf ? [x.cf] : [])).some(j => j.jobRef === jr));
         if (o) { const jb = (o.cfJobs || [o.cf]).find(j => j.jobRef === jr); if (b.paymentReference && jb && !jb.payRef) jb.payRef = str(b.paymentReference, 40); await cfApply(db, o); }
         return ok({ paymentJobReference: jr, paymentReference: str(b.paymentReference, 40) }, { dirty: true });
       }
       if (p === '/api/pay/check' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const tu = (db.topups || []).find(x => x.ref === str(b.ref, 20) && x.userId === u.id);
+        if (tu) { const r = tu.cf || tu.cfJobs ? await cfApplyTopup(db, tu) : { state: tu.status === 'confirmed' ? 'paid' : 'pending' }; return ok({ state: r.state, status: tu.status, topup: true, amount: tu.amount, bonus: tu.bonus }, { dirty: true }); }
         const o = db.orders.find(x => x.ref === str(b.ref, 20) && x.userId === u.id); if (!o) return err(404, 'Order not found.');
         const r = await cfApply(db, o); return ok({ state: r.state, status: o.status }, { dirty: true });
       }
       if (p === '/api/pay/dna/callback' && M === 'POST') {
-        const o = db.orders.find(x => x.ref === str(b.invoiceId, 20)); if (!o) return ok({ ok: true });
+        const o = db.orders.find(x => x.ref === str(b.invoiceId, 20));
+        if (!o) { const tu = (db.topups || []).find(x => x.ref === str(b.invoiceId, 20));
+          if (tu && tu.status === 'pending' && h.dnaVerify && await h.dnaVerify(b, { ref: tu.ref, total: tu.amount, due: tu.amount }, await dnaConfig(db))) tuCredit(db, tu, 'DNA Payments');
+          return ok({ ok: true }, { dirty: true }); }
         if (o.status === 'confirmed' && o.card && o.card.verified) return ok({ ok: true }); // already paid – ignore repeats
         const tid = str(b.id, 80), reused = tid && db.orders.some(x => x !== o && x.card && x.card.id === tid && x.card.verified);
         o.card = { reported: !!(b.success === true || b.success === 'true'), at: iso(now()), id: tid, amount: Number(b.amount) || 0, message: str(b.message, 200), code: b.errorCode ?? null };
@@ -2104,9 +2140,7 @@ ${name} ${phone || ''} ${town || ''}
         if (t.status !== 'pending') return err(400, 'That top-up is already ' + t.status + '.');
         const u = db.users.find(x => x.id === t.userId); if (!u) return err(404, 'Customer not found.');
         if (m[2] === 'reject') { t.status = 'rejected'; t.closedAt = iso(now()); log('rejected top-up', `${t.ref} ${gbp(t.amount)}`); return ok({ ok: true }, { dirty: true }); }
-        addCredit(u, t.amount, 'topup', `Top-up ${t.ref}`); if (t.bonus) addCredit(u, t.bonus, 'bonus', `Top-up bonus (${t.ref})`);
-        t.status = 'confirmed'; t.closedAt = iso(now()); t.by = admin.email; log('confirmed top-up', `${t.ref} ${gbp(t.amount)} + ${gbp(t.bonus)} bonus · ${fullName(u)}`);
-        pushTo(db, x => x.userId === u.id, { title: '💷 Funds added!', body: `${gbp(t.amount + t.bonus)} credit is in your account${t.bonus ? ` (includes ${gbp(t.bonus)} bonus)` : ''}. Go play!`, url: '/#competitions' });
+        tuCredit(db, t, admin.email); log('confirmed top-up', `${t.ref} ${gbp(t.amount)} + ${gbp(t.bonus)} bonus · ${fullName(u)}`);
         return ok({ ok: true }, { dirty: true });
       }
       if (p === '/api/admin/topups/settings' && M === 'POST') {

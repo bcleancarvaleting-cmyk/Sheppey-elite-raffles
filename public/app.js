@@ -1545,13 +1545,39 @@ async function checkout(method) {
 function itemCards(items, status) {
   return items.map(i => `<div class="oc ${status}"><a class="oc-img" href="#comp-${i.compId}" style="${img(compImg(i.compId))}"></a><div class="oc-body"><a class="oc-title" href="#comp-${i.compId}">${esc(i.title)}</a><div class="oc-sub">${i.qty} ticket${i.qty > 1 ? 's' : ''}${i.unit ? ' · ' + gbp2(i.amount) : ' · free'}</div><div class="tix ${status}">${i.tickets.map(t => `<span>#${t}</span>`).join('')}</div></div></div>`).join('');
 }
+let tuMethod = null;
+async function topupStart(amount) {
+  const card = (tuMethod || (site.cardPayments ? 'card' : 'bank')) === 'card';
+  const r = await api('/api/me/topup', { amount, method: card ? 'card' : 'bank' });
+  if (r.redirect) { location.href = r.redirect; return true; }
+  if (r.script) { await new Promise((res, rej) => { if (window.DNAPayments) return res(); const sc = document.createElement('script'); sc.src = r.script; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); window.DNAPayments.openPaymentPage(r.paymentData); return true; }
+  toast('Top-up created – pay using the details below 👇'); viewAccount('withdraw'); return false;
+}
+async function viewTopupPaid(ref) {
+  clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['My account', '#account']]); setNav(''); toTop();
+  const stay = () => location.hash === '#paid-' + ref;
+  const draw = (st, head, sub, extra) => { if (stay()) $('#view').innerHTML = `<div class="wrap narrow">${bigHead(head[0], head[1], 'clamp(28px,7vw,48px)')}<div class="paystate ${st}">${payBadge(st)}<b>${sub[0]}</b><small>${sub[1] || ''}</small>${extra || ''}</div></div>`; };
+  draw('wait', ['ADDING', 'FUNDS'], ['Confirming your payment…', 'Please keep this page open – it only takes a few seconds.']);
+  const t0 = Date.now(); let res = null;
+  while (stay() && Date.now() - t0 < 90000) {
+    try { res = await api('/api/pay/check', { ref }); } catch { }
+    if (res && (res.state === 'paid' || res.state === 'failed')) break;
+    await new Promise(x => setTimeout(x, 2500));
+  }
+  if (!stay()) return; await loadMe().catch(() => { });
+  if (res && res.state === 'paid') draw('ok', ['FUNDS', 'ADDED'], [`${gbp2((res.amount || 0) + (res.bonus || 0))} credit added`, res.bonus ? `Includes your ${gbp2(res.bonus)} bonus 🎉` : 'Thanks!'], '<a class="btn lg block" href="#competitions" style="margin-top:14px">Go and play</a><a class="btn ghost block" href="#account-withdraw" style="margin-top:8px">View my balance</a>');
+  else if (res && res.state === 'failed') draw('bad', ['PAYMENT', 'FAILED'], ['Your card payment didn’t go through', 'Nothing has been taken. You can try again.'], '<a class="btn lg block" href="#account-withdraw" style="margin-top:14px">Try again</a>');
+  else draw('wait', ['STILL', 'PROCESSING'], ['We’re still waiting for the bank', 'Your funds will be added automatically as soon as the payment is confirmed – no need to do anything.'], '<a class="btn ghost block" href="#account-withdraw" style="margin-top:14px">Back to my account</a>');
+}
 function topupPanel() {
   const T = site.topup; if (!T) return '';
+  const cm = tuMethod || (site.cardPayments ? 'card' : 'bank');
   const pend = (me.topups || []).filter(t => t.status === 'pending');
   return `<div class="panel tu-panel"><h2 class="d sub-head" style="margin-top:0">➕ Add funds</h2>
-    <p class="muted" style="margin:0 0 10px">Top up your account balance and get a bonus on us. Funds are added as spendable credit once your bank transfer arrives.</p>
+    <p class="muted" style="margin:0 0 10px">Top up your account and get a bonus on us. Funds are added as spendable credit${site.cardPayments ? ' – instantly by card, or once your bank transfer arrives' : ' once your bank transfer arrives'}.</p>
+    ${site.cardPayments ? `<div class="tu-m"><button type="button" class="${cm === 'card' ? 'on' : ''}" data-tum="card">💳 Card / Apple Pay</button><button type="button" class="${cm === 'bank' ? 'on' : ''}" data-tum="bank">🏦 Bank transfer</button></div>` : ''}
     <div class="tu-packs">${(T.packs || []).map(k => `<button type="button" class="tu-pack" data-tu="${k.amount}"><b>${gbp2(k.amount)}</b>${k.bonus ? `<em>+${gbp2(k.bonus)} FREE</em>` : ''}</button>`).join('')}</div>
-    <form id="tuForm" class="form2" style="margin-top:10px"><label>Or choose your own amount (£${Math.round(T.min / 100)}–£${Math.round(T.max / 100).toLocaleString('en-GB')})</label><div class="row2"><div><input id="tuAmt" type="number" min="${T.min / 100}" max="${T.max / 100}" step="1" placeholder="e.g. 20"></div><div><button class="btn block">Add funds</button></div></div><div class="err"></div></form>
+    <form id="tuForm" class="form2" style="margin-top:10px"><label>Or choose your own amount (£${Math.round(T.min / 100)}–£${Math.round(T.max / 100).toLocaleString('en-GB')})</label><div class="row2"><div><input id="tuAmt" type="number" min="${T.min / 100}" max="${T.max / 100}" step="1" placeholder="e.g. 20"></div><div><button class="btn block">${cm === 'card' ? 'Pay by card' : 'Add funds'}</button></div></div><div class="err"></div></form>
     ${pend.map(t => `<div class="tu-pend"><b>⏳ Waiting for your transfer · ${gbp2(t.amount)}${t.bonus ? ` + ${gbp2(t.bonus)} bonus` : ''}</b>${t.bank ? bankPanel(t.bank, t.ref, t.amount) : ''}<p class="muted" style="font-size:12px">Funds are added as soon as we see your payment (usually within a few hours). Use the reference exactly.</p><button type="button" class="btn ghost sm" data-tucancel="${t.id}">Cancel this top-up</button></div>`).join('')}</div>`;
 }
 function bankPanel(bank, ref, total) {
@@ -1907,8 +1933,9 @@ function wireAccount(tab) {
   on('#detForm', async () => { await api('/api/me', { first: $('#dF').value, last: $('#dL').value, phone: $('#dP').value, ...($('#dBd') ? { bday: $('#dBd').value && $('#dBm').value ? `${$('#dBd').value}-${$('#dBm').value}` : '' } : {}), address: { line1: $('#dA1').value, line2: $('#dA2').value, town: $('#dT').value, postcode: $('#dPc').value } }); toast('Details saved'); viewAccount('details'); });
   on('#pwForm', async () => { await api('/api/me/password', { current: $('#pC').value, next: $('#pN').value }); $('#pwForm').reset(); toast('Password updated'); });
   on('#poForm', async () => { await api('/api/me/payout', { name: $('#poN').value, sortCode: $('#poS').value, accountNumber: $('#poA').value, password: $('#poP').value }); toast('Bank details saved securely'); viewAccount('payouts'); });
-  on('#tuForm', async () => { const v = Math.round(parseFloat($('#tuAmt').value) * 100); if (!(v > 0)) throw new Error('Enter an amount.'); await api('/api/me/topup', { amount: v }); toast('Top-up created – pay using the details below 👇'); viewAccount('withdraw'); });
-  $$('[data-tu]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api('/api/me/topup', { amount: +b.dataset.tu }); toast('Top-up created – pay using the details below 👇'); viewAccount('withdraw'); } catch (e) { toast(e.message, true); b.disabled = false; } });
+  on('#tuForm', async () => { const v = Math.round(parseFloat($('#tuAmt').value) * 100); if (!(v > 0)) throw new Error('Enter an amount.'); await topupStart(v); });
+  $$('[data-tum]').forEach(b => b.onclick = () => { tuMethod = b.dataset.tum; viewAccount('withdraw'); });
+  $$('[data-tu]').forEach(b => b.onclick = async () => { b.disabled = true; try { await topupStart(+b.dataset.tu); } catch (e) { toast(e.message, true); b.disabled = false; } });
   $$('[data-tucancel]').forEach(b => b.onclick = async () => { if (!confirm('Cancel this top-up?')) return; try { await api('/api/me/topup/' + b.dataset.tucancel + '/cancel', {}); toast('Cancelled'); viewAccount('withdraw'); } catch (e) { toast(e.message, true); } });
   on('#wdForm', async () => { await api('/api/me/withdraw', { amount: Math.round(parseFloat($('#wdAmt').value) * 100) }); toast('Withdrawal requested 💷'); viewAccount('withdraw'); });
   on('#limForm', async () => { const v = k => Math.round((parseFloat($('#lim-' + k).value) || 0) * 100); const r = await api('/api/me/safe', { limits: { day: v('day'), week: v('week'), month: v('month') } }); toast(r.pending ? 'Saved – higher limits start in 24 hours' : 'Limits saved'); viewAccount('safe'); });
@@ -2189,6 +2216,8 @@ async function route() {
   if (h === 'winners') return viewWinners();
   if (h === 'ideas') return viewIdeas();
   if (h === 'games') return viewGames();
+  if ((m = /^paid-(TU[A-Z0-9]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewTopupPaid(m[1]); }
+  if ((m = /^payfail-(TU[A-Z0-9]+)$/.exec(h))) { api('/api/pay/failed', { ref: m[1] }).catch(() => { }); toast('Your card payment didn’t go through – nothing was taken', true); location.hash = 'account-withdraw'; return; }
   if ((m = /^paid-([A-Z0-9-]+)$/.exec(h))) { if (!me) await loadMe().catch(() => { }); return viewPayProcessing(m[1]); }
   if ((m = /^payfail-([A-Z0-9-]+)$/.exec(h))) return viewPayFail(m[1]);
   if ((m = /^(paid|payfail)-([A-Z0-9-]+)$/.exec(h))) { history.replaceState(null, '', '#account-tickets'); toast(m[1] === 'paid' ? 'Thanks – we\u2019re confirming your card payment' : 'Card payment didn\u2019t go through – you can still pay by bank transfer', m[1] !== 'paid'); return viewAccount('tickets'); }
