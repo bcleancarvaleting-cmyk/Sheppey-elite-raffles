@@ -2034,6 +2034,7 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (p === '/api/admin/boosts' && M === 'GET') {
         return ok(db.comps.filter(c => (c.instant || []).length && !['drawn', 'hidden'].includes(c.status) || (c.instant || []).some(P => bOn(P))).map(c => ({ compId: c.id, title: c.title, image: c.image, status: c.status, game: iwGameOf(c),
+          iw: (c.iwTickets || []).map(x => [x.ticket, x.i, x.won ? 1 : 0, tOn(x) ? 1 : 0]),
           tickets: (c.iwTickets || []).filter(x => tOn(x)).map(x => ({ ticket: x.ticket, i: x.i, was: c.instant[x.i].prize, prize: x.boost.prize, cash: x.boost.cash || 0, until: x.boost.until || null, won: !!x.won })),
           prizes: c.instant.map((P, i) => ({ i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, value: P.value || 0, credit: !!P.credit, count: P.count, won: (c.iwTickets || []).filter(x => x.i === i && x.won).length,
             boost: bOn(P) ? { until: P.boost.until || null, prize: P.boost.prize, cash: P.boost.cash || 0, value: P.boost.value || 0, icon: P.boost.icon || '', at: P.boost.at } : null })) })));
