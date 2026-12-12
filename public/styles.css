@@ -3066,3 +3066,4 @@ body.stream .recentbar{display:none!important}
 @media(prefers-reduced-motion:reduce){.ccard .boost-bar .bb-track,.ccard .boost-bar::after,.ccard .boost-bar .bb-fl{animation:none}}
 @media(max-width:700px){.ccard .boost-bar{height:28px;padding:0}.ccard .boost-bar .bb-s{font-size:11px}.ccard .boost-bar .bb-s b{display:inline}.ccard .boost-bar .bst-cd{font-size:10px;padding:3px 5px}}
 @media(max-width:700px){.ccard .boost-bar .bb-fl{display:none}.ccard .boost-bar .bb-win{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}}
+@media(max-width:560px){.ctags .ct.sm{font-size:8.5px;letter-spacing:0;padding:0 3px;gap:2px}.ctags .ct.sm.ty-instant{font-size:8.5px}}
