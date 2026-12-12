@@ -60,10 +60,10 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['iwwins', '⚡', 'Instant winners'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { analytics: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['iwwins', '⚡', 'Instant winners'], ['boost', '🔥', 'Boost instant wins'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { analytics: 'money', boost: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
-const NAV_GROUPS = [['Overview', ['dashboard', 'analytics']], ['Sales', ['orders', 'comps', 'draws', 'iwwins', 'choices', 'flash', 'jackpot', 'promos']], ['Customers', ['customers', 'board', 'inbox', 'chat', 'import']], ['Money', ['payouts', 'donations']],
+const NAV_GROUPS = [['Overview', ['dashboard', 'analytics']], ['Sales', ['orders', 'comps', 'draws', 'iwwins', 'boost', 'choices', 'flash', 'jackpot', 'promos']], ['Customers', ['customers', 'board', 'inbox', 'chat', 'import']], ['Money', ['payouts', 'donations']],
   ['Marketing', ['marketing', 'emails', 'app', 'social', 'ideas']], ['Site', ['games', 'hold', 'site-settings', 'security']]];
 const navOpen = new Set(['Overview', 'Sales']);
 function shell(active, pending, D) {
@@ -116,6 +116,7 @@ async function route() {
     if (h === 'emails') return await vEmails();
     if (h === 'payouts') return await vPayouts();
     if (h === 'iwwins') return await vIwWins();
+    if ((m = /^boost(?:-([a-f0-9]{16}))?$/.exec(h))) return await vBoosts(m[1]);
     if (h === 'analytics') return await vAnalytics();
     if (h === 'choices') return await vChoices();
     if (h === 'ideas') return await vIdeas();
@@ -1257,6 +1258,29 @@ async function vChoices() {
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Prize choices</h1></div><div class="card"><h3>⏳ Waiting for the winner to choose <span class="muted" style="font-size:13px">${pend.length}</span></h3>${pend.length ? pend.map(row).join('') : '<p class="muted">Nobody is waiting – every winner has chosen.</p>'}</div><div class="card" style="margin-top:14px"><h3>Chosen</h3>${L.filter(x => x.state !== 'pending').map(row).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
 }
 // ================= INSTANT WINNERS =================
+async function vBoosts(only) {
+  const L = await api('/api/admin/boosts'), pnc = v => Math.round((parseFloat(String(v).replace(/[£,\s]/g, '')) || 0) * 100);
+  const show = only ? L.filter(c => c.compId === only) : L, nOn = L.reduce((a, c) => a + c.prizes.filter(P => P.boost).length, 0);
+  const worth = P => P.cash || P.value || 0;
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">🔥 Boost instant wins</h1><div class="muted">${nOn} boost${nOn === 1 ? '' : 's'} running${only ? ' · <a href="#boost">show all competitions</a>' : ''}</div></div>
+  <div class="card"><p class="muted" style="margin:0">Pick a prize and give it a bigger value, e.g. <b>£10 Cash</b> → <b>£100 Cash</b>. Customers see the old prize crossed out and the new one glowing. The winning ticket numbers don't change, so the draw stays fair, and anyone who wins gets the boosted prize while it's on. Prizes already won keep what they won.</p></div>
+  ${show.length ? show.map(c => `<div class="card bst-c"><h3>${esc(c.title)} <small class="muted">· ${esc(c.status)}</small> <a href="#comp-edit-${c.compId}" class="muted" style="font-size:13px">Edit competition →</a></h3>
+    ${c.prizes.map(P => { const left = P.count - P.won; return `<div class="bst-row ${P.boost ? 'on' : ''}" data-c="${c.compId}" data-i="${P.i}">
+      <div class="bst-top"><div class="bst-name">${P.icon ? esc(P.icon) + ' ' : ''}${P.boost ? `<s class="bst-was">${esc(P.prize)}</s> <b class="bst-now">${esc(P.boost.prize)}</b> <em class="bst-tag">🔥 BOOSTED</em>` : `<b>${esc(P.prize)}</b>`}<small class="muted"> · ${left}/${P.count} left${worth(P) ? ' · ' + gbp(worth(P)) : ''}</small></div>
+        <div>${P.boost ? '<button class="btn sm ghost" data-bend>End boost</button> ' : ''}<button class="btn sm" data-bopen>${P.boost ? 'Change' : '🔥 Boost'}</button></div></div>
+      <div class="bst-form" hidden><label>New prize name<input data-bp placeholder="e.g. £100 Cash" value="${esc(P.boost ? P.boost.prize : '')}"></label>
+        <label>Cash amount £<input data-bc inputmode="decimal" placeholder="${P.cash ? 'e.g. 100' : 'optional'}" value="${P.boost && P.boost.cash ? P.boost.cash / 100 : ''}"></label>
+        <label>Worth £ <small class="muted">(non-cash)</small><input data-bv inputmode="decimal" placeholder="optional" value="${P.boost && P.boost.value ? P.boost.value / 100 : ''}"></label>
+        <label>Emoji<input data-bi maxlength="4" placeholder="${esc(P.icon || '💰')}" value="${esc(P.boost ? P.boost.icon : '')}" style="max-width:80px"></label>
+        <button class="btn sm" data-bgo>Start boost</button></div></div>`; }).join('')}</div>`).join('') : '<div class="card muted">No competitions with instant wins yet.</div>'}`;
+  $$('.bst-row').forEach(r => {
+    const post = (b, msg) => api('/api/admin/comps/' + r.dataset.c + '/boost', { i: +r.dataset.i, ...b }).then(() => { toast(msg); vBoosts(only); }).catch(e => toast(e.message, true));
+    r.querySelector('[data-bopen]').onclick = () => { const f = r.querySelector('.bst-form'); f.hidden = !f.hidden; };
+    const e = r.querySelector('[data-bend]'); if (e) e.onclick = () => post({ on: false }, 'Boost ended');
+    r.querySelector('[data-bgo]').onclick = () => { const c = pnc(r.querySelector('[data-bc]').value), v = pnc(r.querySelector('[data-bv]').value);
+      post({ prize: r.querySelector('[data-bp]').value, cash: c, value: v, icon: r.querySelector('[data-bi]').value.trim() }, '🔥 Boost is live'); };
+  });
+}
 async function vIwWins() {
   const L = await api('/api/admin/instant-winners');
   const ST = { topay: ['💷 To pay out', 'topay'], paid: ['✅ Paid out', 'paid'], auto: ['⚡ Paid automatically', 'auto'], waiting: ['⏳ Not revealed yet', 'wait'], choose: ['🤔 Choosing prize', 'wait'] };

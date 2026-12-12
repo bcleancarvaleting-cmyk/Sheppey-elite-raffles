@@ -185,6 +185,7 @@ function tickCds() {
 }
 setInterval(tickCds, 1000);
 // one-line instant-win summary: count | total value
+const bstName = P => P.was ? `<s class="bst-was">${esc(P.was)}</s> <b class="bst-now">${esc(P.prize)}</b>` : esc(P.prize);
 const iwValue = P => P.cash || P.value || (m => m ? Math.round(parseFloat(m[1].replace(/,/g, '')) * 100) : 0)(/£\s*([\d,]+(?:\.\d+)?)/.exec(P.prize || ''));
 function iwLine(list, opts = {}) {
   const L = (list || []).filter(P => P.count > 0); if (!L.length) return '';
@@ -257,7 +258,7 @@ function iwSection(I) {
   const myP = I.myPlays || 0;
   return `<section class="iw-sec open" id="iwSec">${myP ? `<a class="plays-cta" href="#play-${I.compId}"><span class="pc-ic">🎮</span><span><b>${myP} play${myP > 1 ? 's' : ''} waiting</b><small>Reveal your tickets${I.game && I.game !== 'none' ? ' – ' + ({ plinko: 'Plinko', wheel: 'Spin the Wheel', scratch: 'Scratchcards', slots: 'Slots', pinata: 'Smash the Piñata', penalty: 'Penalty Shoot-out', bingo: 'Bingo', boxes: 'Mystery Boxes', balloons: 'Balloon Pop', cards: 'Match 3 Cards', dice: 'Dice Roll', coin: 'Coin Flip', battle: 'Battleships', dropper: 'Coin Dropper' }[I.game] || '') : ''}</small></span><span class="btn sm">Play</span></a>` : ''}<button type="button" class="iw-sh" data-iwh aria-label="Show or hide instant wins"><span class="iw-st">⚡ Instant Wins</span><small>${left} of ${total} left</small><em class="iw-car">▾</em></button>
     <div class="iw-body">${I.prizes.map((P, i) => { const tk = P.tickets || [];
-      return `<div class="iwp ${P.count - P.won ? '' : 'gone'}"><button type="button" class="iwp-h" data-iwp="${i}" aria-expanded="false"><span class="iwp-n">${esc(P.prize)}${iwValue(P) ? `<small>${gbp(iwValue(P))} each</small>` : ''}</span><span class="iwp-c"><b>${P.count - P.won}</b>/${P.count} left</span><em class="iw-car">▾</em><i style="width:${(P.count - P.won) / P.count * 100}%"></i></button>
+      return `<div class="iwp ${P.count - P.won ? '' : 'gone'}"><button type="button" class="iwp-h" data-iwp="${i}" aria-expanded="false"><span class="iwp-n">${bstName(P)}${P.was ? '<em class="bst-tag">🔥 BOOSTED</em>' : ''}${iwValue(P) ? `<small>${P.wasValue ? `<s class="bst-was">${gbp(P.wasValue)}</s> ` : ''}${gbp(iwValue(P))} each</small>` : ''}</span><span class="iwp-c"><b>${P.count - P.won}</b>/${P.count} left</span><em class="iw-car">▾</em><i style="width:${(P.count - P.won) / P.count * 100}%"></i></button>
         <div class="iwp-t">${tk.length ? tk.map(x => `<span class="iwt ${x.won ? 'won' : ''}"><b>#${x.t}</b>${x.won ? `<small>${esc(x.won.name)}${x.won.town ? ' · ' + esc(x.won.town) : ''}</small>` : '<small>To be won</small>'}</span>`).join('') : '<span class="muted">Winning numbers are shown when the competition starts.</span>'}</div></div>`; }).join('')}
       </div></section>`;
 }
@@ -281,7 +282,7 @@ function card(c) {
         sty = (c.autoDrawStyles || []).length === 1 ? ({ plinko: 'Plinko', slots: 'Slots', lms: 'Last Man' }[c.autoDrawStyles[0]] || '') : '',
         draw = game ? chip('ty ty-game', '🎮 Live game', '🎮 Game') : c.autoDraw ? chip('ty ty-auto', '🤖 Auto draw', '🤖 Auto') : chip('ty ty-draw', '🎥 Live draw', '🎥 Live'),
         rest = [[free, chip('ty ty-free', '🎁 Free', '🎁 Free'), ''], [c.appOnly, chip('app', '📱 App only', '📱 App'), 'App only'], [c.eligibility === 'kent', chip('kent', '📍 Kent only', '📍 Kent'), 'Kent only'], [c.membersOnly, chip('club', '👑 Members only', '👑 Club'), 'Members only']].filter(x => x[0]),
-        prim = [hasIw ? chip('ty ty-instant', '⚡ Instant', '⚡ Instant') : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
+        prim = [hasIw ? ((c.instant || []).some(P => P.was && P.count > (P.won || 0)) ? chip('ty ty-instant ty-boost', '🔥 Boosted', '🔥 Boosted') : chip('ty ty-instant', '⚡ Instant', '⚡ Instant')) : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
         sub = [hasIw ? (GN[c.iwGame] ? `${n.toLocaleString()} instant · ${GN[c.iwGame]}` : `${n.toLocaleString()} instant win${n > 1 ? 's' : ''}`) : sty ? sty + ' draw' : '', ...rest.slice(room).map(x => x[2]).filter(Boolean),
           (c.prizes || []).length > 1 && c.status !== 'drawn' ? `${c.prizes.length} winners` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `🍀 ${c.refundCount} money back` : ''].filter(Boolean);
         return `<div class="ctags"><div class="cmr n${chips.length}">${chips.join('')}</div></div>`; })()}

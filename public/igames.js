@@ -393,7 +393,7 @@
       <div class="sl-body"><div class="sl-win"><span class="sl-arw l"></span><div class="sl-reels">${[0, 1, 2].map(() => '<div class="sl-reel"><div class="sl-strip"></div><i class="sl-glass"></i></div>').join('')}</div><span class="sl-arw r"></span><i class="sl-pay"></i></div>
         <div class="sl-lever" role="button" tabindex="0" aria-label="Pull the lever to spin"><i class="sl-slot"></i><i class="sl-arm"><b></b></i></div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="sl-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="sl-wn">£0</b></div></div>
-      ${prizeSyms.length ? `<div class="sl-table">${prizeSyms.map(s => `<span>${iconHTML(s.v)}${iconHTML(s.v)}${iconHTML(s.v)}<b>${esc(s.p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
+      ${prizeSyms.length ? `<div class="sl-table">${prizeSyms.map(s => `<span>${iconHTML(s.v)}${iconHTML(s.v)}${iconHTML(s.v)}<b${s.p.was ? ' class="bst-now"' : ''}>${s.p.was ? `<s class="bst-was">${esc(s.p.was)}</s> ` : ''}${esc(s.p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
     const reels = [...cab.querySelectorAll('.sl-reel')], strips = reels.map(r => r.querySelector('.sl-strip')), lever = cab.querySelector('.sl-lever'), tk = cab.querySelector('.sl-tk'), wn = cab.querySelector('.sl-wn');
     const CELL = () => reels[0].clientHeight / 3, cell = s => `<div class="sl-cell">${iconHTML(s.v)}</div>`, rndSym = () => pick(pool);
     const vis = strips.map(() => [rndSym(), rndSym(), rndSym()]); strips.forEach((s, k) => { s.innerHTML = vis[k].map(cell).join(''); });
@@ -580,7 +580,7 @@
     const cab = put(host, `<div class="sl-cab ign-cab">${head}
       <div class="ign-mw"><div class="ign-msg">${hint}</div></div><div class="ign-felt"><i class="ign-spot"></i><i class="ign-sweep a"></i><i class="ign-sweep b"></i><i class="ign-dust"></i><i class="ign-orn tl">✦</i><i class="ign-orn tr">✦</i><i class="ign-orn bl">✦</i><i class="ign-orn br">✦</i><div class="ign-play">${playHTML}</div></div>
       <div class="sl-panel"><div class="sl-led"><small>TICKET</small><b class="ign-tk">– – –</b></div><div class="sl-led w"><small>WIN</small><b class="ign-wn">£0</b></div></div>
-      ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b>${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
+      ${prizes.length ? `<div class="sl-table">${prizes.map(p => `<span>${iconHTML(p.icon)}<b${p.was ? ' class="bst-now"' : ''}>${p.was ? `<s class="bst-was">${esc(p.was)}</s> ` : ''}${esc(p.prize)}</b></span>`).join('')}</div>` : ''}</div>`);
     const tk = cab.querySelector('.ign-tk'), wn = cab.querySelector('.ign-wn');
     return { cab, play: cab.querySelector('.ign-play'), msg: cab.querySelector('.ign-msg'),
       start(r) { tk.textContent = '#' + r.ticket; wn.textContent = '£0'; cab.classList.remove('won'); },

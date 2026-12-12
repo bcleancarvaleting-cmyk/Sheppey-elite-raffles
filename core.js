@@ -279,7 +279,7 @@
       return { id: c.id, title: c.title, description: c.description, image: c.image, category: c.category, type: c.type,
         price: c.price, cashAlt: c.cashAlt, totalTickets: c.totalTickets, maxPerPerson: c.maxPerPerson, quickAdd: c.quickAdd,
         endsAt: c.endsAt, autoDrawMin: c.autoDrawMin ?? 15, autoDrawStyles: c.autoDrawStyles || ['plinko'], autoDraw: autoOn(c) && !(c.gameMode && c.gameMode !== 'standard') ? { min: c.autoDrawMin ?? 15, paused: !!c.autoDrawPaused, note: c.autoDrawNote || '', at: ['soldout', 'ended', 'drawing'].includes(c.status) && !c.autoDrawPaused ? (c.autoDrawAt || (autoWhen(c) ? iso(autoWhen(c)) : null)) : null } : null, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
-        bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: c.type !== 'free' && hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((P, i) => ({ prize: P.prize, icon: P.icon || '', credit: !!P.credit, count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
+        bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwFrozen: c.type !== 'free' && hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((B, i) => { const P = effP(B); return { prize: P.prize, icon: P.icon || '', credit: !!P.credit, ...boostInfo(B), count: P.count, cash: P.cash || 0, value: P.value || 0, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length }; }), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, prizeCost: c.prizeCost || 0, otherCost: c.otherCost || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
         appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, refundCount: c.refundCount || 0, refundPay: c.refundPay === 'cash' ? 'cash' : 'credit', refunds: (c.refunds || []).map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
         auto: !!c.auto, eliteWeek: c.eliteWeek || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
@@ -896,7 +896,7 @@ ${name} ${phone || ''} ${town || ''}
       return {
         revenue: { total: sum(conf), today: sum(conf.filter(o => confirmedAt(o) >= today)), week: sum(conf.filter(o => confirmedAt(o) >= t - 7 * DAY)), month: sum(conf.filter(o => confirmedAt(o) >= t - 30 * DAY)) },
         pending: { count: db.orders.filter(o => o.status === 'pending').length, value: sum(db.orders.filter(o => o.status === 'pending')) },
-        todo: { iwToPay: db.comps.reduce((a, c) => a + (c.iwTickets || []).filter(x => x.won && !x.won.pending && !x.won.paidOut && x.won.choice !== 'pending' && !(x.won.choice === 'cash' || x.won.choice === 'tickets') && (!c.instant[x.i].cash || !x.won.userId || c.instant[x.i].choose)).length, 0), withdrawals: db.withdrawals.filter(w => w.status === 'pending').length, withdrawValue: db.withdrawals.filter(w => w.status === 'pending').reduce((a, w) => a + w.amount, 0), ids: db.users.filter(u => u.idStatus === 'pending').length, cardReported: db.orders.filter(o => o.status === 'pending' && o.card?.reported).length },
+        todo: { iwToPay: db.comps.reduce((a, c) => a + (c.iwTickets || []).filter(x => x.won && !x.won.pending && !x.won.paidOut && x.won.choice !== 'pending' && !(x.won.choice === 'cash' || x.won.choice === 'tickets') && (!wonP(c, x).cash || !x.won.userId || wonP(c, x).choose)).length, 0), withdrawals: db.withdrawals.filter(w => w.status === 'pending').length, withdrawValue: db.withdrawals.filter(w => w.status === 'pending').reduce((a, w) => a + w.amount, 0), ids: db.users.filter(u => u.idStatus === 'pending').length, cardReported: db.orders.filter(o => o.status === 'pending' && o.card?.reported).length },
         app: { installs: db.installs.length, push: db.pushSubs.length }, live: !!(db.live && db.live.on),
         visitors: (() => { const D = (db.stats && db.stats.days[ukDay(t)]) || { u: 0, v: 0 }, Y = (db.stats && db.stats.days[ukDay(t - DAY)]) || { u: 0 }; return { today: D.u, views: D.v, yesterday: Y.u, online: onlineNow() }; })(),
         salesToday: todaySeries[nowHour] || 0, salesSameTimeLastWeek: sameTimeLastWeek,
@@ -1168,7 +1168,7 @@ ${name} ${phone || ''} ${town || ''}
         const list = []; let value = 0;
         for (const c of db.comps) for (const w of shownWinners(c)) { const v = winValue(c, w); value += v; list.push({ compId: c.id, title: c.title, image: c.image, photo: c.winnerPhoto || '', quote: c.winnerQuote || '', video: c.videoUrl || '', proof: (c.proofs || []).length > 0, kind: (w.show && ['slots', 'lms', 'plinko'].includes(w.show.kind) && w.show.kind) || 'plinko', total: c.totalTickets || 0, digits: (w.show && w.show.digits) || String(c.totalTickets || w.ticket).length, seed: (w.show && w.show.seed) || (w.ticket * 7919 + 13), field: (w.show && w.show.field) || null, auto: w.by === 'Auto draw', prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, at: w.at, value: v }); }
         list.sort((a, b) => b.at.localeCompare(a.at));
-        return ok({ list: list.slice(0, 60), map: list.slice(0, 3000).map(w => ({ compId: w.compId, name: w.name, town: w.town, prize: w.prize })), totals: { prizes: list.length, value, instant: db.comps.reduce((n, c) => n + (c.iwTickets || []).filter(wonShown).length, 0) }, instant: db.comps.flatMap(c => (c.iwTickets || []).filter(wonShown).map(x => ({ compId: c.id, title: c.title, image: c.image, prize: c.instant[x.i].prize, ticket: x.ticket, name: x.won.name, town: x.won.town, icon: c.instant[x.i].icon || '', at: x.won.at }))).sort((a, z) => z.at.localeCompare(a.at)).slice(0, 30) });
+        return ok({ list: list.slice(0, 60), map: list.slice(0, 3000).map(w => ({ compId: w.compId, name: w.name, town: w.town, prize: w.prize })), totals: { prizes: list.length, value, instant: db.comps.reduce((n, c) => n + (c.iwTickets || []).filter(wonShown).length, 0) }, instant: db.comps.flatMap(c => (c.iwTickets || []).filter(wonShown).map(x => ({ compId: c.id, title: c.title, image: c.image, prize: wonP(c, x).prize, ticket: x.ticket, name: x.won.name, town: x.won.town, icon: wonP(c, x).icon || '', at: x.won.at }))).sort((a, z) => z.at.localeCompare(a.at)).slice(0, 30) });
       }
 
       // ---------------- customer auth ----------------
@@ -1263,7 +1263,7 @@ ${name} ${phone || ''} ${town || ''}
         const orders = db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(orderView);
         const wins = [];
         for (const c of db.comps) for (const w of shownWinners(c)) if (w.userId === u.id) wins.push({ compId: c.id, title: c.title, image: c.image, prize: w.prize, ticket: w.ticket, at: w.at });
-        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = c.instant[x.i], tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true,
+        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = wonP(c, x), tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true,
           choice: x.won.choice ? { state: x.won.choice, cash: P.cash || 0, qty: P.choose ? P.choose.qty : 0, ticketsIn: tc ? tc.title : '' } : null }); }
         wins.sort((a, z) => String(z.at).localeCompare(String(a.at)));
         const sf = applyPendingLimits(u); ensureWallet(u);
@@ -1351,8 +1351,8 @@ ${name} ${phone || ''} ${town || ''}
         for (const c of db.comps) { if (iwGameOf(c) === 'none' || !(c.iwTickets || []).length) continue;
           const mine = []; for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) if (it.compId === c.id) mine.push(...it.tickets);
           if (!mine.length) continue; const played = new Set(c.iwPlayed || []), left = mine.filter(t => !played.has(t)).sort((a, z) => a - z);
-          const wins = c.iwTickets.filter(x => x.won && x.won.userId === u.id && played.has(x.ticket)).map(x => ({ ticket: x.ticket, i: x.i, prize: c.instant[x.i].prize }));
-          out.push({ compId: c.id, title: c.title, image: c.image, game: iwGameOf(c), theme: themeFor(s, c), prizes: c.instant.map((P, i) => ({ i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, value: P.value || 0, credit: !!P.credit, count: P.count, left: P.count - c.iwTickets.filter(x => x.i === i && wonShown(x)).length })), tickets: left, played: mine.length - left.length, total: mine.length, wins }); }
+          const wins = c.iwTickets.filter(x => x.won && x.won.userId === u.id && played.has(x.ticket)).map(x => ({ ticket: x.ticket, i: x.i, prize: wonP(c, x).prize }));
+          out.push({ compId: c.id, title: c.title, image: c.image, game: iwGameOf(c), theme: themeFor(s, c), prizes: c.instant.map((B, i) => { const P = effP(B); return { i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, value: P.value || 0, credit: !!P.credit, ...boostInfo(B), count: P.count, left: P.count - c.iwTickets.filter(x => x.i === i && wonShown(x)).length }; }), tickets: left, played: mine.length - left.length, total: mine.length, wins }); }
         out.sort((a, z) => z.tickets.length - a.tickets.length);
         return ok({ comps: out, total: out.reduce((a, c) => a + c.tickets.length, 0) });
       }
@@ -1365,7 +1365,7 @@ ${name} ${phone || ''} ${town || ''}
         if (!want.length) return err(400, 'No plays left for this competition.');
         const quiet = want.length > 1, got = [];
         const results = want.map(t => { c.iwPlayed.push(t); const x = c.iwTickets.find(z => z.ticket === t && z.won && z.won.userId === u.id);
-          if (!x) return { ticket: t, win: null }; if (x.won.pending) { payInstant(db, c, x, false, quiet); got.push(x); } const P = c.instant[x.i]; return { ticket: t, win: { i: x.i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit } }; });
+          if (!x) return { ticket: t, win: null }; if (x.won.pending) { payInstant(db, c, x, false, quiet); got.push(x); } const P = wonP(c, x); return { ticket: t, win: { i: x.i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit } }; });
         if (quiet) iwSummary(db, c, u, got, false);
         return ok({ results, left: [...mine].filter(t => !c.iwPlayed.includes(t)).length }, { dirty: true });
       }
@@ -1690,10 +1690,11 @@ ${name} ${phone || ''} ${town || ''}
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
         if (/^\/api\/admin\/import/.test(p) && !P.staff) return no('Only the owner can import customers.');
         if (!P.money) {
-          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics)/.test(p)) return no();
+          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics|boosts)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
           if (/^\/api\/admin\/users\/[a-f0-9]{16}\/(credit|iddoc|identity|payout)/.test(p)) return no();
           if (/\/donation$/.test(p)) return no();
+          if (/\/boost$/.test(p)) return no();
           if (/^\/api\/admin\/(orders|statement)/.test(p) && !P.orders) return no();
           if (p === '/api/admin/export/summary') return no();
           if (/^\/api\/admin\/board\/award/.test(p)) return no('Only the owner or an admin can award the prize.');
@@ -2031,10 +2032,25 @@ ${name} ${phone || ''} ${town || ''}
         else if (['live', 'hidden', 'running', 'done'].includes(b.status)) i.status = b.status;
         return ok({ ok: true }, { dirty: true });
       }
+      if (p === '/api/admin/boosts' && M === 'GET') {
+        return ok(db.comps.filter(c => (c.instant || []).length && !['drawn', 'hidden'].includes(c.status) || (c.instant || []).some(P => P.boost && P.boost.on)).map(c => ({ compId: c.id, title: c.title, image: c.image, status: c.status, game: iwGameOf(c),
+          prizes: c.instant.map((P, i) => ({ i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, value: P.value || 0, credit: !!P.credit, count: P.count, won: (c.iwTickets || []).filter(x => x.i === i && x.won).length,
+            boost: P.boost && P.boost.on ? { prize: P.boost.prize, cash: P.boost.cash || 0, value: P.boost.value || 0, icon: P.boost.icon || '', at: P.boost.at } : null })) })));
+      }
+      if ((m = /^\/api\/admin\/comps\/([a-f0-9]{16})\/boost$/.exec(p)) && M === 'POST') {
+        const c = db.comps.find(x => x.id === m[1]); if (!c) return err(404, 'Competition not found.');
+        const i = int(b.i), P = c.instant && c.instant[i]; if (!P) return err(404, 'Prize not found.');
+        if (b.on === false) { if (P.boost) { delete P.boost; log('ended instant win boost', `${c.title} · ${P.prize}`); } return ok({ ok: true }, { dirty: true }); }
+        const cash = Math.max(0, Math.min(10000000, int(b.cash) || 0)), value = cash ? 0 : Math.max(0, Math.min(10000000, int(b.value) || 0)), prize = str(b.prize, 80).trim() || (cash ? gbp(cash) + (P.credit ? ' credit' : ' cash') : '');
+        if (!prize) return err(400, 'Type the boosted prize, e.g. £100 Cash.');
+        if (!cash && !value && P.cash) return err(400, 'Add the boosted cash amount.');
+        P.boost = { on: true, prize, cash, value, icon: b.icon ? iwIcon(b.icon) : '', credit: P.credit ? true : undefined, at: iso(now()), by: admin.email };
+        log('boosted instant win', `${c.title} · ${P.prize} → ${prize}`); return ok({ ok: true }, { dirty: true });
+      }
       if (p === '/api/admin/instant-winners' && M === 'GET') {
         const out = [];
         for (const c of db.comps) for (const x of c.iwTickets || []) { if (!x.won) continue;
-          const P = c.instant[x.i], u = x.won.userId && db.users.find(z => z.id === x.won.userId), ch = x.won.choice || '', paid = x.won.paidOut || null;
+          const P = wonP(c, x), u = x.won.userId && db.users.find(z => z.id === x.won.userId), ch = x.won.choice || '', paid = x.won.paidOut || null;
           // does the prize reach the winner by itself (cash / credit on their balance, or free tickets) or do we have to pay it?
           let state, how;
           if (x.won.pending) { state = 'waiting'; how = 'Waiting for the winner to play their ticket (revealed automatically after 24 h)'; }
@@ -2053,13 +2069,13 @@ ${name} ${phone || ''} ${town || ''}
         const c = db.comps.find(x => x.id === m[1]), x = c && (c.iwTickets || []).find(z => z.ticket === +m[2]);
         if (!x || !x.won) return err(404, 'Instant win not found.');
         if (b.paid === false) { delete x.won.paidOut; log('unmarked instant prize paid', `${c.title} #${x.ticket}`); }
-        else { x.won.paidOut = { at: iso(now()), by: admin.email, note: str(b.note, 200) }; log('marked instant prize paid', `${c.title} #${x.ticket} · ${c.instant[x.i].prize}`); }
+        else { x.won.paidOut = { at: iso(now()), by: admin.email, note: str(b.note, 200) }; log('marked instant prize paid', `${c.title} #${x.ticket} · ${wonP(c, x).prize}`); }
         return ok({ ok: true });
       }
       if (p === '/api/admin/choices' && M === 'GET') {
         const out = [];
         for (const c of db.comps) for (const x of c.iwTickets || []) { if (!x.won || !x.won.choice || x.won.pending) continue;
-          const P = c.instant[x.i], u = x.won.userId && db.users.find(z => z.id === x.won.userId);
+          const P = wonP(c, x), u = x.won.userId && db.users.find(z => z.id === x.won.userId);
           out.push({ state: x.won.choice, comp: c.title, compId: c.id, prize: P.prize, ticket: x.ticket, cash: P.cash || 0, qty: P.choose ? P.choose.qty : 0, name: u ? fullName(u) : x.won.name, email: u ? u.email : '', at: x.won.at }); }
         out.sort((a, z) => (a.state === 'pending' ? 0 : 1) - (z.state === 'pending' ? 0 : 1) || String(z.at).localeCompare(String(a.at)));
         return ok(out.slice(0, 200));
@@ -3065,6 +3081,11 @@ ${name} ${phone || ''} ${town || ''}
     const CARD_HOLD = 10 * 60 * 1000; // card orders are held for 10 minutes, then the tickets go back on sale
     const IW_GAMES = ['none', 'plinko', 'wheel', 'scratch', 'slots', 'pinata', 'penalty', 'bingo', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper'];
     const wonShown = x => !!(x.won && !x.won.pending);
+    // Boosted instant prize: the sealed prize list (and its public hash) never changes – a boost is an overlay that decides what is shown and paid from now on.
+    const effP = P => P && P.boost && P.boost.on ? { ...P, prize: P.boost.prize, cash: P.boost.cash, value: P.boost.value, icon: P.boost.icon || P.icon, credit: P.boost.credit === undefined ? P.credit : !!P.boost.credit } : P;
+    const wonP = (c, x) => { const B = c.instant[x.i]; return x.won && x.won.snap ? { ...B, ...x.won.snap } : (x.won && x.won.pending ? effP(B) : B); };
+    const snapIf = (c, x) => { const B = c.instant[x.i]; if (B && B.boost && B.boost.on && x.won) { const E = effP(B); x.won.snap = { prize: E.prize, cash: E.cash || 0, value: E.value || 0, icon: E.icon || '', credit: !!E.credit }; } };
+    const boostInfo = P => P.boost && P.boost.on ? { was: P.prize, wasCash: P.cash || 0, wasValue: P.value || 0, wasIcon: P.icon || '' } : {};
     const iwGameOf = c => IW_GAMES.includes(c.iwGame) ? c.iwGame : 'none';
     const DEFAULT_THEMES = {
       standard: { name: 'Standard', c1: '#1f5bff', c2: '#ff1f3d', bg: '#070c20', accent: '#ffd84d', win: '#22d36b', deco: 'classic', title: 'INSTANT WINS', particles: '🎉,✨,💷,⭐', lose: 'Not this time', pinata: '🪅', ball: '', fill: '🍒,🍋,🔔,⭐,💎,7️⃣', keeper: '#ff1f3d', kit: '#1f5bff' },
@@ -3076,8 +3097,8 @@ ${name} ${phone || ''} ${town || ''}
     const iwIcon = v => { v = String(v || '').trim(); return /^(\/uploads\/[a-f0-9]+\.(jpg|png|webp)|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|[a-z0-9_-]+\.(png|jpg|jpeg|webp|svg))$/i.test(v) ? v : [...v].slice(0, 4).join(''); };
     // pay out an instant win (straight away for comps without a game, on reveal / after 24 h for comps with one)
     function payInstant(db, c, x, auto, quiet) {
-      const P = c.instant[x.i], u = x.won.userId && db.users.find(z => z.id === x.won.userId), t = x.ticket;
-      x.won.pending = false; x.won.revealedAt = iso(now()); if (auto) x.won.autoRevealed = true;
+      const P = effP(c.instant[x.i]), u = x.won.userId && db.users.find(z => z.id === x.won.userId), t = x.ticket;
+      snapIf(c, x); x.won.pending = false; x.won.revealedAt = iso(now()); if (auto) x.won.autoRevealed = true;
       if (P.choose && u) x.won.choice = 'pending'; // winner picks cash or tickets in My account
       else if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
       if (u && !quiet) { pushTo(db, sub => sub.userId === u.id, { title: '⚡ INSTANT WIN!', body: `Ticket #${t} won ${P.prize} in ${c.title}!`, url: '/#account-wins' });
@@ -3085,8 +3106,8 @@ ${name} ${phone || ''} ${town || ''}
     }
     // one round-up message for many wins at once (play all / automatic reveal)
     function iwSummary(db, c, u, wins, auto) {
-      if (!u || !wins.length) return; const L = new Map(); for (const x of wins) { const P = c.instant[x.i]; L.set(P.prize, (L.get(P.prize) || 0) + 1); }
-      const txt = [...L].map(([p, n]) => `${n} × ${p}`).join(', '), cash = wins.reduce((a, x) => a + (c.instant[x.i].choose || c.instant[x.i].credit ? 0 : c.instant[x.i].cash || 0), 0), cr = wins.reduce((a, x) => a + (!c.instant[x.i].choose && c.instant[x.i].credit ? c.instant[x.i].cash || 0 : 0), 0);
+      if (!u || !wins.length) return; const L = new Map(); for (const x of wins) { const P = wonP(c, x); L.set(P.prize, (L.get(P.prize) || 0) + 1); }
+      const txt = [...L].map(([p, n]) => `${n} × ${p}`).join(', '), cash = wins.reduce((a, x) => a + (wonP(c, x).choose || wonP(c, x).credit ? 0 : wonP(c, x).cash || 0), 0), cr = wins.reduce((a, x) => a + (!wonP(c, x).choose && wonP(c, x).credit ? wonP(c, x).cash || 0 : 0), 0);
       pushTo(db, sub => sub.userId === u.id, { title: `⚡ ${wins.length} instant win${wins.length > 1 ? 's' : ''}!`, body: `${txt} in ${c.title}`, url: '/#account-wins' });
       queueEmail(db, u.email, `⚡ You’ve won ${wins.length} instant prize${wins.length > 1 ? 's' : ''}!`, 'instant', wrapEmail(db, '⚡ Instant wins!', `<p>Hi ${esc(u.first)}, ${auto ? 'we revealed your unplayed tickets' : 'you played your tickets'} in <b>${esc(c.title)}</b> and won <b>${esc(txt)}</b>.</p>${cash ? `<p>${gbp(cash)} has been added to your cash balance.</p>` : ''}${cr ? `<p>${gbp(cr)} has been added to your credit balance.</p>` : ''}`));
     }
@@ -3097,9 +3118,10 @@ ${name} ${phone || ''} ${town || ''}
         for (const it of o.items) { const c = db.comps.find(x => x.id === it.compId); if (!c || !(c.iwTickets || []).length) continue;
           const who = entrantOf(db, o), u = o.userId && db.users.find(x => x.id === o.userId);
           const game = iwGameOf(c) !== 'none' && u; let plays = 0;
-          for (const t of it.tickets) { if (game) plays++; const w = c.iwTickets.find(x => x.ticket === t && !x.won); if (!w) continue; const P = c.instant[w.i];
+          for (const t of it.tickets) { if (game) plays++; const w = c.iwTickets.find(x => x.ticket === t && !x.won); if (!w) continue; const P = effP(c.instant[w.i]);
             w.won = { userId: o.userId || null, name: who.name, town: who.town, at: iso(now()), orderRef: o.ref };
             if (game) { w.won.pending = true; w.won.revealBy = iso(now() + DAY); continue; } // revealed by playing the game (or automatically after 24 h)
+            snapIf(c, w);
             if (P.choose && u) w.won.choice = 'pending';
             else if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
             if (u) { pushTo(db, sub => sub.userId === u.id, { title: '⚡ INSTANT WIN!', body: `Ticket #${t} won ${P.prize} in ${c.title}!`, url: '/#account-wins' });
@@ -3115,8 +3137,8 @@ ${name} ${phone || ''} ${town || ''}
     }
     function instantPublic(c) {
       if (!(c.iwTickets || []).length) return null; const reveal = ['drawn', 'ended', 'soldout'].includes(c.status) && (c.status !== 'soldout' || c.iwTickets.every(wonShown));
-      return { prizes: c.instant.map((P, i) => ({ prize: P.prize, cash: P.cash, value: P.value || 0, count: P.count, tickets: c.iwTickets.filter(x => x.i === i).map(x => ({ t: x.ticket, won: wonShown(x) ? { name: x.won.name, town: x.won.town, at: x.won.at } : null })), won: c.iwTickets.filter(x => x.i === i && wonShown(x)).length })),
-        wins: c.iwTickets.filter(wonShown).map(x => ({ ticket: x.ticket, prize: c.instant[x.i].prize, name: x.won.name, town: x.won.town, at: x.won.at })).sort((a, z) => z.at.localeCompare(a.at)),
+      return { prizes: c.instant.map((B, i) => { const P = effP(B); return { prize: P.prize, cash: P.cash, value: P.value || 0, icon: P.icon || '', ...boostInfo(B), count: P.count, tickets: c.iwTickets.filter(x => x.i === i).map(x => ({ t: x.ticket, won: wonShown(x) ? { name: x.won.name, town: x.won.town, at: x.won.at } : null })), won: c.iwTickets.filter(x => x.i === i && wonShown(x)).length }; }),
+        wins: c.iwTickets.filter(wonShown).map(x => ({ ticket: x.ticket, prize: wonP(c, x).prize, name: x.won.name, town: x.won.town, at: x.won.at })).sort((a, z) => z.at.localeCompare(a.at)),
         hash: c.iwHash, sealedAt: c.iwAt, revealed: reveal ? { salt: c.iwSalt, list: c.iwTickets.map(x => `${x.ticket}:${c.instant[x.i].prize}`) } : null };
     }
     // ---------- provable draws ----------
