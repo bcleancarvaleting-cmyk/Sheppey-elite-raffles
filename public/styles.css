@@ -3067,3 +3067,18 @@ body.stream .recentbar{display:none!important}
 @media(max-width:700px){.ccard .boost-bar{height:28px;padding:0}.ccard .boost-bar .bb-s{font-size:11px}.ccard .boost-bar .bb-s b{display:inline}.ccard .boost-bar .bst-cd{font-size:10px;padding:3px 5px}}
 @media(max-width:700px){.ccard .boost-bar .bb-fl{display:none}.ccard .boost-bar .bb-win{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}}
 @media(max-width:560px){.ctags .ct.sm{font-size:8.5px;letter-spacing:0;padding:0 3px;gap:2px}.ctags .ct.sm.ty-instant{font-size:8.5px}}
+
+/* boosted prize row on the competition page */
+.iwp.bst{border-color:rgba(255,190,40,.75)!important;background:linear-gradient(135deg,rgba(255,140,0,.16),rgba(255,210,63,.05) 60%,transparent)!important;box-shadow:0 0 0 1px rgba(255,190,40,.25),0 0 22px rgba(255,140,0,.28);position:relative;overflow:hidden}
+.iwp.bst::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,220,120,.22) 50%,transparent 65%);transform:translateX(-100%);animation:bbShine 3.6s ease-in-out infinite;pointer-events:none}
+.iwp-n.bst-n{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.bst-n .bst-l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bst-n .bst-l1 .bst-tag,.bst-n .bst-l1 .bst-cd{margin:0}
+.bst-n .bst-l2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;line-height:1.1}
+.bst-n .bst-l2 .bst-was{font-size:14px}.bst-n .bst-l2 i{font-style:normal;color:#ffb12e;font-weight:900}
+.bst-n .bst-l2 .bst-now{font-size:24px;font-family:"Russo One",Inter,sans-serif;font-weight:400;letter-spacing:.01em}
+.bst-n small{margin-top:1px}
+/* thinner bar on cards */
+.ccard .boost-bar{height:22px!important}
+.ccard .boost-bar .bb-fl{font-size:12px;padding:0 5px 0 6px}
+.ccard .boost-bar .bb-s{font-size:10px!important;gap:5px}.ccard .boost-bar .bb-s b{font-size:8px;padding:2px 4px}.ccard .boost-bar .bb-s em{font-size:11px}
+.ccard .boost-bar .bst-cd{font-size:9.5px!important;padding:2px 6px!important;margin:0 4px 0 3px}
