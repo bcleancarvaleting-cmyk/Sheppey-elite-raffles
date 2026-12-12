@@ -3124,3 +3124,6 @@ body.stream .recentbar{display:none!important}
 .tu-m{display:flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:12px;background:rgba(255,255,255,.06)}
 .tu-m button{flex:1;padding:10px 6px;border:0;border-radius:9px;background:none;color:var(--muted);font:800 13px Inter,sans-serif;cursor:pointer}
 .tu-m button.on{background:linear-gradient(135deg,#1f5bff,#ff2846);color:#fff;box-shadow:0 0 14px rgba(70,90,255,.4)}
+
+.acc-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tu-top{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;background:linear-gradient(135deg,#1f5bff,#ff2846);color:#fff;font:800 13px Inter,sans-serif;text-decoration:none;box-shadow:0 0 16px rgba(70,90,255,.45);white-space:nowrap}
