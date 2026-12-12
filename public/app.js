@@ -392,7 +392,7 @@ function viewHome(scrollTo) {
   </div>
 
   <div class="wrap">
-    <div class="trust2">${[['🎡', 'All Prizes', 'Drawn Live'], ['❤️', 'Supporting', 'Charities', '#charity'], ['📋', 'Entry Lists On', 'Every Prize'], ['✉️', 'Free Entry', 'Route']].map(([i, a, b, href], k) => segTile(i, a, b, k, href)).join('')}</div>
+    <div class="trust-strip" aria-label="Why play with us"><div class="ts-track">${[0, 1, 2].map(() => [['🎡', 'All prizes', 'drawn live'], ['❤️', 'Supporting', 'charities', '#charity'], ['📋', 'Entry lists on', 'every prize'], ['✉️', 'Free entry', 'route']].map(([i, a, b, href]) => `<${href ? `a href="${href}"` : 'span'} class="ts-i"><i>${i}</i>${a} <b>${b}</b></${href ? 'a' : 'span'}>`).join('')).join('')}</div></div>
   </div>
   ${jpBox(site.jackpot)}
 
