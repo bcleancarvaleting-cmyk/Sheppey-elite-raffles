@@ -3017,3 +3017,11 @@ body.stream .recentbar{display:none!important}
 /* competition cards: bigger chips */
 .ctags .ct.sm{height:34px;font-size:12.5px;border-radius:10px;padding:0 10px}
 @media(max-width:560px){.ctags .ct.sm{height:32px;font-size:11.5px;padding:0 6px}}
+
+/* account: play your instant wins */
+.acct-play{display:grid;gap:10px;margin:0 0 18px}
+.ap-card{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(90deg,rgba(31,91,255,.22),rgba(255,31,61,.18));border:1.5px solid rgba(255,196,0,.45)}
+.ap-img{flex:0 0 54px;width:54px;height:54px;border-radius:12px;background-size:cover;background-position:center;background-color:#0d1535}
+.ap-t{min-width:0;flex:1}.ap-t b{display:block;font:400 16px/1.2 "Russo One",Inter;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap-t small{display:block;color:#dfe6ff;font-weight:700;margin-top:3px;font-size:12.5px}
+.ap-card .btn{flex:none}

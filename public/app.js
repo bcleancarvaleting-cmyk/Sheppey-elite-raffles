@@ -589,7 +589,7 @@ async function viewPlay(compId, waitRef) {
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
     all.textContent = autoRun ? '⏹ Stop auto play' : (isScr || playGame.mode === 'batch') ? (playGame.mode === 'batch' ? `${playGame.labels.all} (${Math.min(left.length, 40)})` : playGame.labels.all) : `🔁 Auto play (${left.length})`; all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
   let sessPlays = 0, autoRun = false;
-  const rev = () => { const el = $('#plRev'); if (!el) return; const sw = wins.slice(C.sw.length);
+  const rev = () => { const el = $('#plRev'); if (!el) return; const sw = wins.slice(C.wins.length);
     const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
     el.innerHTML = `<div class="play-rev"><b>📊 Your review</b><div class="pr-grid"><div><i>${sessPlays}</i><small>play${sessPlays > 1 ? 's' : ''}</small></div><div class="${sw.length ? 'g' : ''}"><i>${sw.length}</i><small>${sw.length === 1 ? 'win' : 'wins'}</small></div><div><i>${sessPlays - sw.length}</i><small>no win</small></div></div><div class="pr-total ${sw.reduce((a, w) => a + (w.cash || 0), 0) ? 'g' : ''}"><small>Total wins</small><b>${gbp2(sw.reduce((a, w) => a + (w.cash || 0), 0))}</b></div>
       <small class="muted">${!sessPlays ? '🎮 Play to see your results here' : sw.length ? '🎉 Congratulations!' : 'No wins this time – better luck next time!'} · ${tot} win${tot === 1 ? '' : 's'} in total in this competition</small>${pend.map(w => `<div class="pr-claim"><b>🎁 Claim: ${esc(w.prize.replace(/^⚡\s*/, ''))} (#${w.ticket})</b>${claimBtns(w)}</div>`).join('')}</div>`; };
@@ -1655,6 +1655,14 @@ async function payByCard(orderId) {
 
 // ---------- account ----------
 // ---------- my bingo cards (account) ----------
+// "Play game" cards at the top of My account – one per competition with instant-win plays still to reveal
+async function loadAcctPlay() {
+  const el = $('#acctPlay'); if (!el) return;
+  try { const P = await api('/api/me/plays'); if (!$('#acctPlay')) return; const L = (P.comps || []).filter(c => c.tickets.length);
+    const GL = { plinko: '🔴 Plinko', wheel: '🎡 Spin the Wheel', scratch: '🃏 Scratchcards', slots: '🎰 Slots', pinata: '🪅 Smash the Piñata', penalty: '⚽ Penalty Shoot-out', bingo: '🎱 Bingo', boxes: '🎁 Mystery Boxes', balloons: '🎈 Balloon Pop', cards: '🃏 Match 3 Cards', dice: '🎲 Dice Roll', coin: '🪙 Coin Flip', battle: '⚓ Battleships', dropper: '🪙 Coin Dropper' };
+    if (!L.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<h2 class="d sub-head" style="margin-top:0">🎮 Play your instant wins</h2><div class="acct-play">${L.map(c => `<a class="ap-card" href="#play-${c.compId}"><span class="ap-img" style="${img(c.image)}"></span><span class="ap-t"><b>${esc(c.title)}</b><small>${esc(GL[c.game] || 'Instant win game')} · ${c.tickets.length} play${c.tickets.length > 1 ? 's' : ''} waiting</small></span><span class="btn sm ring-glow">🎮 Play game</span></a>`).join('')}</div>`; } catch { }
+}
 async function loadBingoAcc() {
   const box = $('#bgAcc'); if (!box) return;
   let d; try { d = await api('/api/me/bingo'); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
@@ -1852,6 +1860,7 @@ async function viewAccount(tab) {
     <div class="acc-top acc-top2"><span class="av big">${esc(initials(u))}</span>${bigHead('HI', esc(u.first.toUpperCase()), 'clamp(24px,6.5vw,40px)')}<div class="acc-sub">${esc(u.email)} · 📍 ${esc(u.address.town)}</div>${me.level ? `<a href="#account-level" class="lv-chip ${me.level.level ? 'lv-' + me.level.level.toLowerCase() : ''}">${me.level.level ? (LVL_ICON[me.level.level] || '⭐') + ' ' + esc(me.level.level) + ' · ' + me.level.pct + '% back' : '🎯 ' + (me.level.next ? gbp(me.level.next.need) + ' to ' + esc(me.level.next.name) : 'My level')}</a>` : ''}</div>
     <div id="welcome"></div>
     ${notifSwitch()}
+    <div id="acctPlay"></div>
     <div class="acc-tabs2">${TABS.map(([k, n, i]) => `<button data-acct="${k}" class="${tab === k ? 'on' : ''}"><span>${i}</span>${n}</button>`).join('')}</div>
     <div class="stats2 acc-stats">${stat(0, 'Confirmed', cnt('confirmed'), 'g')}${stat(1, 'Pending', cnt('pending'), 'o')}${stat(2, 'Cash', gbp2(W.balance), 'g')}${stat(3, 'Credit', gbp2(W.credit || 0), 'gold')}</div>
     ${tab === 'tickets' ? appCard(true) : ''}
@@ -1859,6 +1868,7 @@ async function viewAccount(tab) {
   { const at = $('.acc-tabs2 .on'); if (at) at.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   wireAccount(tab);
   if (tab === 'bingo') loadBingoAcc();
+  loadAcctPlay();
   startPayTimers();
   toTop(); welcomeBack();
 }
