@@ -3096,3 +3096,19 @@ body.stream .recentbar{display:none!important}
 .ts-i b{font-weight:900;background:linear-gradient(90deg,#5b8bff,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent}
 .ts-i::after{content:"✦";margin-left:22px;color:rgba(255,255,255,.25)}
 @media(prefers-reduced-motion:reduce){.ts-track{animation:none}}
+
+/* slim home jackpot */
+.jp-sec{margin:12px 0 4px}
+.jp-in.jp-slim{text-align:left;padding:9px 12px 10px;border-radius:16px;display:flex;flex-direction:column;gap:5px}
+.jp-slim::before{display:none}
+.jp-slim .js-r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jp-slim .js-l{font:800 10px/1 Inter;letter-spacing:.16em;color:#ffd84d;white-space:nowrap}
+.jp-slim .js-n{display:inline-block;padding:2px 8px 3px;border-radius:8px;border:1.5px solid #ff3d7f;font:400 11px/1 "Russo One",Inter;letter-spacing:.08em;color:#fff;box-shadow:0 0 8px rgba(255,61,127,.55),inset 0 0 6px rgba(255,61,127,.35);white-space:nowrap}
+.jp-slim .js-n b{font-weight:400;text-shadow:0 0 4px #fff,0 0 10px #3d8bff,0 0 18px #1f5bff}
+.jp-slim .js-r2{display:flex;align-items:center;gap:10px}
+.jp-slim .jp-amt{flex:none;font:400 28px/1 "Russo One",Inter;min-width:0}
+.jp-slim .js-m{flex:1;min-width:0}.jp-slim .js-m small{display:block;margin-top:3px;font:700 9.5px/1 Inter;color:#9fb0e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jp-slim .js-m .blocks,.jp-slim .js-m>div{margin:0}
+.jp-slim .js-d{flex:none;text-align:right;font:700 9.5px/1.2 Inter;color:#b9c3e8;letter-spacing:.04em;text-transform:uppercase}.jp-slim .js-d b{display:block;font:900 14px/1.2 Inter;color:#ffd84d;letter-spacing:0}
+.jp-slim .js-go{flex:none;font-style:normal;font-size:22px;color:#ff5a80;line-height:1}
+@media(max-width:420px){.jp-slim .jp-amt{font-size:24px}.jp-slim .js-d{font-size:8.5px}.jp-slim .js-d b{font-size:12.5px}.jp-slim .js-l{letter-spacing:.1em;font-size:9px}}
