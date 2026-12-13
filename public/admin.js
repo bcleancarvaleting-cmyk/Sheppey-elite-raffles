@@ -1647,6 +1647,7 @@ async function vSettings() {
   const f = (k, l, ph, type) => `<div><label>${l}</label><input data-k="${k}" type="${type || 'text'}" value="${esc(s[k])}" placeholder="${esc(ph || '')}"></div>`;
   $('#main').innerHTML = `<div class="ph"><h1 class="d">Settings</h1></div><form id="sf" style="max-width:980px">
   <div class="card" style="margin-bottom:14px"><h3>Bank details shown at checkout</h3><div class="formgrid">${f('accountName', 'Account name')}${f('bankName', 'Bank (optional)')}${f('sortCode', 'Sort code', '00-00-00')}${f('accountNumber', 'Account number', '12345678')}${f('reservationHours', 'Hold unpaid orders for (hours)', '12', 'number')}</div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="bkOn" ${s.bankPayments ? 'checked' : ''}> <b>Accept bank transfer payments</b> (off = customers pay by card or balance only)</label>
     <label class="switch" style="margin-top:10px"><input type="checkbox" id="bnOn" ${s.bankNoteOn ? 'checked' : ''}> Show a note under the bank details (checkout, order emails &amp; reminders)</label>
     <input data-k="bankNote" maxlength="300" value="${esc(s.bankNote || 'We’re using these account details for now – they’ll change in the near future, so please always check the details on your latest order before paying.')}">
     <p class="muted" style="font-size:13px;margin-bottom:0">When you change the account details, customers see “⚠️ Our bank details changed” for 3 weeks, and you can email everyone with an unpaid order the new details.</p></div>
@@ -1716,7 +1717,7 @@ async function vSettings() {
     b.drawAlerts = $('#nDraw').checked; b.basketEmails = $('#nBask').checked; b.clubOn = $('#cOn').checked; b.clubPrice = Math.round((parseFloat($('#cPr').value) || 0) * 100);
     b.notifyClaims = $('#nClaim').checked; b.notifyNew = $('#nNew').checked; b.notifyPaid = $('#nPaid').checked; b.notifyFree = $('#nFree').checked; b.notifyManual = $('#nMan').checked;
     b.eliteWeekly = $('#sElite').checked; b.eliteWeeklyPrize = $('#sEP').value; b.eliteWeeklyMin = Math.round((parseFloat($('#sEM').value) || 0) * 100); b.eliteWeeklyMethod = $('#sEX').value;
-    b.bankNoteOn = $('#bnOn').checked;
+    b.bankNoteOn = $('#bnOn').checked; b.bankPayments = $('#bkOn').checked;
     const save = async extra => { try { await api('/api/admin/settings', { ...b, ...extra }); toast(extra && extra.resendPending ? 'Saved – customers with unpaid orders emailed the new details' : 'Settings saved'); $('#serr').textContent = ''; Object.assign(s, b); } catch (er) { $('#serr').textContent = er.message; } };
     const changed = ['accountName', 'sortCode', 'accountNumber'].some(k => (b[k] || '') !== (s[k] || '')) && (s.accountName || s.sortCode || s.accountNumber);
     if (!changed) return save();

@@ -22,6 +22,7 @@
     refReward: 0, refFriendReward: 0, refRewardMin: 500, refRewardFrom: null,
     levelsOn: true, levelsFrom: null, levels: [{ name: 'Bronze', min: 10000, pct: 1 }, { name: 'Silver', min: 20000, pct: 2 }, { name: 'Gold', min: 30000, pct: 3 }],
     cardPayments: false,
+    bankPayments: false, // bank-transfer checkout (off = card / balance only)
     postalAddress: '', postalOn: true, holdOn: false, holdMode: 'launch', holdTitle: '', holdText: '', holdAt: '', holdAuto: true,
     facebookUrl: '',
     dcmsCode: true,
@@ -442,9 +443,13 @@
     function emailReset(db, u, link) {
       queueEmail(db, u.email, 'Reset your password', 'reset', wrapEmail(db, 'Reset your password', `<p>Hi ${esc(u.first)}, we received a request to reset your password.</p>${btn(link, 'Choose a new password')}<p style="color:#8f9ac0;font-size:13px">This link works for 1 hour and can only be used once. If you didn't ask for this, you can ignore this email – your password won't change.</p>`), `Reset your password: ${link}`);
     }
-    function orderView(o) {
+    // Ticket numbers stay hidden until an order is paid – except picked-number competitions (which never have instant wins)
+    const pickedComp = (db, id) => { const c = db.comps.find(x => x.id === id); return !!c && c.ticketMode === 'pick' && !unl(c) && !hasIW(c); };
+    const showTix = (db, o, i) => !db || o.status === 'confirmed' || pickedComp(db, i.compId);
+    const bankOn = s => s.bankPayments === true;
+    function orderView(o, db) {
       return { id: o.id, ref: o.ref, source: o.source, status: o.status, total: o.total, credit: o.credit || 0, cash: o.cash || 0, due: o.due ?? o.total, card: o.card ? { reported: o.card.reported, verified: !!o.card.verified, at: o.card.at, problem: o.card.problem || '' } : null, createdAt: o.createdAt, confirmedAt: o.confirmedAt || null, expiresAt: o.expiresAt || null,
-        discount: o.discount || 0, cardOnly: !!o.cardOnly, cardIntent: !!o.cardIntent, viaCashflows: !!o.cf, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => ({ compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: i.tickets })) };
+        discount: o.discount || 0, cardOnly: !!o.cardOnly, cardIntent: !!o.cardIntent, viaCashflows: !!o.cf, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => { const sh = showTix(db, o, i); return { compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: sh ? i.tickets : [], hiddenTickets: !sh }; }) };
     }
     const bankChangedRecently = s => s.bankChangedAt && now() - Date.parse(s.bankChangedAt) < 21 * DAY;
     const bankOf = s => ({ bankName: s.bankName, accountName: s.accountName, sortCode: s.sortCode, accountNumber: s.accountNumber, note: s.bankNoteOn ? (s.bankNote || '') : '', changedAt: bankChangedRecently(s) ? s.bankChangedAt : null });
@@ -479,7 +484,8 @@ ${opt.unsub ? `<br><br><a href="${opt.unsub}" style="color:#8f9ac0">Unsubscribe 
     function ticketsBlock(db, items, state) {
       const [bg, fg] = state === 'pending' ? ['#ff9f1a', '#1a1000'] : ['#16a34a', '#ffffff'];
       return items.map(i => { const c = db.comps.find(x => x.id === i.compId), im = c && emailImg(db, c.image);
-        const chips = i.tickets.map(t => `<span style="display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:9px;background:${bg};color:${fg};font-weight:900;font-size:15px;font-family:'Courier New',monospace;letter-spacing:.5px">#${t}</span>`).join('');
+        const hide = state === 'pending' && !pickedComp(db, i.compId);
+        const chips = hide ? `<div style="color:#ffd9a8;font-size:13px;font-weight:700">🔒 Your ticket numbers are revealed as soon as your payment is confirmed.</div>` : i.tickets.map(t => `<span style="display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:9px;background:${bg};color:${fg};font-weight:900;font-size:15px;font-family:'Courier New',monospace;letter-spacing:.5px">#${t}</span>`).join('');
         return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;background:#0f1a44;border:1px solid #2a3a7a;border-radius:14px;overflow:hidden">
 ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="display:block;width:100%;height:auto;max-height:320px;object-fit:cover"></td></tr>` : ''}
 <tr><td style="padding:14px 16px 6px"><div style="font-size:17px;font-weight:800;color:#ffffff">${esc(i.title)}</div>
@@ -953,7 +959,7 @@ ${name} ${phone || ''} ${town || ''}
         const jpd = await jpCommit(db);
         return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, flash: (() => { const t = now(), L = (db.flash || []).filter(f => !f.cancelled && Date.parse(f.endAt) > t && Date.parse(f.startAt) - t < DAY).sort((a, z) => a.startAt.localeCompare(z.startAt)); return L.slice(0, 3).map(flashPublic); })(), postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
           topup: s.topupOn ? { packs: s.topupPacks, min: s.topupMin, max: s.topupMax } : null,
-          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, minSpend: Number(s.minSpend) || 0, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
+          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, minSpend: Number(s.minSpend) || 0, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), bankPayments: bankOn(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
         return ok(db.comps.filter(c => c.status !== 'hidden' && (!c.membersOnly || db.settings.clubOn)).map(c => publicComp(db, c)));
@@ -965,6 +971,7 @@ ${name} ${phone || ''} ${town || ''}
         for (const o of db.orders) {
           if (o.status !== 'pending' && o.status !== 'confirmed') continue;
           const who = entrantOf(db, o);
+          if (o.status !== 'confirmed' && !pickedComp(db, c.id)) continue;
           for (const it of o.items) if (it.compId === c.id) for (const t of it.tickets) entries.push({ t, name: who.name, town: who.town, status: o.status, at: o.confirmedAt && o.status === 'confirmed' ? o.confirmedAt : o.createdAt });
         }
         const u = await currentUser(db, req.userToken);
@@ -1261,7 +1268,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/me' && M === 'GET') {
         const u = await currentUser(db, req.userToken);
         if (!u) return ok({ user: null });
-        const orders = db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(orderView);
+        const orders = db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(o => orderView(o, db));
         const wins = [];
         for (const c of db.comps) for (const w of shownWinners(c)) if (w.userId === u.id) wins.push({ compId: c.id, title: c.title, image: c.image, prize: w.prize, ticket: w.ticket, at: w.at });
         for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = wonP(c, x), tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true,
@@ -1270,7 +1277,7 @@ ${name} ${phone || ''} ${town || ''}
         const sf = applyPendingLimits(u); ensureWallet(u);
         const dk = dayKey(now()); let seen = false; if (!Array.isArray(u.days)) u.days = []; if (!u.days.includes(dk)) { u.days.push(dk); if (u.days.length > 120) u.days.splice(0, u.days.length - 120); seen = true; }
         ensureRef(db, u); const inv = invitedBy(db, u);
-        return ok({ user: publicUser(u), orders, wins, bank: bankOf(s), reservationHours: s.reservationHours,
+        return ok({ user: publicUser(u), orders, wins, bank: bankOn(s) || db.orders.some(o => o.userId === u.id && o.status === 'pending' && !o.cardOnly && !o.cardIntent) ? bankOf(s) : null, reservationHours: s.reservationHours,
           referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, friendReward: s.refFriendReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
           elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
           myComps: (() => { const ids = new Set(); for (const o of db.orders) if (o.userId === u.id) for (const i of o.items) ids.add(i.compId); const out = {};
@@ -1311,7 +1318,7 @@ ${name} ${phone || ''} ${town || ''}
         o.total += o.offer.price; o.due = (o.due ?? o.total - o.offer.price) + o.offer.price; o.offer.taken = iso(now());
         if (s.uniquePence && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = (o.pennyOff || 0) + pp; it.amount -= pp; break; } }
         refreshComp(db, c); if (o.cardIntent) o.expiresAt = iso(now() + CARD_HOLD); emailPending(db, u, o, true);
-        return ok({ pending: { ...orderView(o), bank: bankOf(s) }, added: tickets });
+        return ok({ pending: { ...orderView(o, db), bank: o.cardIntent ? undefined : bankOf(s) }, added: pickedComp(db, c.id) ? tickets : [] });
       }
       if ((m = /^\/api\/comps\/([a-f0-9]{16})\/waitlist$/.exec(p)) && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in so we can tell you.');
@@ -1422,6 +1429,7 @@ ${name} ${phone || ''} ${town || ''}
         let ref; do { ref = 'TU' + Array.from(h.rand(6), x => REF_CHARS[x % REF_CHARS.length]).join(''); } while (db.topups.some(t => t.ref === ref) || db.orders.some(o => o.ref === ref));
         const card = b.method === 'card';
         if (card && !cardLive(s)) return err(400, 'Card payments aren\u2019t switched on yet – please pay by bank transfer.');
+        if (!card && !bankOn(s)) return err(400, 'Bank transfer is switched off – please top up by card.');
         const t = { id: newId(), ref, userId: u.id, amount, bonus, status: 'pending', at: iso(now()), method: card ? 'card' : 'bank' };
         db.topups.unshift(t);
         if (card) {
@@ -1667,12 +1675,13 @@ ${name} ${phone || ''} ${town || ''}
         const out = {};
         const iwLines = PR.lines.filter(x => hasIW(x.c) && x.c.type !== 'free');
         if (iwLines.length && !cardLive(s)) return err(400, `${iwLines[0].c.title} has instant wins – these open as soon as card payments go live. Remove it from your basket to check out.`, { compId: iwLines[0].c.id, iwFrozen: true });
+        if (paid.length && !bankOn(s) && !cardLive(s)) { const cover = (b.useCredit !== false ? ensureWallet(u).credit || 0 : 0) + (b.useCash !== false ? u.balance || 0 : 0); if (PR.total > cover) return err(400, 'Payments are paused for a moment – please try again shortly.'); }
         if (paid.length) {
           const cardOnly = iwLines.length > 0;
           const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'online', status: 'pending', items: [], total: 0, createdAt: iso(now()),
             expiresAt: iso(now() + (cardOnly || (b.method === 'card' && s.cardPayments) ? CARD_HOLD : (Number(s.reservationHours) || 48) * HOUR)) };
           if (cardOnly) o.cardOnly = true;
-          if (b.method === 'card' && !cardOnly && s.cardPayments) o.cardIntent = true; // chose to pay by card: no bank-transfer email
+          if (!cardOnly && (b.method === 'card' || !bankOn(s)) && cardLive(s)) { o.cardIntent = true; o.expiresAt = iso(now() + CARD_HOLD); } // chose to pay by card: no bank-transfer email
           db.orders.push(o); // push first so allocation sees earlier items of this order
           for (const x of PR.lines) { const [it] = mk([x]); o.items.push(it); }
           o.total = o.items.reduce((a, i) => a + i.amount, 0); o.due = o.total; ensureWallet(u);
@@ -1680,11 +1689,12 @@ ${name} ${phone || ''} ${town || ''}
           { const fl = PR.lines.find(l => l.flash) || paid.find(x => { const F = activeFlash(db, x.c); return F && F.kind === 'bogo'; }); if (fl) o.flashId = fl.flash || activeFlash(db, fl.c).id; }
           if (b.useCredit !== false && u.credit > 0) { const use = Math.min(u.credit, o.total); o.credit = use; o.due = o.total - use; addCredit(u, -use, 'spent', `Used on order ${o.ref}`); }
           if (b.useCash !== false && u.balance > 0 && o.due > 0) { const use = Math.min(u.balance, o.due); o.cash = use; o.due -= use; credit(u, -use, 'spent', `Used on order ${o.ref}`); }
-          if (!o.cardOnly) applyBankDisc(s, o);
-          if (!o.cardOnly && s.uniquePence && o.due > 100 && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) { for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = pp; const li = o.items[o.items.length - 1]; li.amount -= pp; break; } } }
+          if (!o.cardOnly && !o.cardIntent) applyBankDisc(s, o);
+          if (!o.cardOnly && !o.cardIntent && s.uniquePence && o.due > 100 && db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === o.due)) { for (let pp = 1; pp <= 9; pp++) { const v = o.due - pp; if (!db.orders.some(x => x !== o && x.status === 'pending' && (x.due ?? x.total) === v)) { o.due = v; o.total -= pp; o.pennyOff = pp; const li = o.items[o.items.length - 1]; li.amount -= pp; break; } } }
           if (o.due === 0) { o.status = 'confirmed'; o.confirmedAt = iso(now()); o.confirmedBy = 'credit'; delete o.expiresAt; emailConfirmed(db, u, o); jackpotSweep(db); out.paidByCredit = orderView(o); }
-          else if (o.cardOnly) out.pending = { ...orderView(o), cardOnly: true };
-          else { emailPending(db, u, o); out.pending = { ...orderView(o), bank: bankOf(s) }; const of = makeOffer(db, o, u); if (of) out.offer = of; }
+          else if (o.cardOnly) out.pending = { ...orderView(o, db), cardOnly: true };
+          else if (o.cardIntent) { out.pending = orderView(o, db); const of = makeOffer(db, o, u); if (of) out.offer = of; }
+          else { emailPending(db, u, o); out.pending = { ...orderView(o, db), bank: bankOf(s) }; const of = makeOffer(db, o, u); if (of) out.offer = of; }
         }
         if (free.length) {
           const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'free', status: 'confirmed', items: [], total: 0, createdAt: iso(now()), confirmedAt: iso(now()) };
@@ -2807,7 +2817,7 @@ ${name} ${phone || ''} ${town || ''}
         const keys = ['siteName', 'tagline', 'siteUrl', 'emailFrom', 'contactEmail', 'bankName', 'accountName', 'sortCode', 'accountNumber', 'postalAddress', 'facebookUrl', 'facebookGroupName'];
         if ('metaPixelId' in b) { const v = str(b.metaPixelId, 30).replace(/\s/g, ''); if (v && !/^\d{6,20}$/.test(v)) return err(400, 'Meta Pixel ID should be just the number, e.g. 1234567890123456.'); s.metaPixelId = v; }
         for (const k of keys) if (k in b) s[k] = str(b[k], 300);
-        if ('bankNote' in b) s.bankNote = str(b.bankNote, 300); if ('bankNoteOn' in b) s.bankNoteOn = b.bankNoteOn === true || b.bankNoteOn === 'true' || b.bankNoteOn === 'on';
+        if ('bankNote' in b) s.bankNote = str(b.bankNote, 300); if ('bankPayments' in b) s.bankPayments = b.bankPayments === true || b.bankPayments === 'true'; if ('bankNoteOn' in b) s.bankNoteOn = b.bankNoteOn === true || b.bankNoteOn === 'true' || b.bankNoteOn === 'on';
         if (bankBefore.replace(/\|/g, '') && [s.accountName, s.sortCode, s.accountNumber].join('|') !== bankBefore) { s.bankChangedAt = iso(now()); log('changed bank details', `${s.accountName} ${s.sortCode} ••••${String(s.accountNumber || '').slice(-4)}`);
           if (b.resendPending) for (const o of db.orders.filter(x => x.status === 'pending' && !x.cardOnly && x.userId && (x.due ?? x.total) > 0)) { const u = db.users.find(x => x.id === o.userId); if (u) emailPending(db, u, o, 'bank'); } }
         if (s.facebookUrl && !/^https:\/\//.test(s.facebookUrl)) return err(400, 'Facebook link must start with https://');
