@@ -735,10 +735,12 @@ function renderGrid() {
   const isG = c => c.gameMode && c.gameMode !== 'standard';
   const fl = open.filter(c => c.type === 'free' && !isG(c)).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
   const fg = $('#freeGrid'); if (fg) fg.innerHTML = fl.length ? fl.map(card).join('') : '<div class="empty" style="grid-column:1/-1">New free competitions coming soon.</div>';
+  // competitions with an end date come first, ending soonest at the top; the rest keep the usual order
+  const endKey = c => { const t = c.endsAt ? Date.parse(c.endsAt) : NaN; return Number.isFinite(t) && t > Date.now() ? t : 9e15; };
   const TYPES = { 'Prize draws': 'draw', 'Live games': 'game', 'Instant wins': 'instant', Free: 'free' };
   const list = open
     .filter(c => catFilter === 'All' || (catFilter === 'Live games' ? !!gameStyle(c) : TYPES[catFilter] ? compType(c) === TYPES[catFilter] : c.category === catFilter))
-    .sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || (b.featured - a.featured) || b.pct - a.pct);
+    .sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || endKey(a) - endKey(b) || (b.featured - a.featured) || b.pct - a.pct);
   const g = $('#grid'); if (!g) return;
   g.innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">No competitions here right now – check back soon.</div>';
   bbar();
