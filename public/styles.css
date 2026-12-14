@@ -3172,3 +3172,6 @@ body.stream .recentbar{display:none!important}
 .wr-ok{flex:none;width:22px;height:22px;border-radius:50%;background:#22d36b;color:#04230f;font:900 13px/22px Inter;text-align:center;font-style:normal}
 .wr-p b{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .wr-n small{white-space:normal;line-height:1.2}
+
+.wr-tag{display:inline-block;font:900 8.5px/1 Inter;font-style:normal;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:99px;margin-bottom:3px;color:#fff}
+.wr-tag.inst{background:linear-gradient(90deg,#ff7a18,#ffb12e);color:#2a1300}.wr-tag.auto{background:linear-gradient(90deg,#8a3dff,#2f6bff)}.wr-tag.live{background:linear-gradient(90deg,#ff2846,#ff6a3d)}
