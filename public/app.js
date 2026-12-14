@@ -156,7 +156,9 @@ function claimCheck() {
     openDlg(`<div class="notify-pop"><div class="np-bell">🎉</div><h3 class="d">Claim your prize!</h3><p>You won <b>${esc(w.prize.replace(/^⚡\s*/, ''))}</b> in <b>${esc(w.title)}</b> (ticket #${w.ticket}). Choose how you’d like to take it:</p>${claimBtns(w)}<button class="btn ghost block" style="margin-top:8px" data-close-dlg>Decide later</button><small class="muted">It stays in My account → Wins until you choose.</small></div>`);
   } catch { }
 }
-async function loadWinners() { try { const r = await api('/api/winners'); winners = Array.isArray(r) ? r : r.list || []; winTotals = r.totals || winTotals; winMap = r.map || winners; winInstant = r.instant || []; } catch { winners = []; } }
+let winPending = [];
+const drCd = u => u ? `<span class="dr-cd" data-until="${esc(u)}">…</span>` : '';
+async function loadWinners() { try { const r = await api('/api/winners'); winners = Array.isArray(r) ? r : r.list || []; winTotals = r.totals || winTotals; winPending = r.pending || []; winMap = r.map || winners; winInstant = r.instant || []; } catch { winners = []; } }
 
 // ---------- cards ----------
 function statusLine(c) {
@@ -190,7 +192,11 @@ function bstTick() { document.querySelectorAll('.bst-cd').forEach(e => { const t
   if (t <= 0) { if (!e.dataset.done) { e.dataset.done = 1; e.textContent = 'Boost ended'; e.classList.add('end'); } return; }
   const h = Math.floor(t / 36e5), m = Math.floor(t % 36e5 / 6e4), sec = Math.floor(t % 6e4 / 1000), d = Math.floor(h / 24);
   e.textContent = '⏱ ' + (d ? `${d}d ${h % 24}h ${m}m` : h ? `${h}h ${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s` : `${m}:${String(sec).padStart(2, '0')}`) + ' left'; }); }
-setInterval(bstTick, 1000);
+function drTick() { document.querySelectorAll('.dr-cd').forEach(e => { const t = Date.parse(e.dataset.until) - Date.now();
+  if (t <= 0) { e.textContent = 'Drawing now…'; e.classList.add('end'); return; }
+  const h = Math.floor(t / 36e5), m = Math.floor(t % 36e5 / 6e4), sec = Math.floor(t % 6e4 / 1000), d = Math.floor(h / 24), z = n => String(n).padStart(2, '0');
+  e.textContent = d ? `${d}d ${z(h % 24)}h ${z(m)}m ${z(sec)}s` : `${z(h)}:${z(m)}:${z(sec)}`; }); }
+setInterval(() => { bstTick(); drTick(); }, 1000);
 const bstName = P => P.was ? `<s class="bst-was">${esc(P.was)}</s> <b class="bst-now">${esc(P.prize)}</b>` : esc(P.prize);
 const iwValue = P => P.cash || P.value || (m => m ? Math.round(parseFloat(m[1].replace(/,/g, '')) * 100) : 0)(/£\s*([\d,]+(?:\.\d+)?)/.exec(P.prize || ''));
 function iwLine(list, opts = {}) {
@@ -514,6 +520,7 @@ async function viewWinners() {
     ${bigHead('OUR', 'WINNERS', 'clamp(34px,9vw,64px)')}
     <p class="sec-sub">Every prize drawn live – here's everyone who's won with Sheppey Elite</p>
     <div class="wpills">${pill(0, 'Prizes won', winTotals.prizes)}${pill(1, 'Value won', winTotals.value, true)}${pill(2, 'Instant wins', winTotals.instant || 0, false, !site.cardPayments)}</div>
+    ${winPending.length ? `<div class="dr-pend"><h3 class="d">⏳ DRAW PENDING</h3><div class="dr-list">${winPending.map(x => `<a class="dr-card" href="#comp-${esc(x.id)}"><span class="dr-im" style="${img(x.image)}"></span><span class="dr-t"><b>${esc(x.title)}</b><small>Drawn automatically</small></span>${drCd(x.at)}</a>`).join('')}</div></div>` : ''}
     ${winners.length ? `<div class="wgrid">${winners.map(winCard).join('')}</div>` : '<div class="empty" style="margin-top:20px">Our first winners will appear here.</div>'}
     ${winMap.length ? `<section id="winners-map"><h2 class="d win-big sec-big shine"><span class="chrome">WINNERS</span><span class="rb">ACROSS KENT</span></h2><p class="sec-sub">Every pin is a town where someone has won – the number shows how many</p><div id="kentMap"></div></section>` : ''}
   </div>`;
@@ -1287,7 +1294,7 @@ function buyPanel(c, d, maxQ, qty, inBasket) {
   if (c.appOnly && !IS_APP && c.status === 'live') return `<div class="app-only">${segBox(`<div class="ao-in"><img src="icon-192.png" alt=""><b>App-exclusive competition</b><p>This prize can only be entered in the Sheppey Elite app. It's free and takes a few seconds.</p><button class="btn lg block ring-glow" data-install>📲 Download the app</button></div>`, '', 40)}</div>`;
   if (c.eligibility === 'kent' && me && !KENT.has(me.user.address.town)) return `<div class="warn" style="text-align:center">📍 <b>Kent residents only.</b><br>This competition is only open to people living in Kent – your account town is <b>${esc(me.user.address.town)}</b>.</div>`;
   if (c.winners.length) return '';
-  const autoNote = c.autoDraw && ['soldout', 'ended', 'live'].includes(c.status) ? `<div class="auto-note">🤖 <b>Automatic draw</b> – ${c.autoDraw.at && c.status !== 'live' ? `the winner is drawn automatically at <b>${fdt(c.autoDraw.at)}</b>` : `the winner is drawn automatically <b>${c.autoDraw.min} minutes</b> after it sells out or the countdown ends`}. Watch the result on the Winners page.</div>` : '';
+  const autoNote = c.autoDraw && ['soldout', 'ended', 'live'].includes(c.status) ? `<div class="auto-note">${c.autoDraw.at && c.status !== 'live' && !c.autoDraw.paused ? `<div class="dr-box"><small>⏳ DRAW PENDING – WINNER DRAWN IN</small>${drCd(c.autoDraw.at)}<small>${fdt(c.autoDraw.at)}</small></div>` : ''}🤖 <b>Automatic draw</b> – ${c.autoDraw.at && c.status !== 'live' ? `the winner is drawn automatically at <b>${fdt(c.autoDraw.at)}</b>` : `the winner is drawn automatically <b>${c.autoDraw.min} minutes</b> after it sells out or the countdown ends`}. Watch the result on the Winners page.</div>` : '';
   if (c.status === 'scheduled') return `<div class="soon-panel"><b>🚀 Launching ${fdt(c.goLiveAt)}</b><p class="muted" style="margin:0">Tap 🤍 Save and we'll tell you when it's live.</p></div>`;
   if (c.status !== 'live') return `${autoNote}<div class="good" style="text-align:center">${c.status === 'soldout' ? '🎉 <b>Sold out!</b> The live draw will happen soon – join our Facebook group to watch.' : c.status === 'ended' ? '<b>Entries are closed.</b> The draw will happen soon.' : '<b>This competition has been drawn.</b> See the winners below.'}</div>`;
   if (maxQ <= 0) return `<div class="warn" style="text-align:center">${d.mine ? `You've reached the limit of <b>${c.maxPerPerson}</b> entries for this competition. Good luck!` : `<b>All tickets are reserved – some are waiting for payment.</b><br>Unpaid tickets go back on sale when their time runs out.<button class="btn ${d.waiting ? 'ghost' : 'gold'} block" id="waitBtn" style="margin-top:12px">${d.waiting ? '✅ We’ll tell you – tap to cancel' : '🔔 Notify me if tickets come back'}</button>`}</div>`;
