@@ -480,8 +480,9 @@ function winCard(w) {
       <span class="wc-links"><button type="button" class="wc-see" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}|${w.kind || 'plinko'}|${w.total || 0}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}" data-field="${esc(JSON.stringify(w.field || null))}">🎯 See result</button>${w.video ? `<a href="${esc(w.video)}" target="_blank" rel="noopener">▶ Watch the draw</a>` : ''}${w.proof ? `<a href="#proof-${w.compId}">🔐 Proof</a>` : ''}</span></div></div>`;
 }
 const wrow = (href, im, name, sub, prize, tag) => `<a class="wrow" href="${href}"><span class="wr-im" style="${img(im)}"></span><span class="wr-n"><b>${esc(name)}</b><small>${sub}</small></span><span class="wr-p"><em class="wr-tag ${tag[0]}">${tag[1]}</em><b>${esc(String(prize).replace(/^⚡\s*/, ''))}</b></span><i class="wr-ok">✓</i></a>`;
+let winTab = 'all';
 function winRows() {
-  const L = [...winners.map(w => ({ ...w, _t: w.auto ? ['auto', '🤖 Auto Draw'] : ['live', '🎥 Live Draw'] })), ...winInstant.map(w => ({ ...w, _t: ['inst', '⚡ Instant Win'] }))].sort((a, z) => String(z.at).localeCompare(String(a.at))).slice(0, 80);
+  const L = [...winners.map(w => ({ ...w, _t: w.auto ? ['auto', '🤖 Auto Draw'] : ['live', '🎥 Live Draw'] })), ...winInstant.map(w => ({ ...w, _t: ['inst', '⚡ Instant Win'] }))].sort((a, z) => String(z.at).localeCompare(String(a.at))).slice(0, 120).filter(w => winTab === 'all' || w._t[0] === winTab);
   if (!L.length) return '<div class="empty" style="margin-top:14px">Our first winners will appear here.</div>';
   return `<div class="wrows">${L.map(w => wrow(`#comp-${w.compId}`, w.photo || w.image, w.name, `#${w.ticket}${w.town ? ' · ' + esc(w.town) : ''} · ${timeAgo(w.at)}`, w.prize, w._t)).join('')}</div>`;
 }
@@ -527,12 +528,14 @@ async function viewWinners() {
     <p class="sec-sub">Every prize drawn live – here's everyone who's won with Sheppey Elite</p>
     <div class="wpills">${pill(0, 'Prizes won', winTotals.prizes)}${pill(1, 'Value won', winTotals.value, true)}${pill(2, 'Instant wins', winTotals.instant || 0, false, !site.cardPayments)}</div>
     ${winPending.length ? `<div class="dr-pend"><h3 class="d">⏳ DRAW PENDING</h3><div class="dr-list">${winPending.map(x => `<a class="dr-card" href="#comp-${esc(x.id)}"><span class="dr-im" style="${img(x.image)}"></span><span class="dr-t"><b>${esc(x.title)}</b><small>Drawn automatically</small></span>${drCd(x.at)}</a>`).join('')}</div></div>` : ''}
+    <div class="wtabs"><button type="button" data-wtab="all" class="on">All</button><button type="button" data-wtab="inst">⚡ Instant Win</button><button type="button" data-wtab="auto">🤖 Auto Draw</button><button type="button" data-wtab="live">🎥 Live Draw</button></div>
     <div id="winList">${winRows()}</div>
     ${winMap.length ? `<section id="winners-map"><h2 class="d win-big sec-big shine"><span class="chrome">WINNERS</span><span class="rb">ACROSS KENT</span></h2><p class="sec-sub">Every pin is a town where someone has won – the number shows how many</p><div id="kentMap"></div></section>` : ''}
   </div>`;
   toTop();
   countUp();
   if ($('#kentMap') && window.KentMap) KentMap.render($('#kentMap'), winMap);
+  winTab = 'all'; $$('[data-wtab]').forEach(bt => bt.onclick = () => { winTab = bt.dataset.wtab; $$('[data-wtab]').forEach(x => x.classList.toggle('on', x === bt)); $('#winList').innerHTML = winRows(); });
 }
 // replays the Plinko draw: the ball drops into the digits 0-9 one at a time to build the winning ticket number
 async function seeResult(bt) {

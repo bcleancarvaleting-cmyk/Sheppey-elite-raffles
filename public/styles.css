@@ -3175,3 +3175,4 @@ body.stream .recentbar{display:none!important}
 
 .wr-tag{display:inline-block;font:900 8.5px/1 Inter;font-style:normal;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:99px;margin-bottom:3px;color:#fff}
 .wr-tag.inst{background:linear-gradient(90deg,#ff7a18,#ffb12e);color:#2a1300}.wr-tag.auto{background:linear-gradient(90deg,#8a3dff,#2f6bff)}.wr-tag.live{background:linear-gradient(90deg,#ff2846,#ff6a3d)}
+.wtabs button{font-size:11px;padding:9px 2px;white-space:nowrap}.wtabs{gap:5px}
