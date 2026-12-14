@@ -246,6 +246,10 @@ function load() {
   const base = emptyDb();
   for (const k of Object.keys(base)) if (db[k] === undefined) db[k] = base[k];
   db.settings = { ...base.settings, ...db.settings };
+  // customers moved over from the old site can be missing fields – fill the gaps so admin pages never crash on them
+  for (const u of db.users) { if (!u.address || typeof u.address !== 'object') u.address = {}; for (const k of ['line1', 'line2', 'town', 'postcode']) if (typeof u.address[k] !== 'string') u.address[k] = u.address[k] == null ? '' : String(u.address[k]);
+    for (const k of ['first', 'last', 'email', 'phone']) if (typeof u[k] !== 'string') u[k] = u[k] == null ? '' : String(u[k]);
+    if (!u.createdAt) u.createdAt = new Date(0).toISOString(); if (!Array.isArray(u.ledger)) u.ledger = []; if (!Array.isArray(u.idDocs)) u.idDocs = []; }
   if (!db.settings._v15) { if (Number(db.settings.reservationHours) === 48) db.settings.reservationHours = 12; for (const u of db.users) u.verified = true; db.settings._v15 = true; }
 }
 function save() {
