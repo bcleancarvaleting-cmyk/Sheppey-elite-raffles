@@ -644,10 +644,12 @@ let myPlays = 0;
 async function autoWinsBar() {
   const box = $('#autoWins'); if (!box) return;
   try { await loadWinners(); } catch { return; }
-  const list = winners.filter(w => w.auto && Date.now() - Date.parse(w.at) < 12 * 36e5).sort((a, b) => String(b.at).localeCompare(a.at));
-  if (!list.length || !$('#autoWins')) return;
-  box.innerHTML = list.map(w => `<div class="aw-bar"><span class="aw-ic">🏆</span><div class="aw-t"><small>JUST DRAWN · ${esc(w.title)}</small><b>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} won ${esc(String(w.prize || '').replace(/^⚡\s*/, ''))}</b></div><button type="button" class="aw-btn" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}|${w.kind || 'plinko'}|${w.total || 0}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}" data-field="${esc(JSON.stringify(w.field || null))}">▶ Watch reveal</button></div>`).join('');
-  box.querySelectorAll('[data-seeres]').forEach(bt => bt.onclick = () => seeResult(bt));
+  const seen = (() => { try { return JSON.parse(localStorage.getItem('ser_revealed') || '[]'); } catch { return []; } })(), key = w => w.compId + '|' + w.ticket;
+  const mine = w => !!(me && (me.orders || []).some(o => o.status === 'confirmed' && (o.items || []).some(i => i.compId === w.compId)));
+  const list = winners.filter(w => w.auto && Date.now() - Date.parse(w.at) < 12 * 36e5 && mine(w) && !seen.includes(key(w))).sort((a, b) => String(b.at).localeCompare(a.at));
+  if (!list.length || !$('#autoWins')) { if (box) box.innerHTML = ''; return; }
+  box.innerHTML = list.map(w => `<div class="aw-bar"><span class="aw-ic">🏆</span><div class="aw-t"><small>JUST DRAWN · ${esc(w.title)}</small><b>The winner has been drawn – reveal now!</b></div><button type="button" class="aw-btn" data-aw="${esc(key(w))}" data-seeres="${w.compId}|${w.ticket}|${w.digits || 4}|${w.seed || 1}|${w.kind || 'plinko'}|${w.total || 0}" data-prize="${esc(w.prize)}" data-name="${esc(w.name)}" data-town="${esc(w.town || '')}" data-field="${esc(JSON.stringify(w.field || null))}">▶ Reveal now</button></div>`).join('');
+  box.querySelectorAll('[data-seeres]').forEach(bt => bt.onclick = () => { try { const a = JSON.parse(localStorage.getItem('ser_revealed') || '[]'); a.push(bt.dataset.aw); localStorage.setItem('ser_revealed', JSON.stringify(a.slice(-200))); } catch { } const row = bt.closest('.aw-bar'); seeResult(bt); if (row) row.remove(); });
 }
 async function homeExtras() {
   autoWinsBar();
