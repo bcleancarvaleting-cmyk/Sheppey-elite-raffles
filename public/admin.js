@@ -14,11 +14,17 @@ const ST = { pending: 'Pending', confirmed: 'Confirmed', expired: 'Expired', can
 let ME = null, view = '', cache = {}, ordOpen = new Set(), ordFilter = 'all', ordQ = '', custQ = '';
 
 async function api(url, body, method) {
-  const r = await fetch(url, { method: method || (body ? 'POST' : 'GET'), credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'SER' }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && !url.endsWith('/login')) { ME = null; renderLogin(); throw new Error('Signed out'); }
-  if (!r.ok) { const e = new Error(j.error || 'Something went wrong'); e.data = j; throw e; }
-  return j;
+  const m = method || (body ? 'POST' : 'GET');
+  for (let n = 0; ; n++) {
+    let r; try { r = await fetch(url, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'SER' }, body: body ? JSON.stringify(body) : undefined }); }
+    catch (e) { if (m === 'GET' && n < 3) { await new Promise(z => setTimeout(z, 1500)); continue; } throw new Error('No connection – check your signal and try again'); }
+    // the site restarts for a minute or so when an update goes live – quietly retry reads instead of showing an error
+    if (m === 'GET' && [502, 503, 504].includes(r.status) && n < 4) { await new Promise(z => setTimeout(z, 2000)); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && !url.endsWith('/login')) { ME = null; renderLogin(); throw new Error('Signed out'); }
+    if (!r.ok) { const e = new Error(j.error || ([502, 503, 504].includes(r.status) ? 'The site is updating – give it a moment and refresh' : `Something went wrong (${r.status})`)); e.data = j; throw e; }
+    return j;
+  }
 }
 function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.style.borderLeftColor = bad ? 'var(--red)' : 'var(--green)'; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
 const dlg = () => $('#dlg');
