@@ -1279,7 +1279,7 @@ ${name} ${phone || ''} ${town || ''}
         const orders = db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(o => orderView(o, db));
         const wins = [];
         for (const c of db.comps) for (const w of shownWinners(c)) if (w.userId === u.id) wins.push({ compId: c.id, title: c.title, image: c.image, prize: w.prize, ticket: w.ticket, at: w.at });
-        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = wonP(c, x), tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true,
+        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = wonP(c, x), tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true, icon: P.icon || '', paid: !P.choose && P.cash > 0 ? P.cash : 0, credit: !!P.credit, send: !P.choose && !(P.cash > 0) && !altOf(P),
           choice: x.won.choice ? { state: x.won.choice, cash: P.choose ? P.cash || 0 : altOf(P), alt: !P.choose && !!altOf(P), qty: P.choose ? P.choose.qty : 0, ticketsIn: tc ? tc.title : '' } : null }); }
         wins.sort((a, z) => String(z.at).localeCompare(String(a.at)));
         const sf = applyPendingLimits(u); ensureWallet(u);
@@ -1387,6 +1387,17 @@ ${name} ${phone || ''} ${town || ''}
         if (quiet) iwSummary(db, c, u, got, false);
         let left = 0; for (const t of mine) if (!played.has(t)) left++;
         return ok({ results, left }, { dirty: true });
+      }
+      // claim every waiting prize in one competition at once – all as cash, or all as the prize
+      if (p === '/api/me/choose-all' && M === 'POST') {
+        const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const cp = db.comps.find(x => x.id === str(b.compId, 20)); if (!cp) return err(404, 'Competition not found.'); const take = b.take === 'prize' ? 'prize' : 'cash';
+        let n = 0, amount = 0; for (const x of cp.iwTickets || []) { if (!x.won || x.won.userId !== u.id || x.won.choice !== 'pending') continue; const P = wonP(cp, x), A = altOf(P);
+          if (A) { if (take === 'prize') x.won.choice = 'prize'; else { credit(u, A, 'instant', `⚡ Instant win: ${P.prize} (cash alternative) – ${cp.title} #${x.ticket}`); x.won.choice = 'cash'; x.won.altCash = A; amount += A; } n++; }
+          else if (P.choose && take === 'cash' && P.cash > 0) { (P.credit ? addCredit : credit)(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${cp.title} #${x.ticket}`); x.won.choice = 'cash'; amount += P.cash; n++; } }
+        if (!n) return err(400, 'There\u2019s nothing left to claim here.');
+        audit(db, { email: u.email }, take === 'cash' ? 'player took cash for all' : 'player took all prizes', `${u.email} ${cp.title} · ${n} prize${n > 1 ? 's' : ''}${amount ? ' · ' + gbp(amount) : ''}`, req.ip);
+        return ok({ ok: true, n, take, amount }, { dirty: true });
       }
       if (p === '/api/me/choose-prize' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
