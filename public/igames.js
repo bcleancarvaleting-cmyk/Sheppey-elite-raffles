@@ -876,7 +876,7 @@
           if (Math.abs(dx) < m && Math.abs(dy) < m) { const d = Math.hypot(dx, dy); if (d < m) { const nx = d > 0.001 ? dx / d : 1, ny = d > 0.001 ? dy / d : 0, o = (m - d) / 2;
               // the one nearer the pusher gives way less
               a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o; } } } }
-      for (const a of tokens) { if (a.fall) continue; a.x = Math.max(20 + TRR, Math.min(340 - TRR, a.x)); if (a.y < front + TRR) a.y = front + TRR; if (noCross && a.keep && a.y > EDGE - 2) a.y = EDGE - 2; }
+      for (const a of tokens) { if (a.fall) continue; a.x = Math.max(20 + TRR, Math.min(340 - TRR, a.x)); if (a.y < front + TRR) a.y = front + TRR; if (noCross && a.keep && a.y > EDGE - 2) a.y = EDGE - 2; if (a.tease && a.y > EDGE + 1.5) a.y = EDGE + 1.5; }
     }
   }
 
@@ -946,7 +946,7 @@
       const at = (ro, k) => toks[ro * COLS + k], setP = (tk, p, keep) => { tk.p = p; tk.keep = keep; };
       if (win && !pure) { const w = at(rint(0, 1), rint(2, 6)); setP(w, win, false); w.win = true; [3, 4, 3, 4, 3].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[n % pool.length], true); }); }
       else if (pure) { [2, 3, 3, 4, 4, 3, 4, 2].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[n % pool.length], true); }); }
-      else { setP(at(1, rint(2, 6)), pool[0], true); [2, 3, 3, 4, 4].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[(n + 1) % pool.length], true); }); }
+      else { if (r && r.ticket && Math.random() < 0.4) { const tz = at(0, rint(3, 5)); setP(tz, pool[0], false); tz.tease = true; } else setP(at(1, rint(2, 6)), pool[0], true); [2, 3, 3, 4, 4].forEach((ro, n) => { const tk = at(ro, (n * 2 + rint(0, 1)) % COLS); if (!tk.p) setP(tk, pool[(n + 1) % pool.length], true); }); }
       st.toks = toks; st.front = HOME; st.coins = []; st.parts = []; st.hang = true; st.glow = false; st.landed = 0; };
     // ---- drawing
     const drawCoinOn = (g, x, y, r, ph) => { const s = faceSpr(), sx = Math.max(0.14, Math.abs(Math.cos(ph))); stamp2(g, s, x, y, r / DR, sx); };
@@ -954,7 +954,9 @@
       DWORLD.circles.forEach(q => { if (q.lit > 0) { a.save(); a.globalCompositeOperation = 'lighter'; const gl = a.createRadialGradient(q.x, q.y, 2, q.x, q.y, q.r + 14); gl.addColorStop(0, `rgba(255,230,140,${0.7 * q.lit})`); gl.addColorStop(1, 'rgba(255,60,140,0)'); a.fillStyle = gl; a.beginPath(); a.arc(q.x, q.y, q.r + 14, 0, TAU); a.fill(); a.restore(); } });
       if (st.hang) drawCoinOn(a, 180, 36, DR, 0);
       // coins and tokens on the plate
-      for (const tk of st.toks) { if (tk.fall) continue; const k = tk.pop !== undefined && tk.pop < 1 ? Math.max(0.05, tk.pop) : 1; stamp2(c, tk.p ? prizeSpr(tk.p) : plainSpr(tk.m, tk.ri), tk.x, tk.y, k);
+      const nowD = performance.now(); for (const tk of st.toks) { if (tk.fall) continue; const k = tk.pop !== undefined && tk.pop < 1 ? Math.max(0.05, tk.pop) : 1, hg = tk.hang && tk.p;
+        if (hg) { c.save(); c.globalCompositeOperation = 'lighter'; const gp = 0.45 + 0.3 * Math.sin(nowD / 90), gl = c.createRadialGradient(tk.x, tk.y, 4, tk.x, tk.y, 30); gl.addColorStop(0, `rgba(255,140,60,${gp})`); gl.addColorStop(1, 'rgba(255,80,0,0)'); c.fillStyle = gl; c.beginPath(); c.arc(tk.x, tk.y, 30, 0, TAU); c.fill(); c.restore(); }
+        stamp2(c, tk.p ? prizeSpr(tk.p) : plainSpr(tk.m, tk.ri), tk.x + (hg ? Math.sin(nowD / 38) * 1.3 : 0), tk.y + (hg ? Math.abs(Math.sin(nowD / 55)) * 1.8 : 0), k);
         if (tk.win && st.glow) { c.save(); c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(tk.x, tk.y, 4, tk.x, tk.y, 34); gl.addColorStop(0, 'rgba(255,220,100,.7)'); gl.addColorStop(1, 'rgba(255,200,0,0)'); c.fillStyle = gl; c.beginPath(); c.arc(tk.x, tk.y, 34, 0, TAU); c.fill(); c.restore(); } }
       // pusher: chrome face with a hazard strip, piston arms, and the shadow it throws on the pile
       const f = st.front, pg = c.createLinearGradient(0, f - 32, 0, f); pg.addColorStop(0, '#f4f6fc'); pg.addColorStop(0.5, '#a8b0c6'); pg.addColorStop(1, '#585f78');
@@ -986,9 +988,12 @@
     const waitLanded = n => frameLoop(() => st.landed >= n);
     // the pusher sweeps forward and back; wins fall, everything else is held back at the lip
     async function sweep(A, T, fast) { let el = 0, nPlain = 0, nPrize = 0; if (!fast) Snd.whirr(T + 0.4); const winners = st.toks.filter(x => x.win && !x.fall);
-      await frameLoop(dt => { el += dt * (fast ? 1 : 1); const u = Math.min(1, el / T), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; st.front = HOME + A * e; pileStep(st.toks, st.front, true);
-        winners.forEach(w => { if (!w.fall && u > 0.55 && w.y < EDGE + 2) w.y += Math.min(1.6, (EDGE + 4) - w.y); });
-        for (const tk of st.toks) { if (tk.fall || tk.y <= EDGE) continue; if (tk.p && !tk.win) continue; tk.fall = { x: tk.x, y: tk.y, vy: 40 + A, vx: rnd(-14, 14) }; if (tk.p) { nPrize++; Snd.thud(); buzz(30); } else { nPlain++; if (nPlain < 6) Snd.clack(); } }
+      const teasers = st.toks.filter(x => x.tease && !x.fall), HANG = fast ? 0 : 0.84; let lastCreak = 0;
+      await frameLoop(dt => { el += dt; const u = Math.min(1, el / T), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; st.front = HOME + A * e; pileStep(st.toks, st.front, true);
+        winners.forEach(w => { if (!w.fall && u > 0.55 && w.y < EDGE + 2) w.y += Math.min(1.6, ((u < HANG ? EDGE + 1.5 : EDGE + 4)) - w.y); });
+        teasers.forEach(w => { if (u > 0.5 && w.y < EDGE + 1.5) w.y += Math.min(1.4, EDGE + 1.5 - w.y); });
+        const hanging = st.toks.filter(x => !x.fall && x.p && x.y > EDGE - 1); hanging.forEach(x => { x.hang = 1; }); const nowT = performance.now(); if (hanging.length && nowT - lastCreak > 150) { lastCreak = nowT; Snd.tick(); }
+        for (const tk of st.toks) { if (tk.fall || tk.y <= EDGE) continue; if (tk.p && !tk.win) continue; if (tk.win && u < HANG) continue; tk.fall = { x: tk.x, y: tk.y, vy: 40 + A, vx: rnd(-14, 14) }; if (tk.p) { nPrize++; Snd.thud(); buzz(30); } else { nPlain++; if (nPlain < 6) Snd.clack(); } }
         for (const tk of st.toks) { const fl = tk.fall; if (!fl || fl.done) continue; fl.vy += 700 * dt; fl.y += fl.vy * dt; fl.x += fl.vx * dt; const floor = 500 + (tk.p ? 6 : rnd(-10, 14)); if (fl.y >= floor) { fl.y = floor; if (fl.vy > 120) { fl.vy *= -0.3; fl.vx *= 0.4; Snd.clack(); } else { fl.done = 1; fl.vy = 0; fl.vx = 0; } } }
         if (u >= 1) winners.forEach(w => { if (!w.fall) { w.y = Math.min(w.y, EDGE + 1); w.fall = { x: w.x, y: w.y, vy: 60, vx: rnd(-10, 10) }; nPrize++; Snd.thud(); } });
         return u >= 1 && st.toks.every(tk => !tk.fall || tk.fall.done); });
@@ -1007,12 +1012,23 @@
         const tk = plain(x, y); tk.pop = 0; if (ro >= 3 && Math.random() < 0.12) { tk.p = pick(prizes); tk.keep = true; } st.toks.push(tk); L.push(tk); n++; }
       const gone = st.toks.filter(x => x.fall); if (gone.length > 30) { const drop = new Set(gone.slice(0, gone.length - 30)); st.toks = st.toks.filter(x => !drop.has(x)); } return n; }
 
+    // 🎁 reveal: the gift shakes, bursts open and shows what's inside (tap to carry on)
+    const giftReveal = (list, quick) => new Promise(res => { if (!list.length) return res();
+      const P = list.map(w => Object.assign({}, prizes.find(p => p.i === w.i) || {}, w)), one1 = P.length === 1, v = p => p.cash ? (p.credit ? gbp(p.cash) + ' site credit' : gbp(p.cash) + ' cash') : p.value ? `Worth ${gbp(p.value)}` : '';
+      const ov = document.createElement('div'); ov.className = 'igd-rv' + (one1 ? '' : ' many');
+      ov.innerHTML = `<div class="igd-rv-rays"></div><div class="igd-rv-box"><div class="igd-rv-gift">🎁</div><div class="igd-rv-in">${one1 ? `<div class="igd-rv-ic">${iconHTML(P[0].icon || '⭐')}</div><small>YOU'VE WON</small><b>${esc(P[0].prize)}</b>${v(P[0]) ? `<em>${v(P[0])}</em>` : ''}${P[0].alt ? `<i class="igd-rv-alt">or take ${gbp(P[0].alt)} cash – choose in My account</i>` : ''}`
+        : `<small>${P.length} GIFTS OPENED</small>${P.slice(0, 3).map(p => `<div class="igd-rv-row">${iconHTML(p.icon || '⭐')}<b>${esc(p.prize)}</b></div>`).join('')}${P.length > 3 ? `<i class="igd-rv-alt">+ ${P.length - 3} more</i>` : ''}`}</div><span class="igd-rv-tap">Tap to continue</span></div>`;
+      F.play.appendChild(ov); let done = false; const close = () => { if (done) return; done = true; ov.classList.add('out'); setTimeout(() => { ov.remove(); res(); }, 260); };
+      const T0 = quick ? 450 : 1100; for (let k = 0; k < (quick ? 3 : 7); k++) setTimeout(() => !done && Snd.tick(), k * (T0 / (quick ? 3 : 7)));
+      setTimeout(() => { if (done) return; ov.classList.add('open'); one1 && !quick ? Snd.big() : Snd.win(); buzz([30, 40, 60]); coins(root, t, quick ? 14 : 30); }, T0);
+      setTimeout(() => ov.addEventListener('click', close), T0 + 300); setTimeout(close, T0 + (quick ? 1700 : 3800)); });
     async function one(r, fast) {
       F.start(r); msg.textContent = fast ? '' : 'Dropping the coin…'; msg.className = 'ign-msg'; layout(r); SPD = fast ? 2.2 : 1; draw(); Snd.whoosh(); st.hang = false; spawnCoin(0);
       await waitLanded(1); buzz(15); Snd.thud(); msg.textContent = fast ? '' : 'The pusher moves…'; await sleep(fast ? 100 : 400);
       const res = await sweep(r.win ? 76 : 42, fast ? 0.8 : (r.win ? 2.4 : 2.0), fast); const winTk = res.winners[0];
       rep = { win: !!r.win, winnerFell: !!(winTk && winTk.fall), otherPrizeFell: st.toks.some(tk => tk.fall && tk.p && !tk.win) };
-      if (r.win) { st.glow = true; const w = winTk && winTk.fall ? winTk.fall.x : 180; Snd.coin(); burstAt(w, 500, 28, ['#ffd84d', '#fff', t.win || '#22d36b']); if (!fast) { const rc = cb.getBoundingClientRect(); coins(root, t, 14, rc.left + w / DW * rc.width, rc.top + rc.height * 0.85); } msg.textContent = winText(r.win) + '!'; msg.className = 'ign-msg win'; }
+      if (r.win) { st.glow = true; const w = winTk && winTk.fall ? winTk.fall.x : 180; Snd.coin(); burstAt(w, 500, 28, ['#ffd84d', '#fff', t.win || '#22d36b']); if (!fast) { const rc = cb.getBoundingClientRect(); coins(root, t, 14, rc.left + w / DW * rc.width, rc.top + rc.height * 0.85); } msg.textContent = 'A 🎁 dropped – opening it…'; msg.className = 'ign-msg win'; await sleep(fast ? 150 : 500); await giftReveal([r.win], fast); msg.textContent = winText(r.win) + '!'; }
+      else if (st.toks.some(x => x.tease && x.hang && !x.fall)) { Snd.lose(); buzz([20, 60, 20]); msg.textContent = 'Sooo close! 😱 The 🎁 is hanging over the edge…'; msg.className = 'ign-msg lose'; }
       else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell – no prize token' : 'So close – nothing fell'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 300 : 900); await retract(fast); await sleep(fast ? 120 : 450); return r;
     }
@@ -1027,7 +1043,7 @@
         const W = g.filter(r => r.win), wins = W.slice(0, 5).map(r => prizes.find(p => p.i === r.win.i) || r.win), A = wins.length ? 76 : 42;
         F.start(g[g.length - 1]); msg.textContent = N > 30 ? `The pusher moves… ${nf(seen)} / ${nf(N)}` : 'The pusher moves…'; msg.className = 'ign-msg'; prep(wins, A); await sleep(100);
         const res = await sweep(A, wins.length ? 1.4 : 1.0, false); wonN += W.length; (rep = rep && rep.batch ? rep : { batch: [] }).batch.push({ n: wins.length, fell: res.winners.filter(x => x.fall).length, other: st.toks.some(x => x.fall && x.p && !x.win && !x.was), nPrize: res.nPrize });
-        if (W.length) { st.glow = true; Snd.coin(); res.winners.filter(x => x.fall).forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `${W.length} prize${W.length > 1 ? 's' : ''} dropped!`; msg.className = 'ign-msg win'; F.end(W[W.length - 1]); }
+        if (W.length) { st.glow = true; Snd.coin(); res.winners.filter(x => x.fall).forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `${W.length} prize${W.length > 1 ? 's' : ''} dropped!`; msg.className = 'ign-msg win'; F.end(W[W.length - 1]); await sleep(250); await giftReveal(W.map(r => r.win), true); }
         else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell' : 'Nothing fell this time'; msg.className = 'ign-msg lose'; }
         await sleep(320); st.glow = false; st.toks.forEach(x => { if (x.fall && x.p) x.was = true; }); await retract(gi === groups.length - 1); refill(); await sleep(40); }
       await sleep(250); await summary(root, t, R); msg.textContent = wonN ? `${nf(wonN)} instant win${wonN > 1 ? 's' : ''} from ${nf(N)} coins!` : `${nf(N)} coins dropped – no wins this time`; msg.className = 'ign-msg ' + (wonN ? 'win' : 'lose'); }
