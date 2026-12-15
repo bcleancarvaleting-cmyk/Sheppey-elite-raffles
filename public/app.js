@@ -265,6 +265,15 @@ function bbar() {
 }
 // scheduled launches show a 'new competition coming soon' artwork with a countdown instead of the prize photo
 const soonArt = (c, big) => `<div class="soon-art ${big ? 'big' : ''}"><span class="sa-rk">🚀</span><small>NEW COMPETITION</small><b>COMING SOON</b>${c.goLiveAt ? cdHTML(c.goLiveAt, big) : ''}</div>`;
+// ---------- COMING SOON: the prize photo, the end prize and the instant wins – no price or ticket counts until it launches ----------
+const soonImg = (c, big) => c.image ? `<div class="soon-ov ${big ? 'big' : ''}"><b>🚀 COMING SOON</b>${c.goLiveAt ? cdHTML(c.goLiveAt, big) : ''}</div>` : soonArt(c, big);
+const soonStats = c => { const L = (c.instant || []).filter(P => P.count > 0); return { n: L.reduce((a, P) => a + P.count, 0), v: L.reduce((a, P) => a + (P.cash || P.value || 0) * P.count, 0) }; };
+const soonInfo = (c, big) => { const { n, v } = soonStats(c), main = (c.prizes || [])[0] || c.title;
+  return `<div class="soon-info ${big ? 'big' : ''}"><div class="si-row"><span>🏆</span><div><small>End prize</small><b>${esc(main)}</b></div></div>${n ? `<div class="si-row iw"><span>⚡</span><div><small>Instant wins</small><b>${n.toLocaleString('en-GB')} to be won${v ? ` · worth ${gbp(v)}` : ''}</b></div></div>` : ''}</div>`; };
+function soonCard(c) { const { n } = soonStats(c);
+  return `<a class="ccard soon-card" href="#comp-${c.id}"><div class="img" style="${img(c.image)}">${soonImg(c)}</div>
+    <div class="body"><div class="ctags"><div class="cmr n${n ? 2 : 1}"><span class="ct sm ty ty-soon"><i class="l">🚀 Coming soon</i><i class="s">🚀 Soon</i></span>${n ? '<span class="ct sm ty ty-instant"><i class="l">⚡ Instant wins</i><i class="s">⚡ Instant</i></span>' : ''}</div></div>
+      <h3>${esc(c.title)}</h3>${soonInfo(c)}<div class="ends2">🚀 Launches ${fdt(c.goLiveAt)}</div><span class="btn ring">🤍 Save – tell me when it’s live</span></div></a>`; }
 function iwSection(I) {
   const left = I.prizes.reduce((a, P) => a + P.count - P.won, 0), total = I.prizes.reduce((a, P) => a + P.count, 0);
   const myP = I.myPlays || 0;
@@ -281,6 +290,7 @@ const GAME_SHORT = { rocket: '🚀 To the Moon', hilo: '🃏 Hi-Lo', lms: '☠�
 const gameStyle = c => c.gameMode && c.gameMode !== 'standard' ? c.gameMode : ['marble', 'rocket', 'tower', 'lms', 'bingo'].includes(c.drawMethod) ? c.drawMethod : null;
 const TYPE_TAG = { draw: '🎟️ Prize draw', game: '🎮 Live game', instant: '⚡ Instant wins', free: '🎁 Free draw' };
 function card(c) {
+  if (c.status === 'scheduled') return soonCard(c);
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
   return `<a class="ccard ${gs ? 'is-game' : ''}" href="#comp-${c.id}">
     <div class="img ${(c.bundles || []).length && c.status === 'live' ? 'has-offer' : ''}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
@@ -316,11 +326,11 @@ function card(c) {
 // half-size card for the Almost sold out / Ending soon strips
 function miniCard(c, kind) {
   const free = c.type === 'free', ends = c.endsAt && Date.parse(c.endsAt) > Date.now();
-  return `<a class="mcard" href="#comp-${c.id}"><div class="m-img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt({}) : ''}${kind === 'almost' ? `<span class="m-badge hot">🔥 ${Math.floor(c.pct)}% sold</span>` : kind === 'game' ? `<span class="m-badge game">${{ duck: '🦆 Duck race', race: '🏁 Race', banker: '💼 Banker', hilo: '🃏 Hi-Lo', marble: '🔮 Marble Run', rocket: '🚀 To the Moon', tower: '🧱 Tower Drop', lms: '☠️ Last Man' }[gameStyle(c)] || '🎮 Live game'}</span>` : ''}${(c.bundles || []).length ? `<span class="m-bund">🎁 ${c.bundles[0].buy}+${c.bundles[0].free}</span>` : ''}</div>
+  return `<a class="mcard" href="#comp-${c.id}"><div class="m-img" style="${img(c.image)}">${c.status === 'scheduled' ? soonImg({ image: c.image }) : ''}${kind === 'almost' ? `<span class="m-badge hot">🔥 ${Math.floor(c.pct)}% sold</span>` : kind === 'game' ? `<span class="m-badge game">${{ duck: '🦆 Duck race', race: '🏁 Race', banker: '💼 Banker', hilo: '🃏 Hi-Lo', marble: '🔮 Marble Run', rocket: '🚀 To the Moon', tower: '🧱 Tower Drop', lms: '☠️ Last Man' }[gameStyle(c)] || '🎮 Live game'}</span>` : ''}${(c.bundles || []).length ? `<span class="m-bund">🎁 ${c.bundles[0].buy}+${c.bundles[0].free}</span>` : ''}</div>
     <div class="m-body"><b>${esc(c.title)}</b>
       ${kind === 'ending' && ends ? cdHTML(c.endsAt) : kind === 'soon' && c.goLiveAt ? cdHTML(c.goLiveAt) : ''}
-      <div class="m-row"><span class="m-price">${free ? 'FREE' : gbp(c.price)}</span><small>${c.unlimited ? c.sold.toLocaleString() + ' in' : Math.floor(c.pct) + '% sold'}</small></div>
-      ${c.unlimited ? '' : `<div class="m-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div>`}</div></a>`;
+      ${c.status === 'scheduled' ? (() => { const { n } = soonStats(c); return `<div class="soon-mini"><span>🏆 <b>${esc((c.prizes || [])[0] || c.title)}</b></span>${n ? `<span class="iw">⚡ ${n.toLocaleString('en-GB')} instant wins</span>` : ''}</div>`; })() : `<div class="m-row"><span class="m-price">${free ? 'FREE' : gbp(c.price)}</span><small>${c.unlimited ? c.sold.toLocaleString() + ' in' : Math.floor(c.pct) + '% sold'}</small></div>
+      ${c.unlimited ? '' : `<div class="m-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div>`}`}</div></a>`;
 }
 
 // ---------- views ----------
@@ -849,15 +859,15 @@ async function viewComp(id) {
     ${d.instant && iwLine(d.instant.prizes) ? `<div class="iw-top">${iwLine(d.instant.prizes, { btn: true })}</div>` : ''}
     <h1 class="d cp-title chrome">${esc(c.title)}</h1>
     <div class="cp-grid">
-      <div><div class="cp-img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c, true) : ''}${stamp(c, true)}${['live', 'scheduled'].includes(c.status) ? `<button class="cp-fav ${(me?.favs || []).includes(c.id) ? 'on' : ''}" data-fav="${c.id}" aria-label="Save to favourites">${(me?.favs || []).includes(c.id) ? '❤️' : '🤍'}<span>${(me?.favs || []).includes(c.id) ? 'Saved' : 'Save'}</span></button>` : ''}</div><div class="c-draw cp-community">Supporting our local community, one prize at a time</div>
+      <div><div class="cp-img" style="${img(c.image)}">${c.status === 'scheduled' ? soonImg(c, true) : ''}${stamp(c, true)}${['live', 'scheduled'].includes(c.status) ? `<button class="cp-fav ${(me?.favs || []).includes(c.id) ? 'on' : ''}" data-fav="${c.id}" aria-label="Save to favourites">${(me?.favs || []).includes(c.id) ? '❤️' : '🤍'}<span>${(me?.favs || []).includes(c.id) ? 'Saved' : 'Save'}</span></button>` : ''}</div><div class="c-draw cp-community">Supporting our local community, one prize at a time</div>
 </div>
       <div>
         <div class="panel">
           ${c.flash && c.status === 'live' ? `<div class="flash-note">⚡ <b>${esc(c.flash.title)}: ${esc(c.flash.label)}</b> – ${c.flash.kind === 'bogo' ? `buy ${c.flash.buy}, get ${c.flash.free} free, added automatically` : 'price already reduced'} · ends ${new Date(c.flash.endAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}</div>` : ''}
-          <div class="price-c"><b>${free ? 'FREE' : priceHTML(c, gbp2)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
+          ${c.status === 'scheduled' ? soonInfo(c, true) : `<div class="price-c"><b>${free ? 'FREE' : priceHTML(c, gbp2)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
           ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span><span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span></div>${blocks(c.pct)}<div class="pbar-sub">${c.available.toLocaleString()} tickets left</div></div>`}
           ${c.endsAt && !c.winners.length && c.status === 'live' ? cdHTML(c.endsAt, true) : ''}
-          <div class="ending"><span class="dot"></span><span id="countdown">${c.winners.length ? (c.status === 'drawn' ? 'Draw complete' : 'Draw in progress') : c.endsAt ? (Date.parse(c.endsAt) > Date.now() ? 'Closes ' + fdt(c.endsAt) + (c.unlimited ? '' : ' or when it sells out') : 'Entries closed') : 'Drawn live the moment it sells out'}</span></div>
+          <div class="ending"><span class="dot"></span><span id="countdown">${c.winners.length ? (c.status === 'drawn' ? 'Draw complete' : 'Draw in progress') : c.endsAt ? (Date.parse(c.endsAt) > Date.now() ? 'Closes ' + fdt(c.endsAt) + (c.unlimited ? '' : ' or when it sells out') : 'Entries closed') : 'Drawn live the moment it sells out'}</span></div>`}
           ${c.eligibility === 'kent' ? '<div class="kent-note">📍 Open to Kent residents only</div>' : ''}
           ${c.appOnly ? '<div class="kent-note app-note">📱 App-exclusive competition – enter in the Sheppey Elite app</div>' : ''}
           ${c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `<div class="kent-note lucky-note">🍀 <b>${c.refundCount} free tickets to be found</b> – lucky tickets win their money back, revealed live after the main prize and paid into your account as ${c.refundPay === 'cash' ? 'cash' : 'credit'}.</div>` : ''}
@@ -867,11 +877,11 @@ async function viewComp(id) {
           ${c.prizePay === 'credit' || c.prizePay === 'cash' ? `<div class="kent-note pay-note">${c.prizePay === 'credit' ? '🎟️ Won as <b>credit</b> – paid straight into the winner’s credit balance to spend on any competition' : '💷 Won as <b>cash</b> – paid straight into the winner’s cash balance to withdraw'}${c.gameMode && c.gameMode !== 'standard' ? ' the moment the game finishes' : ''}.</div>` : ''}
           ${c.gameMode && c.gameMode !== 'standard' ? `<div class="kent-note game-note">${{ duck: `🦆 <b>Duck Race</b> – every ticket is a numbered duck. ${c.races > 1 ? `${c.races} races of up to 25 ducks (tickets split in order)` : 'Up to 25 ducks'} race around the Isle of Sheppey live when it sells out – first duck home wins.`, race: `🏁 <b>Race Around Sheppey</b> – every ticket is a numbered car. ${c.races > 1 ? `${c.races} races of up to 25 cars. ` : ''}They cross Kingsferry Bridge to start, then race laps of the island – first past the flag wins.`, hilo: `🃏 <b>Higher or Lower</b> – when it sells out ${c.hiloPlayers} player${c.hiloPlayers > 1 ? 's are' : ' is'} picked live at random. Call higher or lower to climb the prize ladder to <b>${gbp(c.hiloMax)}</b> – cash out any time, with safe levels on the way.`, banker: `💼 <b>Elite Banker</b> – when it sells out ${c.bankerPlayers} player${c.bankerPlayers > 1 ? 's are' : ' is'} picked live at random to play for up to <b>${gbp(c.bankerMax)}</b>. 22 boxes, the Banker calls with offers – deal or no deal?` }[c.gameMode]}</div>` : ''}
           <div id="cpResult">${c.winners.length ? drawResult(c) : ''}</div>
-          <div class="tabs ${c.winners.length || c.auto || site.postalOn === false ? 'hidden' : ''}" id="cpTabs"><button data-cptab="online" class="on">${free ? 'Enter free' : 'Online entry'}</button>${site.postalOn === false ? '' : '<button data-cptab="postal">Free entry route</button>'}</div>
+          <div class="tabs ${c.winners.length || c.auto || site.postalOn === false || c.status === 'scheduled' ? 'hidden' : ''}" id="cpTabs"><button data-cptab="online" class="on">${free ? 'Enter free' : 'Online entry'}</button>${site.postalOn === false ? '' : '<button data-cptab="postal">Free entry route</button>'}</div>
           <div id="tabOnline">${buyPanel(c, d, maxQ, qty, inBasket)}</div>
           ${site.postalOn === false ? '' : `<div id="tabPostal" class="hidden"><p class="muted" style="margin:0">${postalText()}</p></div>`}
         </div>
-        <p class="notice">🏆 ${c.unlimited ? 'Open to everyone – drawn live on the end date.' : `This prize is won when the competition sells out${c.endsAt ? ' or at its end date' : ''}.`} ${free && c.maxPerPerson ? `Limit ${c.maxPerPerson} free ticket${c.maxPerPerson > 1 ? 's' : ''} per person.` : ''}</p>
+        <p class="notice ${c.status === 'scheduled' ? 'hidden' : ''}">🏆 ${c.unlimited ? 'Open to everyone – drawn live on the end date.' : `This prize is won when the competition sells out${c.endsAt ? ' or at its end date' : ''}.`} ${free && c.maxPerPerson ? `Limit ${c.maxPerPerson} free ticket${c.maxPerPerson > 1 ? 's' : ''} per person.` : ''}</p>
       </div>
     </div>
 
