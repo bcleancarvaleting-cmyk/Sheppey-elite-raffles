@@ -3232,3 +3232,4 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .pr-ic{font-size:22px;width:28px;text-align:center;flex:none}.pr-t{flex:1;min-width:0}.pr-t b{display:block;font-size:13.5px;line-height:1.25}.pr-t small{opacity:.7;font-size:12px}
 .pr-row .btn.sm{flex:none;min-height:36px;padding:0 16px}.pr-ok{flex:none;font-size:12px;font-weight:700;opacity:.85;text-align:right;max-width:40%}
 .pr-list .pr-claim{margin:0 0 4px;padding:8px;border:1px dashed rgba(255,216,77,.5);border-radius:12px}
+.igd-skip{position:absolute;right:8px;top:8px;z-index:25;padding:7px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.35);background:rgba(10,7,36,.75);color:#fff;font:800 12px Inter,sans-serif;backdrop-filter:blur(4px);cursor:pointer}.igd-skip:disabled{opacity:.6}

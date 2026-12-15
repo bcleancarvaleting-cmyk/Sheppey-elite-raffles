@@ -972,12 +972,12 @@
     const burstAt = (x, y, n, cols) => { for (let k = 0; k < n; k++) st.parts.push({ x, y, vx: rnd(-3, 3), vy: rnd(-5, -0.5), s: rnd(1.5, 3.4), l: rint(26, 40), c: pick(cols) }); };
     let raf = 0, dead = false, rep = null, SPD = 1;
     // coins: each one falls through the pinball board, drops from the slot onto the plate in front of the pusher and joins the pile
-    const spawnCoin = delay => st.coins.push({ x: rnd(120, 240), y: 36, vx: rnd(-50, 50), vy: 0, ph: 0, stage: 0, delay, t: 0, slow: 0 });
+    const spawnCoin = (delay, spread) => st.coins.push({ x: rnd(120, 240), y: 36, vx: rnd(-50, 50), vy: 0, ph: 0, stage: 0, delay, t: 0, slow: 0, spread });
     const tickCoins = dt => { const sp = SPD; for (const cn of st.coins) { if (cn.done) continue; if (cn.delay > 0) { cn.delay -= dt; continue; }
         if (cn.stage === 0) { const n = Math.ceil(dt * sp / (1 / 120)); for (let k = 0; k < n; k++) dropStep(cn, dt * sp / n, q => { q.lit = 1; const now = performance.now(); if (!q.kick && now - (q.hitAt || 0) > 90) { q.hitAt = now; burstAt(q.x, q.y, 2, ['#fff', '#bfe0ff']); } if (now - st.lastClack > 38) { st.lastClack = now; q.kick ? (Snd.bumper(), buzz(8)) : Snd.beep(8 - Math.round((q.y - 50) / 24)); if (q.kick) burstAt(q.x, q.y, 5, ['#ffd84d', '#ff8fb8', '#fff']); } });
           cn.t += dt * sp; if (Math.hypot(cn.vx, cn.vy) < 16 && cn.y > 100 && cn.y < 246) { cn.slow += dt; if (cn.slow > 0.5) { cn.vx += cn.x > 180 ? -90 : 90; cn.vy -= 60; cn.slow = 0; } } else cn.slow = 0;
           if (cn.t > 9 && cn.y < 246) { cn.x += (180 - cn.x) * 0.15; cn.y += 3; cn.vx = 0; cn.vy = 80; }
-          if (cn.y >= 264) { cn.stage = 1; cn.vy = 160; cn.tx = 180 + rnd(-6, 6); cn.y0 = cn.y; } }
+          if (cn.y >= 264) { cn.stage = 1; cn.vy = 160; cn.tx = cn.spread ? rnd(50, 310) : 180 + rnd(-6, 6); cn.y0 = cn.y; } }
         else { cn.vy += 900 * dt * sp; cn.y += cn.vy * dt * sp; cn.x += (cn.tx - cn.x) * 0.25; const ty = st.front + 17; cn.s = 1 + 0.45 * Math.min(1, (cn.y - 248) / (ty - 248));
           if (cn.y >= ty) { cn.done = 1; st.landed++; const nt = plain(cn.x, ty); nt.m = GOLDC; st.toks.push(nt); if (performance.now() - st.lastClack > 60) { st.lastClack = performance.now(); Snd.clack(); } } } }
       if (st.coins.length && st.coins.every(cn => cn.done)) st.coins = []; };
@@ -1032,21 +1032,29 @@
       else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell – no prize token' : 'So close – nothing fell'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 300 : 900); await retract(fast); await sleep(fast ? 120 : 450); return r;
     }
-    // drop all: works for any number of tickets – up to 30 coins are actually animated (each stands for a share of the tickets),
-    // the pusher works through them in up to 6 sweeps, and every win is counted and shown at the end
+    // drop all, like a real machine: coins pour in 250 at a time and pile up in front of the pusher, then it pushes; repeat.
+    // About 22 coins per wave are actually animated (each stands for a share of the 250), the pile keeps what lands so it
+    // builds up towards the edge, later waves speed up, and "Skip" jumps straight to the results.
     async function dropAll(R) {
-      layout({}, true); SPD = 1.15; draw(); st.hang = false; const N = R.length, sweeps = Math.min(N, 6), size = Math.ceil(N / sweeps), groups = []; for (let i = 0; i < N; i += size) groups.push(R.slice(i, i + size));
-      const VIS = Math.min(N, 30), visOf = groups.map(g => Math.max(1, Math.round(VIS * g.length / N))), totVis = visOf.reduce((x, y) => x + y, 0);
-      const nf = n => n.toLocaleString('en-GB'); msg.textContent = `Dropping ${nf(N)} coin${N > 1 ? 's' : ''}…`; msg.className = 'ign-msg';
-      const gap = Math.max(0.06, Math.min(0.28, 2.4 / totVis)); Snd.whoosh(); for (let k = 0; k < totVis; k++) spawnCoin(k * gap); let landedNeed = 0, wonN = 0, seen = 0; rep = null;
-      for (let gi = 0; gi < groups.length; gi++) { const g = groups[gi]; landedNeed += visOf[gi]; seen += g.length; await waitLanded(landedNeed);
-        const W = g.filter(r => r.win), wins = W.slice(0, 5).map(r => prizes.find(p => p.i === r.win.i) || r.win), A = wins.length ? 76 : 42;
-        F.start(g[g.length - 1]); msg.textContent = N > 30 ? `The pusher moves… ${nf(seen)} / ${nf(N)}` : 'The pusher moves…'; msg.className = 'ign-msg'; prep(wins, A); await sleep(100);
-        const res = await sweep(A, wins.length ? 1.4 : 1.0, false); wonN += W.length; (rep = rep && rep.batch ? rep : { batch: [] }).batch.push({ n: wins.length, fell: res.winners.filter(x => x.fall).length, other: st.toks.some(x => x.fall && x.p && !x.win && !x.was), nPrize: res.nPrize });
-        if (W.length) { st.glow = true; Snd.coin(); res.winners.filter(x => x.fall).forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `${W.length} prize${W.length > 1 ? 's' : ''} dropped!`; msg.className = 'ign-msg win'; F.end(W[W.length - 1]); await sleep(250); await giftReveal(W.map(r => r.win), true); }
-        else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell' : 'Nothing fell this time'; msg.className = 'ign-msg lose'; }
-        await sleep(320); st.glow = false; st.toks.forEach(x => { if (x.fall && x.p) x.was = true; }); await retract(gi === groups.length - 1); refill(); await sleep(40); }
-      await sleep(250); await summary(root, t, R); msg.textContent = wonN ? `${nf(wonN)} instant win${wonN > 1 ? 's' : ''} from ${nf(N)} coins!` : `${nf(N)} coins dropped – no wins this time`; msg.className = 'ign-msg ' + (wonN ? 'win' : 'lose'); }
+      layout({}, true); draw(); st.hang = false; const N = R.length, WAVE = 250, waves = []; for (let i = 0; i < N; i += WAVE) waves.push(R.slice(i, i + WAVE));
+      const nf = n => n.toLocaleString('en-GB'); let skip = false, done = 0, wonN = 0, revealed = 0; rep = { batch: [] };
+      const sk = waves.length > 2 ? Object.assign(document.createElement('button'), { type: 'button', className: 'igd-skip', textContent: '⏩ Skip to results' }) : null; if (sk) { sk.onclick = () => { skip = true; sk.disabled = true; sk.textContent = 'Skipping…'; }; F.play.appendChild(sk); }
+      for (let wi = 0; wi < waves.length && !skip; wi++) { const g = waves[wi], quick = wi >= 3; SPD = wi < 3 ? 2 : wi < 8 ? 2.6 : 3.2;
+        const V = Math.min(g.length, 22); st.landed = 0; Snd.whoosh(); for (let k = 0; k < V; k++) spawnCoin(k * (quick ? 0.035 : 0.06), true);
+        msg.textContent = `🪙 Dropping ${nf(g.length)} coins…  ${nf(done + g.length)} / ${nf(N)}`; msg.className = 'ign-msg'; F.start(g[g.length - 1]);
+        await waitLanded(Math.ceil(V * 0.8)); if (skip) break; done += g.length; // stragglers keep falling while it pushes
+        const W = g.filter(r => r.win), wins = W.slice(0, 5).map(r => prizes.find(p => p.i === r.win.i) || r.win), A = wins.length ? 74 : 46;
+        msg.textContent = `The pusher moves…  ${nf(done)} / ${nf(N)}`; prep(wins, A); await sleep(quick ? 40 : 120);
+        const res = await sweep(A, (wins.length ? 1.2 : 0.85) / (quick ? 1.4 : 1), quick); wonN += W.length; rep.batch.push({ n: wins.length, fell: res.winners.filter(x => x.fall).length, other: st.toks.some(x => x.fall && x.p && !x.win && !x.was), nPrize: res.nPrize });
+        if (W.length) { st.glow = true; Snd.coin(); res.winners.filter(x => x.fall).forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `🎁 ${W.length} gift${W.length > 1 ? 's' : ''} dropped!  ${nf(wonN)} so far`; msg.className = 'ign-msg win'; F.end(W[W.length - 1]);
+          if (revealed < 3 && !skip) { revealed++; await sleep(200); await giftReveal(W.map(r => r.win), true); } else await sleep(quick ? 200 : 380); }
+        else { Snd.stop(); msg.textContent = res.nPlain ? `Coppers fell – no gift  ${nf(done)} / ${nf(N)}` : `Nothing fell – it's piling up…  ${nf(done)} / ${nf(N)}`; msg.className = 'ign-msg lose'; await sleep(quick ? 120 : 300); }
+        st.glow = false; st.toks.forEach(x => { if (x.fall && x.p) x.was = true; x.hang = 0; });
+        // keep the pile big but not endless: trim the coins furthest back (they're hidden by the pusher anyway)
+        const L = st.toks.filter(x => !x.fall && !x.p); if (L.length > 95) { const cut = new Set(L.sort((u, v) => u.y - v.y).slice(0, L.length - 95)); st.toks = st.toks.filter(x => !cut.has(x)); }
+        await retract(quick || wi === waves.length - 1); refill(); }
+      if (sk) sk.remove(); SPD = 1;
+      wonN = R.filter(r => r.win).length; await sleep(200); await summary(root, t, R); msg.textContent = wonN ? `${nf(wonN)} instant win${wonN > 1 ? 's' : ''} from ${nf(N)} coins!` : `${nf(N)} coins dropped – no wins this time`; msg.className = 'ign-msg ' + (wonN ? 'win' : 'lose'); }
     return { mode: 'batch', labels: { one: '🪙 Drop 1', all: '🪙 Drop all' }, play: (R, auto) => (R.length > 1 && !auto) ? dropAll(R) : finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
   }
 
@@ -1083,8 +1091,23 @@
     more.onclick = page; page(); };
   requestAnimationFrame(step);
 }
+  // ---------- shared with the play page and the admin Game Centre preview ----------
+  const gbp2 = p => '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // the two choices for a prize the player still has to claim
+  function claimBtns(w) { if (w.choice.alt) return `<div class="pc-choose"><button class="btn block" data-choose="prize" data-comp="${w.compId}" data-tk="${w.ticket}">🎁 Take the prize</button><button class="btn block ghost" data-choose="cash" data-comp="${w.compId}" data-tk="${w.ticket}">💷 Take ${gbp2(w.choice.cash)} cash instead</button></div>`;
+    return `<div class="pc-choose"><button class="btn block" data-choose="cash" data-comp="${w.compId}" data-tk="${w.ticket}">💷 Take ${gbp2(w.choice.cash)} cash</button><button class="btn block ghost" data-choose="tickets" data-comp="${w.compId}" data-tk="${w.ticket}">🎟️ Take ${w.choice.qty} tickets${w.choice.ticketsIn ? ' in ' + esc(w.choice.ticketsIn) : ''}</button></div>`; }
+  // "Your review" under the game: this visit's plays and wins, then every prize won in the competition with Claim buttons
+  function reviewHTML({ plays, sw, mine }) { const nf = n => n.toLocaleString('en-GB'), pend = mine.filter(w => w.choice && w.choice.state === 'pending'), tot = mine.length, won = sw.reduce((a, w) => a + (w.cash || 0), 0);
+    const pendCash = pend.filter(w => w.choice.alt || w.choice.cash).reduce((a, w) => a + (w.choice.cash || 0), 0), anyAlt = pend.some(w => w.choice.alt);
+    const st = w => w.choice ? (w.choice.state === 'pending' ? `<button class="btn sm ring-glow" data-claimrow="${w.ticket}">Claim</button>` : w.choice.state === 'cash' ? `<span class="pr-ok">💷 Cash taken</span>` : w.choice.state === 'prize' ? `<span class="pr-ok">🎁 Claimed</span>` : `<span class="pr-ok">🎟️ Tickets added</span>`)
+      : w.paid ? `<span class="pr-ok">✅ ${gbp2(w.paid)} ${w.credit ? 'credit' : 'paid in'}</span>` : `<span class="pr-ok">🎁 We’ll be in touch</span>`;
+    return `<div class="play-rev"><b>📊 Your review</b><div class="pr-grid"><div><i>${nf(plays)}</i><small>play${plays === 1 ? '' : 's'}</small></div><div class="${sw.length ? 'g' : ''}"><i>${nf(sw.length)}</i><small>${sw.length === 1 ? 'win' : 'wins'}</small></div><div><i>${nf(plays - sw.length)}</i><small>no win</small></div></div><div class="pr-total ${won ? 'g' : ''}"><small>Cash & credit won</small><b>${gbp2(won)}</b></div>
+      <small class="muted">${!plays ? '🎮 Play to see your results here' : sw.length ? '🎉 Congratulations!' : 'No wins this time – better luck next time!'} · ${tot} win${tot === 1 ? '' : 's'} in total in this competition</small>
+      ${tot ? `<div class="pr-list-h"><b>🏆 Your prizes</b>${pend.length ? `<span class="pr-badge">${pend.length} to claim</span>` : ''}</div>
+      ${pend.length > 1 ? `<div class="pr-all">${pendCash ? `<button class="btn sm" data-claimall="cash">💷 Take cash for all ${pend.length} (${gbp2(pendCash)})</button>` : ''}${anyAlt ? `<button class="btn ghost sm" data-claimall="prize">🎁 Take all the prizes</button>` : ''}</div>` : ''}
+      <div class="pr-list">${mine.map(w => `<div class="pr-row${w.choice && w.choice.state === 'pending' ? ' due' : ''}" data-row="${w.ticket}"><span class="pr-ic">${iconHTML(w.icon || '🎁')}</span><div class="pr-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><small>Ticket #${w.ticket}${w.choice && w.choice.state === 'pending' && w.choice.alt ? ` · or ${gbp2(w.choice.cash)} cash` : ''}</small></div>${st(w)}</div>`).join('')}</div>` : ''}</div>`; }
   window.IGames = {
-    KINDS: Object.keys(KINDS), NAMES, _dropSim: dropSim, DECOS, Snd, iconHTML, revealAll, burst: (host, theme) => coins(host, theme, 36),
+    KINDS: Object.keys(KINDS), NAMES, _dropSim: dropSim, DECOS, Snd, iconHTML, revealAll, claimBtns, reviewHTML, burst: (host, theme) => coins(host, theme, 36),
     create(kind, host, o) {
       if (host._ig) { try { host._ig.destroy(); } catch { } } host.innerHTML = '';
       const F = KINDS[kind] || KINDS.scratch, dk = decoOf(o.theme); host.className = `ig-host deco-${dk} igk-${kind}`; setVars(host, o.theme);

@@ -1610,7 +1610,7 @@ async function vEmails() {
 async function vGames() {
   const site = await api('/api/site'); const T = JSON.parse(JSON.stringify(site.gameThemes || {})), keys = Object.keys(T);
   let live = site.gameSeason || 'standard', ed = live, game = 'plinko', inst = null;
-  const SAMPLE = [{ i: 0, prize: '£10 Cash', icon: '💷', cash: 1000, count: 5 }, { i: 1, prize: '£2 Credit', icon: '🎟️', cash: 200, count: 20 }, { i: 2, prize: 'Hamper', icon: '🧺', value: 2500, count: 2 }];
+  const SAMPLE = [{ i: 0, prize: '£25 Cash', icon: '💷', cash: 2500, count: 20 }, { i: 1, prize: '50p Credit', icon: '🎟️', cash: 50, credit: true, count: 40 }, { i: 2, prize: '£25 Screwfix Voucher', icon: '🎁', value: 2500, alt: 500, count: 3 }, { i: 3, prize: '£50 Just Eat Voucher', icon: '🎁', value: 5000, alt: 1000, count: 2 }];
   const field = (k, l, ph) => `<div><label>${l}</label><input data-gk="${k}" value="${esc(T[ed][k] || '')}" placeholder="${esc(ph || '')}"></div>`;
   const render = () => {
     const t = T[ed];
@@ -1623,7 +1623,7 @@ async function vGames() {
       <div class="hint">Each instant prize's own icon (set on the competition) is the winning symbol in Slots and shows on the wheel, Plinko bins and scratchcards.</div></div>
       <div class="card"><h3>Preview</h3><div class="gc-prev-tabs">${IGames.KINDS.map(k => `<button type="button" data-gcg="${k}" class="${k === game ? 'on' : ''}">${IGames.NAMES[k]}</button>`).join('')}</div>
         <p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Shown at phone size with the same buttons your customers get – nothing here is real or paid out.</p>
-        <div class="gc-phone"><div id="gcHost"></div><div class="play-bar"><button type="button" class="btn ring" id="gcOne"></button><button type="button" class="btn" id="gcAll"></button><button type="button" class="btn ghost" id="gcRev"></button></div><div id="gcReveal"></div></div>
+        <div class="gc-phone"><div id="gcHost"></div><div class="play-bar"><button type="button" class="btn ring" id="gcOne"></button><button type="button" class="btn" id="gcAll"></button><button type="button" class="btn ghost" id="gcRev"></button></div><div id="gcReveal"></div><div id="gcReview"></div></div>
         <div class="gc-sim"><label>Test with <input id="gcN" type="number" min="1" max="20000" value="1000"> tickets</label><label>Win chance <input id="gcP" type="number" min="0" max="100" step="0.5" value="2">%</label><button type="button" class="btn ghost sm" id="gcWin">▶ Preview a win</button><button type="button" class="btn ghost sm" id="gcLose">▶ Preview a loss</button></div></div></div></div>`;
     const prev = () => { try { inst && inst.destroy(); } catch { } inst = IGames.create(game, $('#gcHost'), { theme: T[ed], prizes: SAMPLE, logo: 'logo-sm.jpg' }); if (inst.mode === 'scratch') inst.deal(IGames.sample(SAMPLE, 9)); try { $('#gcReveal').innerHTML = ''; bar(); } catch { } };
     prev();
@@ -1631,20 +1631,29 @@ async function vGames() {
     $$('[data-gk]').forEach(i => i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => { T[ed][i.dataset.gk] = i.value; clearTimeout(i._t); i._t = setTimeout(prev, 250); }));
     $$('[data-gcs]').forEach(b => b.onclick = () => { ed = b.dataset.gcs; render(); });
     $$('[data-gcg]').forEach(b => b.onclick = () => { game = b.dataset.gcg; $$('[data-gcg]').forEach(x => x.classList.toggle('on', x === b)); prev(); });
-    let busy = false, auto = false;
-    const N = () => Math.max(1, Math.min(20000, +$('#gcN').value || 1)), simR = n => { const pc = Math.max(0, Math.min(100, +$('#gcP').value || 0)) / 100; return Array.from({ length: n }, (_, k) => ({ ticket: k + 1, win: Math.random() < pc ? SAMPLE[k % SAMPLE.length] : null })); };
+    let busy = false, auto = false, tkNo = 0;
+    // the same "Your review" + "Your prizes" section customers see under the game, filled from the preview plays
+    const sim = { plays: 0, sw: [], mine: [] };
+    const simAdd = R => { sim.plays += R.length; for (const r of R) if (r.win) { const P = r.win; sim.sw.push({ ticket: r.ticket, cash: P.cash || 0 }); sim.mine.push({ compId: 'preview', ticket: r.ticket, prize: P.prize, icon: P.icon, paid: P.cash || 0, credit: !!P.credit, choice: P.alt ? { state: 'pending', alt: true, cash: P.alt } : null }); } review(); };
+    const review = () => { const el = $('#gcReview'); if (!el) return; const mine = sim.mine.slice().sort((a, b) => (!!(b.choice && b.choice.state === 'pending') - !!(a.choice && a.choice.state === 'pending')) || a.ticket - b.ticket), pend = mine.filter(w => w.choice && w.choice.state === 'pending');
+      el.innerHTML = IGames.reviewHTML({ plays: sim.plays, sw: sim.sw, mine }) + (sim.plays ? '<div style="text-align:center;margin-top:8px"><button type="button" class="btn ghost sm" id="gcRevReset">↺ Reset preview results</button></div>' : '');
+      el.querySelectorAll('[data-claimrow]').forEach(b => b.onclick = () => { const w = pend.find(x => x.ticket === +b.dataset.claimrow), row = b.closest('.pr-row'); if (!w || row.nextElementSibling?.classList.contains('pr-claim')) return; row.insertAdjacentHTML('afterend', `<div class="pr-claim">${IGames.claimBtns(w)}</div>`); });
+      el.querySelectorAll('[data-claimall]').forEach(b => b.onclick = () => { const cash = b.dataset.claimall === 'cash', amt = pend.reduce((a, w) => a + (w.choice.cash || 0), 0); if (!confirm(cash ? `Take ${gbp(amt)} cash instead of all ${pend.length} prizes? It goes straight into your cash balance.` : `Take all ${pend.length} prizes? We'll be in touch to arrange them.`)) return; pend.forEach(w => { w.choice.state = cash ? 'cash' : 'prize'; }); toast('Preview only – nothing was paid'); review(); });
+      el.onclick = e => { const t = e.target.closest('[data-choose]'); if (!t) return; const w = sim.mine.find(x => x.ticket === +t.dataset.tk); if (w && w.choice) { w.choice.state = t.dataset.choose; toast('Preview only – nothing was paid'); review(); } };
+      const rs = $('#gcRevReset'); if (rs) rs.onclick = () => { sim.plays = 0; sim.sw = []; sim.mine = []; review(); }; };
+    const N = () => Math.max(1, Math.min(20000, +$('#gcN').value || 1)), simR = n => { const pc = Math.max(0, Math.min(100, +$('#gcP').value || 0)) / 100; return Array.from({ length: n }, (_, k) => ({ ticket: ++tkNo, win: Math.random() < pc ? SAMPLE[k % SAMPLE.length] : null })); };
     const bar = () => { const b = inst.mode === 'batch', n = N().toLocaleString('en-GB'); $('#gcOne').textContent = b ? inst.labels.one : inst.mode === 'scratch' ? '🎟️ New card' : '▶ Play 1';
       $('#gcAll').textContent = auto ? '⏹ Stop auto play' : b ? `${inst.labels.all} (${n})` : inst.mode === 'scratch' ? '✨ Reveal card' : `🔁 Auto play (${n})`; $('#gcRev').textContent = `⚡ Reveal all (${n})`;
       $('#gcOne').disabled = busy; $('#gcAll').disabled = busy && !auto; $('#gcRev').disabled = busy; };
     const go = async fn => { if (busy) return; busy = true; bar(); try { await fn(); } catch { } busy = false; bar(); };
-    const one = win => go(async () => { $('#gcReveal').innerHTML = ''; if (inst.mode === 'scratch') { inst.deal(IGames.sample(SAMPLE, 9)); return inst.scratchAll(); } await inst.play([{ ticket: 123, win: win === undefined ? (simR(1)[0].win) : win ? SAMPLE[0] : null }]); });
+    const one = win => go(async () => { $('#gcReveal').innerHTML = ''; if (inst.mode === 'scratch') { inst.deal(IGames.sample(SAMPLE, 9)); return inst.scratchAll(); } const R = [{ ticket: ++tkNo, win: win === undefined ? (simR(1)[0].win) : win ? SAMPLE[(tkNo % 2) + 2] : null }]; await inst.play(R); simAdd(R); });
     $('#gcOne').onclick = () => one();
     $('#gcAll').onclick = () => { if (auto) { auto = false; return bar(); }
       if (inst.mode === 'scratch') return go(async () => { inst.deal(IGames.sample(SAMPLE, 9)); await inst.scratchAll(); });
-      if (inst.mode === 'batch') return go(async () => { $('#gcReveal').innerHTML = ''; await inst.play(simR(N())); });
-      go(async () => { auto = true; bar(); const R = simR(N()); for (const r of R) { if (!auto) break; await inst.play([r], true); await new Promise(z => setTimeout(z, 250)); } auto = false; }); };
-    $('#gcRev').onclick = () => go(async () => { IGames.revealAll($('#gcReveal'), simR(N()), T[ed]); await new Promise(z => setTimeout(z, 2700)); });
-    $('#gcN').oninput = bar; bar();
+      if (inst.mode === 'batch') return go(async () => { $('#gcReveal').innerHTML = ''; const R = simR(N()); await inst.play(R); simAdd(R); });
+      go(async () => { auto = true; bar(); const R = simR(N()); for (const r of R) { if (!auto) break; await inst.play([r], true); simAdd([r]); await new Promise(z => setTimeout(z, 250)); } auto = false; }); };
+    $('#gcRev').onclick = () => go(async () => { const R = simR(N()); IGames.revealAll($('#gcReveal'), R, T[ed]); await new Promise(z => setTimeout(z, 2700)); simAdd(R); });
+    $('#gcN').oninput = bar; bar(); review();
     $('#gcWin').onclick = () => one(true); $('#gcLose').onclick = () => one(false);
     if ($('#gcLive')) $('#gcLive').onclick = () => { live = ed; render(); toast(`${T[ed].name} will go live when you save`); };
     $('#gcSave').onclick = async () => { try { await api('/api/admin/settings', { gameSeason: live, gameThemes: T }); toast('Game styles saved'); } catch (e) { toast(e.message); } };
