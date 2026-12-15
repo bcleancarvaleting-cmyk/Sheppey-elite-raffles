@@ -3255,3 +3255,9 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .notice.hidden{display:none}
 .mcard .soon-mini span{font-size:11px!important;line-height:1.35!important}.mcard .soon-ov b{white-space:nowrap;font-size:9.5px!important}
 .mcard .soon-mini .iw{white-space:normal}
+
+/* home instant winners: fixed label + slower scroll */
+.iwthin{display:flex;align-items:center;gap:0}
+.iwthin .iwt-lbl{flex:none;display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;font:400 10.5px/1.15 "Russo One",Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#ffc400;border-right:1px solid rgba(255,255,255,.18);margin-right:2px;position:relative;z-index:2;background:inherit}
+.iwthin .iwt-lbl .iws-dot{width:8px;height:8px;flex:none}
+.iwthin .iws-row{flex:1;min-width:0}

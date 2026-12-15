@@ -387,7 +387,8 @@ function iwThin() {
   if (!winInstant.length) return '';
   const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} · ${timeAgo(w.at)}</span></span><em>WON</em></a>`;
   const base = Array.from({ length: Math.max(1, Math.ceil(5 / winInstant.length)) }, () => winInstant).flat(), list = [...base, ...base];
-  return `<div class="iwthin"><div class="iws-row iws-tick"><div class="iws-track">${list.map(card).join('')}</div></div></div>`;
+  // fixed label on the left, winners slide past slowly (about 5s each) so you can read who won what
+  return `<div class="iwthin"><span class="iwt-lbl"><i class="iws-dot"></i>⚡ Recent<br>instant winners</span><div class="iws-row iws-tick"><div class="iws-track" style="animation-duration:${Math.max(30, base.length * 5)}s">${list.map(card).join('')}</div></div></div>`;
 }
 function payStrip() { return `<div class="paystrip"><div class="wrap"><b>💳 CARD PAYMENTS ACTIVATED – INCLUDING APPLE PAY</b><span class="pl-row">${PAY_LOGOS}</span><small>All major cards</small></div></div>`; }
 function viewHome(scrollTo) {
