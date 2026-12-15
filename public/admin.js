@@ -544,6 +544,74 @@ async function vFlash() {
 }
 
 // ================= EMAIL MARKETING =================
+// ---------- ✨ email writer: headline, preview, paragraphs and button from a title + the competitions attached ----------
+// No AI service needed – it mixes several phrasings with the real facts of each competition (price, end time, instant wins, % sold).
+const mkWrite = (() => {
+  const STOP = new Set('the and for with our your you are new now all win wins prize prizes comp comps competition competitions this that from just get got out has have its live cash last chance ending ends soon tonight today ticket tickets draw draws launch landed instant big huge free week weekend final'.split(' '));
+  const words = t => String(t || '').toLowerCase().replace(/,(?=\d)/g, '').replace(/[^a-z0-9£ ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
+  const pickN = (A, seed) => A[((seed % A.length) + A.length) % A.length];
+  const money = p => '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const price = p => p < 100 ? `${p}p` : money(p);
+  const when = iso => { const d = new Date(iso), now = new Date(), days = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5), tm = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '');
+    return days <= 0 ? `tonight at ${tm}` : days === 1 ? `tomorrow at ${tm}` : days < 7 ? `${d.toLocaleDateString('en-GB', { weekday: 'long' })} at ${tm}` : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }); };
+  const styleOf = t => { t = String(t).toLowerCase(); return /last chance|ending|ends|final|hours left|closing|tonight/.test(t) ? 'ending' : /instant|coin|drop|reveal|gift/.test(t) ? 'instant' : /winner|won|congrat|thank/.test(t) ? 'winners' : /launch|new|live|just landed|dropped|now open/.test(t) ? 'launch' : 'friendly'; };
+  // competitions that belong with this title: shared words first, otherwise the best fit for the style
+  function attach(title, style, comps) { const W = words(title); const live = comps.filter(c => c.status === 'live' || c.status === 'scheduled');
+    const scored = live.map(c => ({ c, n: words(c.title + ' ' + c.prizes + ' ' + c.category).filter(w => W.includes(w)).length })).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => x.c);
+    if (scored.length) return scored.slice(0, 6);
+    const end = c => c.endsAt ? Date.parse(c.endsAt) : 9e15;
+    if (style === 'ending') return live.filter(c => c.endsAt).sort((a, b) => end(a) - end(b)).slice(0, 3);
+    if (style === 'instant') { const iw = live.filter(c => c.iwN); if (iw.length) return iw.sort((a, b) => b.iwValue - a.iwValue).slice(0, 3); }
+    if (style === 'launch') return live.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 3);
+    return live.slice().sort((a, b) => (b.featured - a.featured) || end(a) - end(b)).slice(0, 3); }
+  function write(title, style, C, seed, site) { title = String(title || '').trim() || 'New prizes are live'; if (style === 'auto') style = styleOf(title);
+    const brand = site || 'Sheppey Elite Raffles', paid = C.filter(c => c.type !== 'free'), cheapest = paid.length ? Math.min(...paid.map(c => c.price)) : 0, free = C.some(c => c.type === 'free');
+    const iwN = C.reduce((a, c) => a + c.iwN, 0), iwV = C.reduce((a, c) => a + c.iwValue, 0), soon = C.filter(c => c.endsAt && Date.parse(c.endsAt) > Date.now()).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt))[0];
+    const hot = C.filter(c => c.pct >= 50).sort((a, b) => b.pct - a.pct)[0], main = C[0], hasAlt = C.some(c => c.cashAlt);
+    const em = { launch: ['🚀', '🔥', '✨', '🎉'], ending: ['⏰', '🚨', '⏳', '🔥'], instant: ['⚡', '🎁', '🪙', '💥'], winners: ['🏆', '🎉', '🥳', '👑'], friendly: ['👋', '🎟️', '💛', '🌟'] }[style];
+    const e1 = pickN(em, seed), e2 = pickN(em, seed + 1), lt = title.toLowerCase(), has = k => lt.includes(k), topic = C.length === 1 ? C[0].title : title;
+    const opener = (k, txt) => has(k) ? `${e1} ${title}` : txt;
+    const from = cheapest ? ` – tickets from ${price(cheapest)}` : free ? ' – free to enter' : '';
+    const subject = pickN({
+      launch: [`${e1} ${title}${from}`, opener('landed', `${e1} Just landed: ${title}`), opener('live', `${e1} It’s live! ${title}`)],
+      ending: [opener('last chance', `${e1} Last chance: ${title}`) + (soon && !has('end') ? ' – ends ' + when(soon.endsAt) : ''), opener('closing', `${e1} ${title} – closing soon`), opener('miss', `${e1} Don’t miss out: ${title}`)],
+      instant: [`${e1} ${title}${iwN ? ` – ${iwN.toLocaleString('en-GB')} instant wins` : ''}`, `${e1} Win instantly: ${title}`, `${e1} ${title} – could your ticket be a winner?`],
+      winners: [`${e1} ${title}`, `${e1} ${title} – could you be next?`, `${e1} More winners, more prizes: ${title}`],
+      friendly: [`${e1} ${title}`, `${e1} ${title}${from}`, `${e1} Something new from ${brand}: ${title}`] }[style], seed);
+    const preview = pickN([
+      soon ? `Ends ${when(soon.endsAt)} – don’t leave it too late` : cheapest ? `Tickets from just ${price(cheapest)}` : 'Grab your tickets before they’re gone',
+      iwN ? `${iwN.toLocaleString('en-GB')} instant wins worth ${money(iwV)} to be found` : hot ? `${hot.title} is already ${Math.round(hot.pct)}% sold` : 'Local competitions, real winners',
+      cheapest ? `From ${price(cheapest)} a ticket – good luck!` : `Your next win could be one click away`], seed + 2);
+    const heading = pickN({
+      launch: [`${title} ${e2}`, `It’s here – ${title}!`, `${title} is LIVE`],
+      ending: [`Time’s nearly up! ${e2}`, `${topic} ends soon`, `Last call for ${topic}`],
+      instant: [`${title} ${e2}`, `Will your ticket be a winner?`, `Instant wins are waiting!`],
+      winners: [`${title} ${e2}`, `Congratulations to our winners!`, `Could you be our next winner?`],
+      friendly: [`${title} ${e2}`, `${title}`, `Here’s what’s new this week`] }[style], seed);
+    const P = [];
+    P.push(pickN({
+      launch: [`We’ve just launched **${title}** and we think you’re going to love it.`, `Big news – **${title}** is now live on ${brand}!`, `It’s finally here: **${title}**. Tickets are on sale right now.`],
+      ending: [`Just a quick one – **${topic}** is closing soon, so if you’ve been meaning to enter, now’s the time.`, `The clock is ticking on **${topic}** and tickets are going fast.`, `This is your last chance to get into **${topic}**.`],
+      instant: [`**${title}** is packed with instant wins – play your tickets and you’ll find out straight away if you’ve won.`, `With **${title}** you don’t have to wait for a draw – every ticket is revealed instantly.`, `Fancy finding out if you’ve won in seconds? **${title}** is full of instant prizes.`],
+      winners: [`Another fantastic week for our players – **${title}**!`, `We love handing out prizes, and **${title}** proves it.`, `Huge congratulations to everyone who won with us recently.`],
+      friendly: [`We hope you’re well! We’ve got something we think you’ll like: **${title}**.`, `Thanks for being part of the ${brand} community – here’s the latest: **${title}**.`, `Here’s a quick look at **${title}** and what you could win.`] }[style], seed));
+    const facts = [];
+    if (main && main.prizes) facts.push(`Up for grabs: **${main.prizes}**${main.cashAlt ? ` (or ${money(main.cashAlt)} cash if you’d prefer)` : ''}.`);
+    if (iwN) facts.push(`There ${iwN === 1 ? 'is' : 'are'} **${iwN.toLocaleString('en-GB')} instant win${iwN === 1 ? '' : 's'}** worth **${money(iwV)}** hidden in the tickets – every one is a 🎁 you could open straight away.`);
+    if (cheapest) facts.push(`Tickets start from just **${price(cheapest)}**${C.length > 1 ? ` across ${C.length} competitions` : ''}.`);
+    if (free) facts.push(`There’s even a **free** competition to enter – no catch.`);
+    if (hot) facts.push(`${hot.title} is already **${Math.round(hot.pct)}% sold**, so don’t wait too long.`);
+    if (soon) facts.push(`${C.length > 1 ? soon.title : 'It'} ends **${when(soon.endsAt)}**.`);
+    if (hasAlt && !(main && main.cashAlt)) facts.push(`Prefer cash? Many of our prizes come with a **cash alternative**.`);
+    if (facts.length) P.push(facts.slice(0, 3).join(' '));
+    if (facts.length > 3) P.push(facts.slice(3).join(' '));
+    P.push(pickN([`Every draw is done live and provably fair, and winners are paid quickly – that’s the ${brand} promise.`, `All our draws are live and provably fair, and we’re a proud local business supporting our community.`, `Winners are announced live and paid fast. Good luck – we’d love the next winner to be you!`], seed + 3));
+    P.push(pickN(['Good luck! 🍀', 'Best of luck – see you in the draw!', 'Fingers crossed for you! 🤞'], seed + 4));
+    const btnText = pickN({ launch: ['ENTER NOW', 'SEE THE PRIZES', 'GET MY TICKETS'], ending: ['ENTER BEFORE IT CLOSES', 'GET MY TICKETS NOW', 'DON’T MISS OUT'], instant: ['PLAY FOR INSTANT WINS', 'TRY MY LUCK', 'ENTER NOW'], winners: ['SEE ALL COMPETITIONS', 'ENTER NOW', 'BE OUR NEXT WINNER'], friendly: ['SEE ALL COMPETITIONS', 'ENTER NOW', 'TAKE A LOOK'] }[style], seed);
+    return { subject, preview, heading, body: P.join('\n\n'), btnText, style }; }
+  return { attach, write, styleOf };
+})();
+
 async function vMarketing() {
   const D = await api('/api/admin/marketing'); let pick = new Set();
   $('#main').innerHTML = `<div class="ph"><h1 class="d">📣 Email marketing</h1></div>
@@ -551,6 +619,12 @@ async function vMarketing() {
     <div class="card"><small class="muted">Sending from</small><div style="font-weight:800;margin:6px 0">${esc(D.from || 'Not set – add in Settings')}</div><small class="muted">${D.siteUrl ? 'Images & links use ' + esc(D.siteUrl) : '⚠️ Set your Site address in Settings so images and links work'}</small></div></div>
   ${D.importedOff ? `<div class="card" style="margin-top:14px;border-color:rgba(34,211,107,.45)"><b>📥 ${D.importedOff} imported customers aren’t on your email list yet.</b><p class="muted" style="margin:4px 0 10px">They were told in their welcome email that they’d get your news and offers. Add them now – anyone who unsubscribes (or unticks the box when they move over) is removed automatically and never re-added.</p><button class="btn" id="mkImp">Add ${D.importedOff} imported customers to the list</button></div>` : ''}
   <div class="mk-grid"><form class="card" id="mkf"><h3>Write your email</h3>
+    <div class="mk-tabs"><button type="button" data-mt="auto" class="on">✨ Write it for me</button><button type="button" data-mt="own">✍️ Write it myself</button></div>
+    <div class="mk-ai" id="mkAi"><label>What’s the email about? <small class="muted">(a title – e.g. “Christmas Mega Instant Wins”, “Last chance – £1,000 cash”)</small></label><input id="aiT" maxlength="120" placeholder="Christmas Mega Instant Wins are live">
+      <div class="formgrid"><div><label>Style</label><select id="aiS"><option value="auto">✨ Pick from the title</option><option value="launch">🚀 New launch</option><option value="ending">⏰ Last chance / ending soon</option><option value="instant">⚡ Instant wins</option><option value="winners">🏆 Winners & thank you</option><option value="friendly">👋 Friendly update</option></select></div>
+        <div style="align-self:end"><label class="switch"><input type="checkbox" id="aiC" checked> Attach the matching competitions</label></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" id="aiGo">✨ Write it</button><button type="button" class="btn ghost" id="aiAgain" disabled>🔀 Another version</button></div>
+      <small class="muted" id="aiNote" style="display:block;margin-top:6px">Fills in the subject, preview, headline, paragraphs and button below using your competitions’ real details – then tweak anything you like.</small></div>
     <label>Subject line</label><input id="mS" maxlength="150" placeholder="🔥 3 new prizes just dropped – £1,000 cash up for grabs!">
     <label>Preview text <small class="muted">(the grey line after the subject in inboxes)</small></label><input id="mP" maxlength="150" placeholder="Tickets from 99p – they won’t last long">
     <label>Headline</label><input id="mH" maxlength="150" placeholder="New prizes are live!">
@@ -585,7 +659,18 @@ async function vMarketing() {
   $$('[data-mcancel]').forEach(bt => bt.onclick = async () => { try { await api(`/api/admin/marketing/${bt.dataset.mcancel}/cancel`, {}); toast('Scheduled email cancelled'); vMarketing(); } catch (e) { toast(e.message); } });
   count();
   let pt; const prev = () => { clearTimeout(pt); pt = setTimeout(async () => { const b = body(); if (!b.subject) b.subject = 'Preview'; if (!b.body && !b.compIds.length) b.body = 'Your message will appear here…'; try { const r = await api('/api/admin/marketing/preview', b); $('#mFrame').srcdoc = r.html; $('#mErr').textContent = ''; } catch (e) { $('#mErr').textContent = e.message; } }, 350); };
-  $('#mkf').addEventListener('input', prev);
+  $('#mkf').addEventListener('input', e => { if (e.target.closest('#mkAi')) return; prev(); });
+  // ✨ write it for me
+  $$('[data-mt]').forEach(b => b.onclick = () => { $$('[data-mt]').forEach(x => x.classList.toggle('on', x === b)); $('#mkAi').hidden = b.dataset.mt !== 'auto'; });
+  let aiSeed = Math.floor(Math.random() * 1000);
+  const setComps = ids => { pick = new Set(ids.slice(0, 6)); $$('.mk-c input').forEach(i => { i.checked = pick.has(i.value); i.closest('.mk-c').classList.toggle('on', i.checked); }); };
+  const aiRun = again => { const title = $('#aiT').value.trim(); if (!title) { $('#aiT').focus(); return toast('Type a title first'); } if (again) aiSeed++;
+    const st = $('#aiS').value === 'auto' ? mkWrite.styleOf(title) : $('#aiS').value;
+    if ($('#aiC').checked && !again) setComps(mkWrite.attach(title, st, D.comps).map(c => c.id));
+    const C = D.comps.filter(c => pick.has(c.id)), r = mkWrite.write(title, st, C, aiSeed, D.siteName);
+    $('#mS').value = r.subject; $('#mP').value = r.preview; $('#mH').value = r.heading; $('#mB').value = r.body; $('#mBt').value = r.btnText; if (!$('#mBu').value && D.siteUrl) $('#mBu').value = D.siteUrl;
+    $('#aiAgain').disabled = false; $('#aiNote').innerHTML = `✅ Written in the <b>${({ launch: 'new launch', ending: 'last chance', instant: 'instant wins', winners: 'winners', friendly: 'friendly' })[st]}</b> style${C.length ? ` with ${C.length} competition${C.length > 1 ? 's' : ''} attached (change them below)` : ' – no matching competitions found, tick some below'}. Edit anything, or try another version.`; prev(); };
+  $('#aiGo').onclick = () => aiRun(false); $('#aiAgain').onclick = () => aiRun(true); $('#aiT').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aiRun(false); } };
   $$('.mk-c input').forEach(i => i.onchange = () => { if (i.checked && pick.size >= 6) { i.checked = false; return toast('Up to 6 competitions'); } i.checked ? pick.add(i.value) : pick.delete(i.value); i.closest('.mk-c').classList.toggle('on', i.checked); prev(); });
   $('#mTest').onclick = async () => { try { const r = await api('/api/admin/marketing/test', body()); toast(`Test sent to ${r.to}`); } catch (e) { $('#mErr').textContent = e.message; } };
   $('#mkf').onsubmit = e => { e.preventDefault(); const b = body();
