@@ -2213,7 +2213,7 @@ ${name} ${phone || ''} ${town || ''}
           else { state = paid ? 'paid' : 'topay'; how = !u && P.cash > 0 ? 'No account – nothing was credited, pay them directly' : 'Prize to send / pay'; }
           if (paid) state = 'paid';
           const wd = u ? db.withdrawals.filter(w => w.userId === u.id && w.status === 'pending').reduce((a, w) => a + w.amount, 0) : 0;
-          out.push({ compId: c.id, comp: c.title, ticket: x.ticket, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit, value: P.value || 0, at: x.won.at, revealedAt: x.won.revealedAt || null, state, how,
+          out.push({ compId: c.id, comp: c.title, ticket: x.ticket, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit, value: P.value || 0, alt: altOf(P), choice: ch, altCash: x.won.altCash || 0, at: x.won.at, revealedAt: x.won.revealedAt || null, state, how,
             paid: paid ? { at: paid.at, by: paid.by, note: paid.note || '' } : null, userId: u ? u.id : null, name: u ? fullName(u) : x.won.name, email: u ? u.email : '', phone: u ? u.phone || '' : '', town: x.won.town || '', withdrawPending: wd }); }
         out.sort((a, z) => String(z.at).localeCompare(String(a.at)));
         return ok(out.slice(0, 1000));

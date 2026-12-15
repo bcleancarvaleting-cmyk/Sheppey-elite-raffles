@@ -509,3 +509,15 @@ tr.iw-hot td{background:rgba(255,159,26,.1)}tr.iw-hot td:first-child{box-shadow:
 .mk-tabs{display:flex;gap:6px;margin:4px 0 12px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05)}.mk-tabs button{flex:1;padding:10px;border:0;border-radius:9px;background:transparent;color:inherit;font:700 14px Inter,sans-serif;cursor:pointer}.mk-tabs button.on{background:linear-gradient(90deg,#1f5bff,#ff1f3d);color:#fff}
 .mk-ai{padding:12px;border-radius:14px;border:1px dashed rgba(255,216,77,.45);background:rgba(255,216,77,.05);margin-bottom:14px}.mk-ai[hidden]{display:none}
 .kpi-rev .kr-2{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}.kpi-rev .kr-2>div{display:flex;flex-direction:column}.kpi-rev .kr-2 em{font-style:normal;font-size:11px;opacity:.65;margin-top:-2px}.kpi-rev .kr-c b{color:#22d36b}
+
+/* instant winners – one compact card per win: orange = not chosen yet, green = chosen (and what), red = needs sending */
+.iwc-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.iwc{border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-left:6px solid #666;display:grid;gap:7px}
+.iwc.or{border-left-color:#ff9f1c;background:rgba(255,159,28,.07)}.iwc.gr{border-left-color:#22d36b;background:rgba(34,211,107,.06)}.iwc.gr.act{background:rgba(34,211,107,.12);border-color:rgba(34,211,107,.55)}.iwc.gr.done{opacity:.75}.iwc.rd{border-left-color:#ff1f3d;background:rgba(255,31,61,.08)}
+.iwc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.iwc-top small{opacity:.6;font-size:12px;white-space:nowrap}
+.iwc-b{font:800 12.5px Inter,sans-serif;padding:4px 10px;border-radius:99px;letter-spacing:.02em}
+.iwc.or .iwc-b{background:#ff9f1c;color:#1a0d00}.iwc.gr .iwc-b{background:#22d36b;color:#00210e}.iwc.rd .iwc-b{background:#ff1f3d;color:#fff}
+.iwc-p{display:flex;gap:9px;align-items:center}.iwc-ic{font-size:24px;width:30px;text-align:center}.iwc-p b{display:block;font-size:15px;line-height:1.2}.iwc-p small{opacity:.7;font-size:12px}
+.iwc-w{display:grid;gap:1px;font-size:13.5px}.iwc-w a{color:var(--text);font-weight:800}.iwc-w small{opacity:.65;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iwc-a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px dashed rgba(255,255,255,.12)}.iwc-a span{font-size:12.5px;opacity:.85}.iwc-a .btn{flex:none}
+.iwc.gr.act .iwc-a span{opacity:1;font-weight:700;color:#7dffb0}
