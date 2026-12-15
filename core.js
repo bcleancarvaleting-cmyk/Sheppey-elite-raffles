@@ -185,7 +185,8 @@
     const activeFlash = (db, c) => (db.flash || []).find(f => flashOn(db, f) && flashFits(f, c)) || null;
     const flashLabel = f => f.kind === 'bogo' ? (f.buy === 1 && f.free === 1 ? '2 FOR 1' : `BUY ${f.buy} GET ${f.free} FREE`) : `${f.value}% OFF`;
     const flashPublic = f => f ? { id: f.id, title: f.title, kind: f.kind, value: f.value, buy: f.buy, free: f.free, startAt: f.startAt, endAt: f.endAt, label: flashLabel(f), compIds: f.compIds || [] } : null;
-    function bundleBonus(c, qty) { let best = 0; for (const x of c.bundles || []) if (qty >= x.buy) best = Math.max(best, Math.floor(qty / x.buy) * x.free); return best; }
+    // free tickets only for the exact bundles set up on the competition (e.g. buy 75 get 10) – no scaling for other amounts
+    function bundleBonus(c, qty) { let best = 0; for (const x of c.bundles || []) if (qty === x.buy) best = Math.max(best, x.free); return best; }
     const promoUses = (db, code, uid) => db.orders.filter(o => o.promo === code && (o.status === 'pending' || o.status === 'confirmed') && (!uid || o.userId === uid)).length;
     // returns { discount, promo } or { error }
     function applyPromo(db, u, raw, lines) {

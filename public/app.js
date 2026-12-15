@@ -257,7 +257,7 @@ function bbar() {
   const rows = basket.map(b => ({ b, c: comps.find(x => x.id === b.compId) })).filter(r => r.c), n = rows.reduce((a, r) => a + r.b.qty + bonusFor(r.c, r.b.qty, me?.myComps?.[r.c.id]?.held || 0), 0);
   const total = rows.reduce((a, r) => a + r.b.qty * r.c.price, 0);
   let nudge = '';
-  for (const r of rows) { const held = me?.myComps?.[r.c.id]?.held || 0, now = bonusFor(r.c, r.b.qty, held), nxt = (r.c.bundles || []).map(x => Math.ceil((r.b.qty + 1) / x.buy) * x.buy).filter(q => q - r.b.qty <= 5 && bonusFor(r.c, q, held) > now).sort((a, z) => a - z)[0];
+  for (const r of rows) { const held = me?.myComps?.[r.c.id]?.held || 0, now = bonusFor(r.c, r.b.qty, held), nxt = (r.c.bundles || []).map(x => x.buy).filter(q => q > r.b.qty).filter(q => q - r.b.qty <= 5 && bonusFor(r.c, q, held) > now).sort((a, z) => a - z)[0];
     if (nxt) { nudge = `🎁 <b>+${nxt - r.b.qty}</b> on ${esc(r.c.title.length > 18 ? r.c.title.slice(0, 17).trim() + '…' : r.c.title)} = <b>${bonusFor(r.c, nxt, held) - now} free</b>`; break; } }
   const LV = me?.level; if (!nudge && LV && LV.next && LV.next.need - total > 0 && LV.next.need - total <= 1000) nudge = `${LVL_ICON[LV.next.name] || '⭐'} <b>${gbp(LV.next.need - total)}</b> more this month for ${esc(LV.next.name)} – ${LV.next.pct}% back`;
   if (!nudge && LV && LV.next && LV.next.need - total <= 0) nudge = `${LVL_ICON[LV.next.name] || '⭐'} This basket takes you to <b>${esc(LV.next.name)}</b> – ${LV.next.pct}% back`;
@@ -1410,7 +1410,8 @@ function wirePick(c, d, maxQ) {
   };
 }
 // ---------- odds & bundles ----------
-function bonusFor(c, qty, mine) { let b = 0; for (const x of c.bundles || []) if (qty >= x.buy) b = Math.max(b, Math.floor(qty / x.buy) * x.free);
+// free tickets only for the exact bundles set up on the competition – other amounts get none
+function bonusFor(c, qty, mine) { let b = 0; for (const x of c.bundles || []) if (qty === x.buy) b = Math.max(b, x.free);
   if (b && c.maxPerPerson) b = Math.min(b, c.maxPerPerson - (mine || 0) - qty); if (b && c.available != null) b = Math.min(b, c.available - qty); return Math.max(0, b); }
 function chanceOf(c, m, adding) {
   const k = Math.max(1, (c.prizes || []).length || 1), T = c.unlimited ? Math.max(1, c.sold + (adding || 0)) : c.totalTickets;
