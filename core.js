@@ -1366,7 +1366,7 @@ ${name} ${phone || ''} ${town || ''}
         const u = await currentUser(db, req.userToken); if (!u) return ok({ comps: [], total: 0 });
         settleInstant(db); const out = [];
         for (const c of db.comps) { if (iwGameOf(c) === 'none' || !(c.iwTickets || []).length) continue;
-          const mine = []; for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) if (it.compId === c.id) mine.push(...it.tickets);
+          const mine = []; for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) if (it.compId === c.id) for (const t of it.tickets) mine.push(t);
           if (!mine.length) continue; const played = new Set(c.iwPlayed || []), left = mine.filter(t => !played.has(t)).sort((a, z) => a - z);
           const wins = c.iwTickets.filter(x => x.won && x.won.userId === u.id && played.has(x.ticket)).map(x => ({ ticket: x.ticket, i: x.i, prize: wonP(c, x).prize }));
           out.push({ compId: c.id, title: c.title, image: c.image, game: iwGameOf(c), theme: themeFor(s, c), prizes: c.instant.map((B, i) => { const P = effP(B); return { i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, value: P.value || 0, credit: !!P.credit, ...boostInfo(B), count: P.count, left: P.count - c.iwTickets.filter(x => x.i === i && wonShown(x)).length }; }), tickets: left, played: mine.length - left.length, total: mine.length, wins }); }
@@ -1378,13 +1378,15 @@ ${name} ${phone || ''} ${town || ''}
         const c = db.comps.find(x => x.id === str(b.compId, 16)); if (!c || iwGameOf(c) === 'none') return err(404, 'Game not found.'); settleInstant(db);
         const mine = new Set(); for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) if (it.compId === c.id) it.tickets.forEach(t => mine.add(t));
         c.iwPlayed = c.iwPlayed || []; const played = new Set(c.iwPlayed);
-        const want = (b.all ? [...mine] : (Array.isArray(b.tickets) ? b.tickets : []).map(int)).filter(t => mine.has(t) && !played.has(t)).sort((a, z) => a - z).slice(0, 1000);
+        const want = (b.all ? [...mine] : (Array.isArray(b.tickets) ? b.tickets : []).map(int)).filter(t => mine.has(t) && !played.has(t)).sort((a, z) => a - z).slice(0, 5000);
+        const myIw = new Map(); for (const z of c.iwTickets || []) if (z.won && z.won.userId === u.id) myIw.set(z.ticket, z);
         if (!want.length) return err(400, 'No plays left for this competition.');
         const quiet = want.length > 1, got = [];
-        const results = want.map(t => { c.iwPlayed.push(t); const x = c.iwTickets.find(z => z.ticket === t && z.won && z.won.userId === u.id);
+        const results = want.map(t => { c.iwPlayed.push(t); played.add(t); const x = myIw.get(t);
           if (!x) return { ticket: t, win: null }; if (x.won.pending) { payInstant(db, c, x, false, quiet); got.push(x); } const P = wonP(c, x); return { ticket: t, win: { i: x.i, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit } }; });
         if (quiet) iwSummary(db, c, u, got, false);
-        return ok({ results, left: [...mine].filter(t => !c.iwPlayed.includes(t)).length }, { dirty: true });
+        let left = 0; for (const t of mine) if (!played.has(t)) left++;
+        return ok({ results, left }, { dirty: true });
       }
       if (p === '/api/me/choose-prize' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
@@ -2228,7 +2230,7 @@ ${name} ${phone || ''} ${town || ''}
           for (const it of o.items.filter(i => i.compId === c.id)) {
             const tk = it.tickets || []; tickets += tk.length;
             for (const t of tk) { const w = (c.iwTickets || []).find(x => x.ticket === t && x.won && x.won.userId === u.id); if (w) w.won = null; }
-            if (c.iwPlayed) c.iwPlayed = c.iwPlayed.filter(t => !tk.includes(t));
+            if (c.iwPlayed) { const tks = new Set(tk); c.iwPlayed = c.iwPlayed.filter(t => !tks.has(t)); };
           }
           o.items = o.items.filter(i => i.compId !== c.id); orders++;
           if (!o.items.length) db.orders = db.orders.filter(x => x !== o);
@@ -3268,7 +3270,7 @@ ${name} ${phone || ''} ${town || ''}
         } }
       // anything not played within 24 hours is revealed (and paid) automatically
       for (const c of db.comps) { const due = (c.iwTickets || []).filter(x => x.won && x.won.pending && Date.parse(x.won.revealBy) <= now()); if (!due.length) continue; c.iwPlayed = c.iwPlayed || []; const byU = new Map();
-        for (const x of due) { if (!c.iwPlayed.includes(x.ticket)) c.iwPlayed.push(x.ticket); payInstant(db, c, x, true, true); const k = x.won.userId || ''; byU.set(k, (byU.get(k) || []).concat(x)); } d = true;
+        const pl = new Set(c.iwPlayed); for (const x of due) { if (!pl.has(x.ticket)) { c.iwPlayed.push(x.ticket); pl.add(x.ticket); } payInstant(db, c, x, true, true); const k = x.won.userId || ''; byU.set(k, (byU.get(k) || []).concat(x)); } d = true;
         for (const [uid, ws] of byU) iwSummary(db, c, db.users.find(z => z.id === uid), ws, true); }
       return d;
     }

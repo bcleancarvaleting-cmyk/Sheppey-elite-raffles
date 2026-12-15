@@ -1010,18 +1010,22 @@
       else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell – no prize token' : 'So close – nothing fell'; msg.className = 'ign-msg lose'; }
       F.end(r); await sleep(fast ? 300 : 900); await retract(fast); await sleep(fast ? 120 : 450); return r;
     }
-    // drop all: every ticket is a coin, they pour through the board together and the pusher works through them in a few sweeps
+    // drop all: works for any number of tickets – up to 30 coins are actually animated (each stands for a share of the tickets),
+    // the pusher works through them in up to 6 sweeps, and every win is counted and shown at the end
     async function dropAll(R) {
       layout({}, true); SPD = 1.15; draw(); st.hang = false; const N = R.length, sweeps = Math.min(N, 6), size = Math.ceil(N / sweeps), groups = []; for (let i = 0; i < N; i += size) groups.push(R.slice(i, i + size));
-      msg.textContent = `Dropping ${N} coins…`; msg.className = 'ign-msg'; const gap = Math.max(0.05, Math.min(0.28, 2.4 / N)); Snd.whoosh(); for (let k = 0; k < N; k++) spawnCoin(k * gap); let done = 0, wonN = 0; rep = null;
-      for (const g of groups) { done += g.length; await waitLanded(done); const wins = g.filter(r => r.win).map(r => prizes.find(p => p.i === r.win.i) || r.win), A = wins.length ? 76 : 42;
-        F.start(g[g.length - 1]); msg.textContent = 'The pusher moves…'; msg.className = 'ign-msg'; prep(wins, A); await sleep(120);
-        const res = await sweep(A, wins.length ? 1.5 : 1.1, false); wonN += wins.length; (rep = rep && rep.batch ? rep : { batch: [] }).batch.push({ n: wins.length, fell: res.winners.filter(x => x.fall).length, other: st.toks.some(x => x.fall && x.p && !x.win && !x.was), nPrize: res.nPrize });
-        if (wins.length) { st.glow = true; Snd.coin(); const w = res.winners.filter(x => x.fall); w.forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `${wins.length} prize${wins.length > 1 ? 's' : ''} dropped!`; msg.className = 'ign-msg win'; g.filter(r => r.win).forEach(r => F.end(r)); }
+      const VIS = Math.min(N, 30), visOf = groups.map(g => Math.max(1, Math.round(VIS * g.length / N))), totVis = visOf.reduce((x, y) => x + y, 0);
+      const nf = n => n.toLocaleString('en-GB'); msg.textContent = `Dropping ${nf(N)} coin${N > 1 ? 's' : ''}…`; msg.className = 'ign-msg';
+      const gap = Math.max(0.06, Math.min(0.28, 2.4 / totVis)); Snd.whoosh(); for (let k = 0; k < totVis; k++) spawnCoin(k * gap); let landedNeed = 0, wonN = 0, seen = 0; rep = null;
+      for (let gi = 0; gi < groups.length; gi++) { const g = groups[gi]; landedNeed += visOf[gi]; seen += g.length; await waitLanded(landedNeed);
+        const W = g.filter(r => r.win), wins = W.slice(0, 5).map(r => prizes.find(p => p.i === r.win.i) || r.win), A = wins.length ? 76 : 42;
+        F.start(g[g.length - 1]); msg.textContent = N > 30 ? `The pusher moves… ${nf(seen)} / ${nf(N)}` : 'The pusher moves…'; msg.className = 'ign-msg'; prep(wins, A); await sleep(100);
+        const res = await sweep(A, wins.length ? 1.4 : 1.0, false); wonN += W.length; (rep = rep && rep.batch ? rep : { batch: [] }).batch.push({ n: wins.length, fell: res.winners.filter(x => x.fall).length, other: st.toks.some(x => x.fall && x.p && !x.win && !x.was), nPrize: res.nPrize });
+        if (W.length) { st.glow = true; Snd.coin(); res.winners.filter(x => x.fall).forEach(x => burstAt(x.fall.x, 500, 10, ['#ffd84d', '#fff', t.win || '#22d36b'])); msg.textContent = `${W.length} prize${W.length > 1 ? 's' : ''} dropped!`; msg.className = 'ign-msg win'; F.end(W[W.length - 1]); }
         else { Snd.stop(); msg.textContent = res.nPlain ? 'Only coppers fell' : 'Nothing fell this time'; msg.className = 'ign-msg lose'; }
-        await sleep(380); st.glow = false; st.toks.forEach(x => { if (x.fall && x.p) x.was = true; }); await retract(false); refill(); await sleep(60); }
-      await sleep(300); await summary(root, t, R); msg.textContent = wonN ? `${wonN} instant win${wonN > 1 ? 's' : ''}!` : 'No wins this time'; msg.className = 'ign-msg ' + (wonN ? 'win' : 'lose'); }
-    return { mode: 'batch', labels: { one: '🪙 Drop a coin', all: '🪙 Drop all' }, play: (R, auto) => (R.length > 1 && !auto) ? dropAll(R) : finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
+        await sleep(320); st.glow = false; st.toks.forEach(x => { if (x.fall && x.p) x.was = true; }); await retract(gi === groups.length - 1); refill(); await sleep(40); }
+      await sleep(250); await summary(root, t, R); msg.textContent = wonN ? `${nf(wonN)} instant win${wonN > 1 ? 's' : ''} from ${nf(N)} coins!` : `${nf(N)} coins dropped – no wins this time`; msg.className = 'ign-msg ' + (wonN ? 'win' : 'lose'); }
+    return { mode: 'batch', labels: { one: '🪙 Drop 1', all: '🪙 Drop all' }, play: (R, auto) => (R.length > 1 && !auto) ? dropAll(R) : finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
   }
 
   const CAB = new Set(['slots', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper']);

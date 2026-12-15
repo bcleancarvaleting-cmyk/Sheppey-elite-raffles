@@ -3176,3 +3176,28 @@ body.stream .recentbar{display:none!important}
 .wr-tag{display:inline-block;font:900 8.5px/1 Inter;font-style:normal;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:99px;margin-bottom:3px;color:#fff}
 .wr-tag.inst{background:linear-gradient(90deg,#ff7a18,#ffb12e);color:#2a1300}.wr-tag.auto{background:linear-gradient(90deg,#8a3dff,#2f6bff)}.wr-tag.live{background:linear-gradient(90deg,#ff2846,#ff6a3d)}
 .wtabs button{font-size:11px;padding:9px 2px;white-space:nowrap}.wtabs{gap:5px}
+
+/* ⚡ Reveal all – results without a game */
+#plRevAll{flex-basis:100%}
+.rv{margin-top:6px;padding:16px;border-radius:18px;background:linear-gradient(160deg,rgba(31,91,255,.2),rgba(255,31,61,.1));border:1px solid rgba(255,255,255,.18);position:relative;overflow:hidden}
+.rv.won{border-color:rgba(34,211,107,.6);box-shadow:0 0 0 1px rgba(34,211,107,.25),0 10px 40px -10px rgba(34,211,107,.4)}
+.rv-top{display:flex;align-items:center;gap:12px}.rv-zap{font-size:30px;filter:drop-shadow(0 0 10px #ffd84d)}
+.rv-top>div:nth-child(2){flex:1}.rv-top b{display:block;font:900 30px/1 "Russo One",Inter,sans-serif;font-variant-numeric:tabular-nums}.rv-top small{opacity:.7;font-size:12px}
+.rv-w{text-align:center;padding:6px 14px;border-radius:14px;background:rgba(34,211,107,.12);border:1px solid rgba(34,211,107,.4)}.rv-w b{color:#22d36b}
+.rv-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);margin:12px 0 8px;overflow:hidden}.rv-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd84d,#22d36b);border-radius:99px}
+.rv-msg{text-align:center;font-size:15px;min-height:20px;margin-bottom:6px}.rv-msg b{color:#22d36b}
+.rv-wins{display:grid;gap:6px;max-height:340px;overflow:auto}
+.rv-card{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:rgba(255,216,77,.1);border:1px solid rgba(255,216,77,.45);animation:rvIn .35s ease-out}
+.rv-card .rv-ic{font-size:22px;width:30px;text-align:center}.rv-card b{display:block;font-size:14px}.rv-card small{opacity:.7;font-size:12px}
+@keyframes rvIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+.rv-grid-h{display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px;font-size:13px}.rv-grid-h small{opacity:.75;display:flex;gap:6px;align-items:center}
+.rv-k{display:inline-block;width:10px;height:10px;border-radius:3px;background:rgba(255,255,255,.12)}.rv-k.w{background:#ffd84d}
+.rv-grid{display:flex;flex-wrap:wrap;gap:3px;max-height:300px;overflow:auto;contain:content}
+.rv-grid span{font:600 11px/1 Inter,sans-serif;padding:4px 5px;border-radius:5px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.rv-grid span.w{background:#ffd84d;color:#1a1200;font-weight:900}
+.rv-more{margin-top:8px}
+
+/* long prize lists (e.g. 70+ vouchers): scroll inside the cabinet, fold the "still to be won" list */
+.ign-cab .sl-table:has(> span:nth-child(13)){max-height:150px;overflow:auto;justify-content:flex-start;font-size:12px;overscroll-behavior:contain}
+details.play-stat{display:block}details.play-stat summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none}details.play-stat summary::-webkit-details-marker{display:none}
+.ps-big .ps-list{display:grid;gap:4px;margin-top:10px;max-height:260px;overflow:auto;font-size:12.5px}.ps-big .ps-list span{display:flex;gap:6px;align-items:center;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.05)}.ps-big .ps-list span b{margin-left:auto;font-size:13px}.ps-big .ps-list span.gone{opacity:.45;text-decoration:line-through}

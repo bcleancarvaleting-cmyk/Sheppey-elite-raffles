@@ -602,8 +602,8 @@ async function viewPlay(compId, waitRef) {
     ${P.comps.length > 1 ? `<div class="play-tabs">${P.comps.map(c => `<a href="#play-${c.compId}" class="${c.compId === C.compId ? 'on' : ''}"><span class="t" style="${img(c.image)}"></span>${esc(c.title.length > 22 ? c.title.slice(0, 21) + '…' : c.title)}${c.tickets.length ? `<i>${c.tickets.length}</i>` : ''}</a>`).join('')}</div>` : ''}
     <div class="play-head"><span class="ph-img" style="${img(C.image)}"></span><div><b>${esc(C.title)}</b><small>${esc(NAMES[C.game] || '')} · <span id="plLeft">${left.length}</span> play${left.length === 1 ? '' : 's'} left</small></div></div>
     <div id="igHost"></div>
-    <div class="play-bar"><button class="btn ring" id="plOne"></button><button class="btn" id="plAll"></button></div>
-    <div class="play-stat"><span>Prizes still to be won</span><span>${C.prizes.map(p => `${IGames.iconHTML(p.icon)} <b>${p.left}</b>/${p.count}`).join(' · ')}</span></div>
+    <div class="play-bar"><button class="btn ring" id="plOne"></button><button class="btn" id="plAll"></button><button class="btn ghost" id="plRevAll">⚡ Reveal all</button></div><div id="plReveal"></div>
+    ${C.prizes.length > 8 ? `<details class="play-stat ps-big"><summary><span>Prizes still to be won</span><span><b>${C.prizes.reduce((a, p) => a + p.left, 0).toLocaleString('en-GB')}</b> of ${C.prizes.reduce((a, p) => a + p.count, 0).toLocaleString('en-GB')} ▾</span></summary><div class="ps-list">${C.prizes.map(p => `<span class="${p.left ? '' : 'gone'}">${IGames.iconHTML(p.icon)} ${esc(p.prize)} <b>${p.left}</b>/${p.count}</span>`).join('')}</div></details>` : `<div class="play-stat"><span>Prizes still to be won</span><span>${C.prizes.map(p => `${IGames.iconHTML(p.icon)} <b>${p.left}</b>/${p.count}`).join(' · ')}</span></div>`}
     <div id="plSum"></div><div id="plRev"></div>
     <p class="muted" style="font-size:12px;text-align:center;margin-top:14px">Results were locked when this competition opened – the game just reveals them. Prizes are paid as soon as they're revealed, and anything you don't play is revealed for you after 24 hours.</p></div>`;
   const host = $('#igHost'); playGame = IGames.create(C.game, host, { theme: T, prizes: C.prizes, logo: 'logo-sm.jpg' }); fsButton(host.parentElement === $('#view') ? host : host.parentElement);
@@ -614,7 +614,7 @@ async function viewPlay(compId, waitRef) {
     $('#plSum').innerHTML = wins.length ? `<div class="play-sum">🏆 <b>You've won ${wins.length} instant prize${wins.length > 1 ? 's' : ''}</b> in this competition<div class="ps-list">${[...m].map(([p, n]) => `<span>${n} × ${esc(p)}</span>`).join('')}</div></div>` : '';
     $('#plLeft').textContent = left.length; const isScr = playGame.mode === 'scratch';
     one.textContent = left.length ? playGame.labels.one : 'No plays left'; one.disabled = busy || !left.length;
-    all.textContent = autoRun ? '⏹ Stop auto play' : (isScr || playGame.mode === 'batch') ? (playGame.mode === 'batch' ? `${playGame.labels.all} (${Math.min(left.length, 40)})` : playGame.labels.all) : `🔁 Auto play (${left.length})`; all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
+    all.textContent = autoRun ? '⏹ Stop auto play' : (isScr || playGame.mode === 'batch') ? (playGame.mode === 'batch' ? `${playGame.labels.all} (${left.length.toLocaleString('en-GB')})` : playGame.labels.all) : `🔁 Auto play (${left.length.toLocaleString('en-GB')})`; const ra = $('#plRevAll'); if (ra) { ra.textContent = `⚡ Reveal all (${left.length.toLocaleString('en-GB')})`; ra.style.display = left.length >= 2 && !autoRun ? '' : 'none'; ra.disabled = busy; } all.style.display = !isScr && left.length < 2 && !autoRun ? 'none' : ''; all.classList.toggle('red', autoRun); all.disabled = (busy && !autoRun) || (isScr ? !(playGame.unrevealed && playGame.unrevealed()) && !left.length : !autoRun && !left.length); };
   let sessPlays = 0, autoRun = false;
   const rev = () => { const el = $('#plRev'); if (!el) return; const sw = wins.slice(C.wins.length);
     const tot = (me?.wins || []).filter(w => w.instant && w.compId === C.compId).length, pend = (me?.wins || []).filter(w => w.compId === C.compId && w.choice && w.choice.state === 'pending');
@@ -622,10 +622,12 @@ async function viewPlay(compId, waitRef) {
       <small class="muted">${!sessPlays ? '🎮 Play to see your results here' : sw.length ? '🎉 Congratulations!' : 'No wins this time – better luck next time!'} · ${tot} win${tot === 1 ? '' : 's'} in total in this competition</small>${pend.map(w => `<div class="pr-claim"><b>🎁 Claim: ${esc(w.prize.replace(/^⚡\s*/, ''))} (#${w.ticket})</b>${claimBtns(w)}</div>`).join('')}</div>`; };
   const take = async (n) => { const pick = n === 'all' ? null : left.slice(0, n); const r = await api('/api/me/play', pick ? { compId: C.compId, tickets: pick } : { compId: C.compId, all: true });
     sessPlays += r.results.length; const got = new Set(r.results.map(x => x.ticket)); left = left.filter(t => !got.has(t)); r.results.filter(x => x.win).forEach(x => wins.push({ ticket: x.ticket, i: x.win.i, prize: x.win.prize, cash: x.win.cash || 0 })); return r.results; };
+  // every play left, fetched in chunks of up to 5,000
+  const takeAll = async () => { const out = []; while (left.length) { const n0 = left.length, R = await take('all'); for (const r of R) out.push(r); if (left.length >= n0) break; } return out; };
   const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); };
   one.onclick = () => run(async () => { const R = await take(playGame.mode === 'scratch' ? 21 : 1); await playGame.play(R); });
   all.onclick = () => { if (autoRun) { autoRun = false; all.textContent = 'Stopping…'; all.disabled = true; return; }
-    if (playGame.mode === 'batch') return run(async () => { const R = await take(Math.min(40, left.length)); await playGame.play(R); sum(); rev(); });
+    if (playGame.mode === 'batch') return run(async () => { const R = await takeAll(); await playGame.play(R); sum(); rev(); });
     run(async () => {
       if (playGame.mode === 'scratch') { if (!(playGame.unrevealed && playGame.unrevealed())) { const R = await take(21); playGame.deal(R); await new Promise(r => setTimeout(r, 300)); } await playGame.scratchAll(); return; }
       // auto spin: one play at a time so the player can stop part-way through
@@ -633,7 +635,35 @@ async function viewPlay(compId, waitRef) {
       while (autoRun && left.length && location.hash.startsWith('#play')) { const R = await take(1); n++; await playGame.play(R, true); sum(); rev(); await new Promise(r => setTimeout(r, 250)); }
       const stopped = !autoRun && left.length; autoRun = false;
       const w = wins.length - w0; toast(stopped ? `⏹ Auto play stopped – ${left.length} play${left.length === 1 ? '' : 's'} still waiting` : w ? `🎉 ${w} instant win${w > 1 ? 's' : ''} from ${n} plays!` : `${n} plays revealed – no wins this time`); }); };
+  $('#plRevAll').onclick = () => run(async () => { const R = await takeAll(); revealAll(R, C); sum(); rev(); });
   sum(); rev();
+}
+// REVEAL ALL – no game, just the results: a fast count-up, then every win, then all ticket numbers (drawn in chunks so thousands stay smooth)
+function revealAll(R, C) {
+  const el = $('#plReveal'); if (!el) return; R = R.slice().sort((a, b) => a.ticket - b.ticket);
+  const N = R.length, W = R.filter(r => r.win), nf = n => n.toLocaleString('en-GB'), S = window.IGames ? IGames.Snd : null, ic = p => window.IGames ? IGames.iconHTML(p.icon) : '';
+  const cash = W.reduce((a, r) => a + (r.win.cash || 0), 0);
+  el.innerHTML = `<div class="rv"><div class="rv-top"><span class="rv-zap">⚡</span><div><b class="rv-n">0</b><small>of ${nf(N)} tickets revealed</small></div><div class="rv-w"><b class="rv-wn">0</b><small>wins</small></div></div>
+    <div class="rv-bar"><i></i></div><div class="rv-msg"></div><div class="rv-wins"></div><div class="rv-grid-h" hidden><b>All your tickets</b><small><i class="rv-k w"></i> win <i class="rv-k"></i> no win</small></div><div class="rv-grid"></div><button class="btn ghost block rv-more" hidden></button></div>`;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const nEl = el.querySelector('.rv-n'), wEl = el.querySelector('.rv-wn'), bar = el.querySelector('.rv-bar i'), wins = el.querySelector('.rv-wins'), grid = el.querySelector('.rv-grid'), more = el.querySelector('.rv-more');
+  const card = r => `<div class="rv-card"><span class="rv-ic">${ic(r.win)}</span><div><b>${esc(r.win.prize)}</b><small>Ticket #${r.ticket}${r.win.cash ? ' · paid to your ' + (r.win.credit ? 'credit' : 'balance') : ''}</small></div></div>`;
+  const T = Math.min(2600, 500 + N * 0.6), t0 = performance.now(); let shown = 0, lastSnd = 0;
+  const step = now => { const u = Math.min(1, (now - t0) / T), k = Math.floor(N * (1 - Math.pow(1 - u, 2)));
+    nEl.textContent = nf(k); bar.style.width = (k / N * 100) + '%'; let add = '';
+    while (shown < W.length && W[shown].ticket <= (R[k - 1] || R[0]).ticket && k > 0) { add += card(W[shown]); shown++; if (S && now - lastSnd > 90) { lastSnd = now; S.coin(); } }
+    if (add) { wins.insertAdjacentHTML('beforeend', add); wEl.textContent = nf(shown); }
+    if (u < 1) return requestAnimationFrame(step);
+    if (shown < W.length) { wins.insertAdjacentHTML('beforeend', W.slice(shown).map(card).join('')); shown = W.length; }
+    nEl.textContent = nf(N); wEl.textContent = nf(W.length); bar.style.width = '100%';
+    el.querySelector('.rv-msg').innerHTML = W.length ? `🎉 <b>${nf(W.length)} instant win${W.length > 1 ? 's' : ''}</b>${cash ? ` · ${gbp2(cash)} cash & credit paid in` : ''}` : 'No wins this time – better luck next time!';
+    el.querySelector('.rv').classList.add(W.length ? 'won' : 'lost'); if (S) W.length ? S.win() : S.lose && S.lose();
+    if (W.length && window.IGames) IGames.burst(el.querySelector('.rv'), C.theme || {});
+    // every ticket number, 1,000 at a time
+    el.querySelector('.rv-grid-h').hidden = false; let gi = 0; const CH = 1000;
+    const page = () => { const part = R.slice(gi, gi + CH); grid.insertAdjacentHTML('beforeend', part.map(r => `<span${r.win ? ' class="w"' : ''}>${r.ticket}</span>`).join('')); gi += part.length; more.hidden = gi >= N; more.textContent = `Show more tickets (${nf(N - gi)} left)`; };
+    more.onclick = page; page(); };
+  requestAnimationFrame(step);
 }
 async function playsCta() {
   const el = $('#playsCta'); if (!el || !me) return;
