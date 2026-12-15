@@ -166,12 +166,13 @@ function statusLine(c) {
   if (c.status === 'ended') return '<b style="color:var(--orange)">Closed</b>';
   if (c.status === 'drawing' || c.status === 'drawn') return '<b style="color:var(--blue2)">Drawn</b>';
   if (c.unlimited) return `<span><b>${c.sold.toLocaleString()}</b> entries so far</span>`;
+  if (c.hideLeft) return c.pct >= 75 ? '<span>🔥 Selling fast</span>' : '<span>🎟️ Tickets on sale</span>';
   return `<span><b>${c.available.toLocaleString()}</b> tickets left</span>`;
 }
 function urgent(c) {
   if (c.status !== 'live') return '';
   if (c.endsAt) { const ms = Date.parse(c.endsAt) - Date.now(); if (ms > 0 && ms < 864e5) return `⏰ Ends today · ${new Date(c.endsAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}`; }
-  if (!c.unlimited && c.pct >= 85 && c.available > 0) return `🔥 Almost gone – ${c.available} left`;
+  if (!c.unlimited && c.pct >= 85 && c.available > 0) return c.hideLeft ? '🔥 Almost gone' : `🔥 Almost gone – ${c.available} left`;
   return '';
 }
 // ---------- ticking countdowns (only prizes with an end date) ----------
@@ -318,7 +319,7 @@ function card(c) {
       <div class="ends2 ${urgent(c) ? 'hot' : ''}">${urgent(c) ? urgent(c) : c.endsAt ? '⏱ Ends ' + fd(c.endsAt) : c.status === 'live' ? '🔥 Drawn when sold out' : c.status === 'soldout' ? '✅ Sold out – drawn live soon' : c.status === 'ended' ? '⏳ Entries closed' : '🏆 Drawn'}</div>
       <div class="price-row"><div class="price">${free ? 'FREE <small>· ' + (c.maxPerPerson ? c.maxPerPerson + ' per person' : c.sold.toLocaleString() + ' entries') + '</small>' : priceHTML(c) + ' <small>per entry</small>'}</div>${c.unlimited ? '' : `<span class="pct3">${ring(c.pct)}<b>${Math.floor(c.pct)}%</b></span>`}</div>
       ${c.unlimited ? '<div class="open-line">Open to everyone</div>' : `<div class="cblocks">${blocks(c.pct)}</div>`}
-      <div class="meta">${statusLine(c)}${c.unlimited ? '' : `<span>${c.sold.toLocaleString()}/${c.totalTickets.toLocaleString()}</span>`}</div>
+      <div class="meta">${statusLine(c)}${c.unlimited || c.hideTotal ? '' : `<span>${c.sold.toLocaleString()}/${c.totalTickets.toLocaleString()}</span>`}</div>
       ${c.iwFrozen && c.status === 'live' ? `<div class="hq"><div class="iw-frozen"><b>⚡ Instant wins open soon</b><small>Card payments are on their way – instant-win prizes go live with them.</small></div></div>` : hqOk(c) ? hqHTML(c) : c.appOnly && !IS_APP && c.status === 'live' && c.type === 'paid' ? `<div class="hq hq-app"><div class="hq-ab"><img src="icon-192.png" alt=""><span><b>App exclusive</b><small>Get our app to enter</small></span></div><button type="button" class="btn ring hq-go" data-install>📱 Enter via app</button></div>` : `<span class="btn ring">${c.status === 'live' ? (free ? 'Enter free' : 'Enter now') : c.status === 'scheduled' ? '🚀 Coming soon' : 'View'}</span>`}
     </div></a>`;
 }
@@ -765,7 +766,7 @@ function layoutCarousel() {
   $('#cInfo').innerHTML = `<div class="c-draw">Supporting our local community, one prize at a time</div>
     <h1 class="d c-title">${esc(c.title)}</h1>
     <div class="price-c"><b>${free ? 'FREE' : priceHTML(c)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
-    ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span><span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span></div>${blocks(c.pct)}</div>`}
+    ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideTotal ? '' : `<span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span>`}</div>${blocks(c.pct)}</div>`}
     <a class="btn lg ${free ? 'blue' : ''}" href="#comp-${c.id}">${free ? 'Enter free' : 'Enter now'}</a>`;
 }
 
@@ -865,7 +866,7 @@ async function viewComp(id) {
         <div class="panel">
           ${c.flash && c.status === 'live' ? `<div class="flash-note">⚡ <b>${esc(c.flash.title)}: ${esc(c.flash.label)}</b> – ${c.flash.kind === 'bogo' ? `buy ${c.flash.buy}, get ${c.flash.free} free, added automatically` : 'price already reduced'} · ends ${new Date(c.flash.endAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}</div>` : ''}
           ${c.status === 'scheduled' ? soonInfo(c, true) : `<div class="price-c"><b>${free ? 'FREE' : priceHTML(c, gbp2)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
-          ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span><span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span></div>${blocks(c.pct)}<div class="pbar-sub">${c.available.toLocaleString()} tickets left</div></div>`}
+          ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideTotal ? '' : `<span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span>`}</div>${blocks(c.pct)}${c.hideLeft ? '' : `<div class="pbar-sub">${c.available.toLocaleString()} tickets left</div>`}</div>`}
           ${c.endsAt && !c.winners.length && c.status === 'live' ? cdHTML(c.endsAt, true) : ''}
           <div class="ending"><span class="dot"></span><span id="countdown">${c.winners.length ? (c.status === 'drawn' ? 'Draw complete' : 'Draw in progress') : c.endsAt ? (Date.parse(c.endsAt) > Date.now() ? 'Closes ' + fdt(c.endsAt) + (c.unlimited ? '' : ' or when it sells out') : 'Entries closed') : 'Drawn live the moment it sells out'}</span></div>`}
           ${c.eligibility === 'kent' ? '<div class="kent-note">📍 Open to Kent residents only</div>' : ''}
@@ -1239,7 +1240,7 @@ function viewStream(id) {
     let d = { results: [] }; try { d = await api('/api/games'); } catch {}
     const next = comps.filter(c => c.gameMode && c.gameMode !== 'standard' && ['soldout', 'ended', 'live'].includes(c.status)).slice(0, 3);
     $('#stTitle').textContent = 'Live games';
-    body().innerHTML = `<div class="st-idle"><div class="st-idle-l"><h2>🎮 NEXT UP</h2>${next.map(c => `<div class="st-next"><span style="${img(c.image)}"></span><div><b>${esc(c.title)}</b><small>${c.status === 'live' ? (c.unlimited ? c.sold + ' entries' : Math.floor(c.pct) + '% sold · ' + c.available + ' left') : 'Sold out – playing live soon'}</small></div></div>`).join('') || '<p>New games coming soon</p>'}</div>
+    body().innerHTML = `<div class="st-idle"><div class="st-idle-l"><h2>🎮 NEXT UP</h2>${next.map(c => `<div class="st-next"><span style="${img(c.image)}"></span><div><b>${esc(c.title)}</b><small>${c.status === 'live' ? (c.unlimited ? c.sold + ' entries' : Math.floor(c.pct) + '% sold' + (c.hideLeft ? '' : ' · ' + c.available + ' left')) : 'Sold out – playing live soon'}</small></div></div>`).join('') || '<p>New games coming soon</p>'}</div>
       <div class="st-idle-r"><h2>🏆 LATEST WINNERS</h2>${d.results.slice(0, 5).map(r => `<div class="st-res"><b>${esc(r.name)}</b><small>${r.mode === 'banker' ? '💼' : r.mode === 'duck' ? '🦆' : '🏁'} #${r.ticket} · ${esc(r.town || '')}</small><em>${r.amount ? gbp2(r.amount) : '🏆'}</em></div>`).join('') || '<p>Winners appear here</p>'}</div></div>`;
   };
   let curKind = null;
@@ -1882,7 +1883,7 @@ async function viewAccount(tab) {
         <a class="fv-img" href="#comp-${c.id}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? '<span class="fv-soon">🚀<br>SOON</span>' : ''}</a>
         <div class="fv-b"><div class="fv-t"><a href="#comp-${c.id}"><b>${esc(c.title)}</b></a><button class="fv-x" data-fav="${c.id}" aria-label="Remove from favourites">❤️</button></div>
           <div class="fv-m"><span class="fv-have ${have ? 'on' : ''}">🎟️ ${have ? `<b>${have}</b> ticket${have > 1 ? 's' : ''}` : 'No tickets yet'}</span>${have && p0 ? `<span>${oneIn(p0)}</span>` : ''}<span class="fv-p">${c.type === 'free' ? 'FREE' : gbp(c.price)}</span></div>
-          ${c.unlimited ? `<div class="fv-s">${c.sold.toLocaleString()} entries so far</div>` : `<div class="fv-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><div class="fv-s"><b>${Math.floor(c.pct)}%</b> sold · ${left.toLocaleString()} left${c.pct >= 75 && live ? ' · <em>🔥 nearly gone</em>' : ''}</div>`}
+          ${c.unlimited ? `<div class="fv-s">${c.sold.toLocaleString()} entries so far</div>` : `<div class="fv-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><div class="fv-s"><b>${Math.floor(c.pct)}%</b> sold${c.hideLeft ? '' : ` · ${left.toLocaleString()} left`}${c.pct >= 75 && live ? ' · <em>🔥 nearly gone</em>' : ''}</div>`}
           ${c.status === 'scheduled' ? `<div class="fv-s">🚀 Launches ${fdt(c.goLiveAt)}</div>` : !live ? '<div class="fv-s">Entries closed</div>' : ''}
         </div>${live && up ? `<div class="fv-up"><span>${up}</span><button class="btn sm" data-fv-add="${c.id}">+1 ticket</button></div>` : ''}</div>`; };
     body = F.length ? `<div class="fv-list">${F.map(row).join('')}</div>` : '<div class="empty">Tap 🤍 Save on any competition – we’ll alert you when it’s nearly sold out or about to close.</div>';
