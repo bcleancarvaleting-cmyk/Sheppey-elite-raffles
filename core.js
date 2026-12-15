@@ -101,10 +101,16 @@
       if (unl(c)) return { confirmed, pending, taken, available: null, pct: 0 };
       return { confirmed, pending, taken, available: Math.max(0, c.totalTickets - taken), pct: Math.min(100, Math.round(taken / c.totalTickets * 1000) / 10) };
     }
+    const maxKey = m => { let x = 0; for (const k of m.keys()) if (k > x) x = k; return x; };
     function allocate(db, c, qty, picks) {
       const held = holdings(db, c.id), out = (picks || []).slice();
-      if (unl(c)) { let n = held.size ? Math.max(...held.keys()) : 0; const res = []; while (res.length < qty) res.push(++n); return res; }
+      if (unl(c)) { let n = held.size ? maxKey(held) : 0; const res = []; while (res.length < qty) res.push(++n); return res; }
       const taken = new Set(out);
+      // big competitions: pick random numbers and skip ones already taken (fast while most tickets are free)
+      if (c.totalTickets > 20000 && held.size + qty < c.totalTickets * 0.7) {
+        let tries = 0; while (out.length < qty && tries++ < qty * 50 + 1000) { const t = 1 + h.randInt(c.totalTickets); if (!held.has(t) && !taken.has(t)) { taken.add(t); out.push(t); } }
+        if (out.length === qty) return out.sort((a, b) => a - b);
+      }
       const free = [];
       for (let t = 1; t <= c.totalTickets; t++) if (!held.has(t) && !taken.has(t)) free.push(t);
       while (out.length < qty && free.length) { const j = h.randInt(free.length); out.push(free[j]); free[j] = free[free.length - 1]; free.pop(); }
@@ -756,7 +762,7 @@ ${name} ${phone || ''} ${town || ''}
     // ---------- comps ----------
     function compFromBody(db, b, existing) {
       const type = b.type === 'free' ? 'free' : 'paid';
-      const quick = String(b.quickAdd ?? '1,5,10,25,50').split(/[\s,]+/).map(int).filter(n => n >= 1 && n <= 100000);
+      const quick = String(b.quickAdd ?? '1,5,10,25,50').split(/[\s,]+/).map(int).filter(n => n >= 1 && n <= 1000000);
       const prizes = String(b.prizes ?? '').split('\n').map(x => str(x, 80)).filter(Boolean).slice(0, 50);
       let endsAt = null;
       if (b.endsAt) { const t = Date.parse(b.endsAt); if (!Number.isFinite(t)) return { error: 'End date is not valid.' }; endsAt = iso(t); }
@@ -809,10 +815,11 @@ ${name} ${phone || ''} ${town || ''}
       if (type === 'free' && b.unlimited) {
         f.totalTickets = 0; f.ticketMode = 'random';
         if (!f.endsAt) return { error: 'Open-ended free draws need an end date – that\u2019s when they\u2019re drawn.' };
-      } else if (!(f.totalTickets >= 1 && f.totalTickets <= 100000)) return { error: 'Total tickets must be between 1 and 100,000.' };
+      } else if (!(f.totalTickets >= 1 && f.totalTickets <= 1000000)) return { error: 'Total tickets must be between 1 and 1,000,000.' };
+      if (f.ticketMode === 'pick' && f.totalTickets > 100000) return { error: 'Pick-your-numbers works up to 100,000 tickets – use random numbers for bigger competitions.' };
       if (!f.quickAdd.length) f.quickAdd = [1, 5, 10, 25, 50].filter(n => !f.totalTickets || n <= f.totalTickets);
       if (existing) {
-        const held = holdings(db, existing.id); const maxHeld = held.size ? Math.max(...held.keys()) : 0;
+        const held = holdings(db, existing.id); const maxHeld = held.size ? maxKey(held) : 0;
         if (f.totalTickets && f.totalTickets < maxHeld) return { error: `Total tickets can't go below ${maxHeld} – that ticket number is already taken.` };
         if (existing.winners?.length && f.prizes.length < existing.winners.length) return { error: "You can't remove prizes that have already been drawn." };
       }
