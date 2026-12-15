@@ -387,8 +387,21 @@ function iwThin() {
   if (!winInstant.length) return '';
   const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} · ${timeAgo(w.at)}</span></span><em>WON</em></a>`;
   const base = Array.from({ length: Math.max(1, Math.ceil(5 / winInstant.length)) }, () => winInstant).flat(), list = [...base, ...base];
-  // fixed label on the left, winners slide past slowly (about 5s each) so you can read who won what
-  return `<div class="iwthin"><span class="iwt-lbl"><i class="iws-dot"></i>⚡ Recent<br>instant winners</span><div class="iws-row iws-tick"><div class="iws-track" style="animation-duration:${Math.max(30, base.length * 5)}s">${list.map(card).join('')}</div></div></div>`;
+  // the "Recent instant winners" banner leads in from the right with the winners following it; once it's gone the winners keep looping slowly
+  setTimeout(iwThinGo, 0);
+  return `<div class="iwthin"><div class="iws-row"><div class="iws-track iwt-js"><span class="iwt-lbl"><i class="iws-dot"></i>⚡ Recent instant winners</span>${list.map(card).join('')}</div></div></div>`;
+}
+function iwThinGo() {
+  const row = document.querySelector('.iwthin .iws-row'), tr = row && row.querySelector('.iwt-js'); if (!tr || tr._go) return;
+  if (!row.clientWidth) { iwThinGo._n = (iwThinGo._n || 0) + 1; if (iwThinGo._n < 100) requestAnimationFrame(iwThinGo); return; } iwThinGo._n = 0; tr._go = true; row.scrollLeft = 0; // wait until it's actually on screen
+  const SPEED = 38; // pixels per second – slow enough to read each name
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !tr.animate) { tr.querySelector('.iwt-lbl')?.remove(); row.style.overflowX = 'auto'; return; }
+  const lbl = tr.querySelector('.iwt-lbl'), gap = parseFloat(getComputedStyle(tr).columnGap || getComputedStyle(tr).gap) || 8, W = row.clientWidth, lw = lbl.offsetWidth + gap;
+  let anim = tr.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-lw}px)` }], { duration: (W + lw) / SPEED * 1000, easing: 'linear', fill: 'forwards' });
+  const hold = () => anim && anim.pause(), go = () => anim && anim.play();
+  row.addEventListener('pointerenter', hold); row.addEventListener('pointerleave', go); row.addEventListener('touchstart', hold, { passive: true }); row.addEventListener('touchend', go);
+  anim.onfinish = () => { if (!tr.isConnected) return; lbl.remove(); // same spot on screen, now loop the winners for ever
+    const half = tr.scrollWidth / 2; anim = tr.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-half}px)` }], { duration: half / SPEED * 1000, iterations: Infinity, easing: 'linear' }); };
 }
 function payStrip() { return `<div class="paystrip"><div class="wrap"><b>💳 CARD PAYMENTS ACTIVATED – INCLUDING APPLE PAY</b><span class="pl-row">${PAY_LOGOS}</span><small>All major cards</small></div></div>`; }
 function viewHome(scrollTo) {
