@@ -1634,7 +1634,10 @@ async function vGames() {
     let busy = false, auto = false, tkNo = 0;
     // the same "Your review" + "Your prizes" section customers see under the game, filled from the preview plays
     const sim = { plays: 0, sw: [], mine: [] };
-    const simAdd = R => { sim.plays += R.length; for (const r of R) if (r.win) { const P = r.win; sim.sw.push({ ticket: r.ticket, cash: P.cash || 0 }); sim.mine.push({ compId: 'preview', ticket: r.ticket, prize: P.prize, icon: P.icon, paid: P.cash || 0, credit: !!P.credit, choice: P.alt ? { state: 'pending', alt: true, cash: P.alt } : null }); } review(); };
+    const simAdd = (R, quiet) => { sim.plays += R.length; let paid = 0; const fresh = []; for (const r of R) if (r.win) { const P = r.win, w = { compId: 'preview', ticket: r.ticket, prize: P.prize, icon: P.icon, value: P.value || 0, paid: P.cash || 0, credit: !!P.credit, choice: P.alt ? { state: 'pending', alt: true, cash: P.alt } : null }; paid += P.cash || 0; sim.sw.push({ ticket: r.ticket, cash: P.cash || 0 }); sim.mine.push(w); if (w.choice) fresh.push(w); } review();
+      // the same choice pop-up customers get after playing
+      if (fresh.length && !quiet) { const pend = sim.mine.filter(w => w.choice && w.choice.state === 'pending'), set = st => { pend.forEach(w => { w.choice.state = st; }); toast('Preview only – nothing was paid'); review(); };
+        IGames.claimPrompt({ pend, paid, onCash: () => set('cash'), onPrize: () => set('prize'), onThink: () => toast('Customers go to My account → Wins to choose later') }); } };
     const review = () => { const el = $('#gcReview'); if (!el) return; const mine = sim.mine.slice().sort((a, b) => (!!(b.choice && b.choice.state === 'pending') - !!(a.choice && a.choice.state === 'pending')) || a.ticket - b.ticket), pend = mine.filter(w => w.choice && w.choice.state === 'pending');
       el.innerHTML = IGames.reviewHTML({ plays: sim.plays, sw: sim.sw, mine }) + (sim.plays ? '<div style="text-align:center;margin-top:8px"><button type="button" class="btn ghost sm" id="gcRevReset">↺ Reset preview results</button></div>' : '');
       el.querySelectorAll('[data-claimrow]').forEach(b => b.onclick = () => { const w = pend.find(x => x.ticket === +b.dataset.claimrow), row = b.closest('.pr-row'); if (!w || row.nextElementSibling?.classList.contains('pr-claim')) return; row.insertAdjacentHTML('afterend', `<div class="pr-claim">${IGames.claimBtns(w)}</div>`); });
@@ -1651,7 +1654,7 @@ async function vGames() {
     $('#gcAll').onclick = () => { if (auto) { auto = false; return bar(); }
       if (inst.mode === 'scratch') return go(async () => { inst.deal(IGames.sample(SAMPLE, 9)); await inst.scratchAll(); });
       if (inst.mode === 'batch') return go(async () => { $('#gcReveal').innerHTML = ''; const R = simR(N()); await inst.play(R); simAdd(R); });
-      go(async () => { auto = true; bar(); const R = simR(N()); for (const r of R) { if (!auto) break; await inst.play([r], true); simAdd([r]); await new Promise(z => setTimeout(z, 250)); } auto = false; }); };
+      go(async () => { auto = true; bar(); const R = simR(N()); for (const r of R) { if (!auto) break; await inst.play([r], true); simAdd([r], true); await new Promise(z => setTimeout(z, 250)); } auto = false; }); };
     $('#gcRev').onclick = () => go(async () => { const R = simR(N()); IGames.revealAll($('#gcReveal'), R, T[ed]); await new Promise(z => setTimeout(z, 2700)); simAdd(R); });
     $('#gcN').oninput = bar; bar(); review();
     $('#gcWin').onclick = () => one(true); $('#gcLose').onclick = () => one(false);

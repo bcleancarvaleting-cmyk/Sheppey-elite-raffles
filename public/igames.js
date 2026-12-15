@@ -1106,8 +1106,22 @@
       ${tot ? `<div class="pr-list-h"><b>🏆 Your prizes</b>${pend.length ? `<span class="pr-badge">${pend.length} to claim</span>` : ''}</div>
       ${pend.length > 1 ? `<div class="pr-all">${pendCash ? `<button class="btn sm" data-claimall="cash">💷 Take cash for all ${pend.length} (${gbp2(pendCash)})</button>` : ''}${anyAlt ? `<button class="btn ghost sm" data-claimall="prize">🎁 Take all the prizes</button>` : ''}</div>` : ''}
       <div class="pr-list">${mine.map(w => `<div class="pr-row${w.choice && w.choice.state === 'pending' ? ' due' : ''}" data-row="${w.ticket}"><span class="pr-ic">${iconHTML(w.icon || '🎁')}</span><div class="pr-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><small>Ticket #${w.ticket}${w.choice && w.choice.state === 'pending' && w.choice.alt ? ` · or ${gbp2(w.choice.cash)} cash` : ''}</small></div>${st(w)}</div>`).join('')}</div>` : ''}</div>`; }
+  // after playing: one choice for everything still to claim – total cash, the prizes, or think about it
+  function claimPrompt({ pend, paid = 0, onCash, onPrize, onThink }) { return new Promise(res => { if (!pend.length) return res(null);
+    const cash = pend.reduce((a, w) => a + (w.choice.cash || 0), 0), worth = pend.reduce((a, w) => a + (w.value || 0), 0), alts = pend.filter(w => w.choice.alt).length, n = pend.length, one = n === 1;
+    const ov = document.createElement('div'); ov.className = 'cp-ov';
+    ov.innerHTML = `<div class="cp-card"><div class="cp-gift">🎁</div><h3>${one ? 'You’ve won a prize!' : `You’ve won ${n} prizes!`}</h3>
+      <div class="cp-list">${pend.slice(0, 4).map(w => `<div><span>${iconHTML(w.icon || '🎁')}</span><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><small>#${w.ticket}</small></div>`).join('')}${n > 4 ? `<i>+ ${n - 4} more</i>` : ''}</div>
+      <div class="cp-tot">${worth ? `<div><small>Prize${one ? '' : 's'} worth</small><b>${gbp2(worth)}</b></div>` : ''}<div class="c"><small>Or take cash</small><b>${gbp2(cash)}</b></div></div>
+      ${paid ? `<p class="cp-paid">✅ Plus ${gbp2(paid)} cash & credit already paid into your account</p>` : ''}
+      <button class="btn block ring-glow" data-cp="cash">💷 Take ${gbp2(cash)} cash</button>${alts ? `<button class="btn block ghost" data-cp="prize">🎁 Take the prize${one ? '' : 's'}</button>` : ''}<button class="btn block ghost cp-think" data-cp="think">🤔 Let me think about it</button>
+      <small class="cp-note">No rush – you can choose any time in My account → Wins.</small></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('in')); Snd.coin && Snd.coin();
+    const close = v => { ov.classList.remove('in'); setTimeout(() => ov.remove(), 220); res(v); };
+    ov.addEventListener('click', async e => { const b = e.target.closest('[data-cp]'); if (!b) return; const k = b.dataset.cp; ov.querySelectorAll('[data-cp]').forEach(x => x.disabled = true);
+      try { if (k === 'cash' && onCash) await onCash(cash); if (k === 'prize' && onPrize) await onPrize(); if (k === 'think' && onThink) await onThink(); close(k); } catch (er) { ov.querySelectorAll('[data-cp]').forEach(x => x.disabled = false); } }); }); }
   window.IGames = {
-    KINDS: Object.keys(KINDS), NAMES, _dropSim: dropSim, DECOS, Snd, iconHTML, revealAll, claimBtns, reviewHTML, burst: (host, theme) => coins(host, theme, 36),
+    KINDS: Object.keys(KINDS), NAMES, _dropSim: dropSim, DECOS, Snd, iconHTML, revealAll, claimBtns, reviewHTML, claimPrompt, burst: (host, theme) => coins(host, theme, 36),
     create(kind, host, o) {
       if (host._ig) { try { host._ig.destroy(); } catch { } } host.innerHTML = '';
       const F = KINDS[kind] || KINDS.scratch, dk = decoOf(o.theme); host.className = `ig-host deco-${dk} igk-${kind}`; setVars(host, o.theme);

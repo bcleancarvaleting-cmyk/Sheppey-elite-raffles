@@ -1279,7 +1279,7 @@ ${name} ${phone || ''} ${town || ''}
         const orders = db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(o => orderView(o, db));
         const wins = [];
         for (const c of db.comps) for (const w of shownWinners(c)) if (w.userId === u.id) wins.push({ compId: c.id, title: c.title, image: c.image, prize: w.prize, ticket: w.ticket, at: w.at });
-        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = wonP(c, x), tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true, icon: P.icon || '', paid: !P.choose && P.cash > 0 ? P.cash : 0, credit: !!P.credit, send: !P.choose && !(P.cash > 0) && !altOf(P),
+        for (const c of db.comps) for (const x of c.iwTickets || []) if (wonShown(x) && x.won.userId === u.id) { const P = wonP(c, x), tc = P.choose && db.comps.find(z => z.id === P.choose.compId); wins.push({ compId: c.id, title: c.title, image: c.image, prize: '⚡ ' + P.prize, ticket: x.ticket, at: x.won.at, instant: true, icon: P.icon || '', value: P.value || 0, paid: !P.choose && P.cash > 0 ? P.cash : 0, credit: !!P.credit, send: !P.choose && !(P.cash > 0) && !altOf(P),
           choice: x.won.choice ? { state: x.won.choice, cash: P.choose ? P.cash || 0 : altOf(P), alt: !P.choose && !!altOf(P), qty: P.choose ? P.choose.qty : 0, ticketsIn: tc ? tc.title : '' } : null }); }
         wins.sort((a, z) => String(z.at).localeCompare(String(a.at)));
         const sf = applyPendingLimits(u); ensureWallet(u);

@@ -628,7 +628,13 @@ async function viewPlay(compId, waitRef) {
     sessPlays += r.results.length; const got = new Set(r.results.map(x => x.ticket)); left = left.filter(t => !got.has(t)); r.results.filter(x => x.win).forEach(x => wins.push({ ticket: x.ticket, i: x.win.i, prize: x.win.prize, cash: x.win.cash || 0 })); return r.results; };
   // every play left, fetched in chunks of up to 5,000
   const takeAll = async () => { const out = []; while (left.length) { const n0 = left.length, R = await take('all'); for (const r of R) out.push(r); if (left.length >= n0) break; } return out; };
-  const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); };
+  // after a play: if new prizes are waiting to be claimed, offer the total cash, the prizes, or "let me think about it" (→ My wins)
+  const asked = new Set();
+  const claimAfter = () => { const sess = new Set(wins.slice(C.wins.length).map(w => w.ticket)), pend = (me?.wins || []).filter(w => w.instant && w.compId === C.compId && w.choice && w.choice.state === 'pending');
+    if (!pend.some(w => sess.has(w.ticket) && !asked.has(w.ticket))) return; pend.forEach(w => asked.add(w.ticket));
+    const paid = wins.slice(C.wins.length).reduce((a, w) => a + (w.cash || 0), 0), all = async take => { const r = await api('/api/me/choose-all', { compId: C.compId, take }); toast(take === 'cash' ? `💷 ${gbp2(r.amount)} added to your cash balance` : `🎁 ${r.n} prize${r.n > 1 ? 's' : ''} claimed – we’ll be in touch`); await loadMe(); rev(); };
+    IGames.claimPrompt({ pend, paid, onCash: () => all('cash').catch(e => { toast(e.message, true); throw e; }), onPrize: () => all('prize').catch(e => { toast(e.message, true); throw e; }), onThink: () => { location.hash = 'account-wins'; } }); };
+  const run = async fn => { if (busy) return; busy = true; sum(); try { await fn(); } catch (e) { toast(e.message, true); } busy = false; sum(); await loadMe(); rev(); claimAfter(); };
   one.onclick = () => run(async () => { const R = await take(playGame.mode === 'scratch' ? 21 : 1); await playGame.play(R); });
   all.onclick = () => { if (autoRun) { autoRun = false; all.textContent = 'Stopping…'; all.disabled = true; return; }
     if (playGame.mode === 'batch') return run(async () => { const R = await takeAll(); await playGame.play(R); sum(); rev(); });
