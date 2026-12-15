@@ -1410,8 +1410,8 @@ function wirePick(c, d, maxQ) {
   };
 }
 // ---------- odds & bundles ----------
-// free tickets only for the exact bundles set up on the competition – other amounts get none
-function bonusFor(c, qty, mine) { let b = 0; for (const x of c.bundles || []) if (qty === x.buy) b = Math.max(b, x.free);
+// free tickets from the biggest bundle reached – buying more than a bundle still gets that bundle's free tickets, never multiplied
+function bonusFor(c, qty, mine) { let b = 0; for (const x of c.bundles || []) if (qty >= x.buy) b = Math.max(b, x.free);
   if (b && c.maxPerPerson) b = Math.min(b, c.maxPerPerson - (mine || 0) - qty); if (b && c.available != null) b = Math.min(b, c.available - qty); return Math.max(0, b); }
 function chanceOf(c, m, adding) {
   const k = Math.max(1, (c.prizes || []).length || 1), T = c.unlimited ? Math.max(1, c.sold + (adding || 0)) : c.totalTickets;
