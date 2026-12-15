@@ -173,7 +173,8 @@ async function vDashboard() {
   <div class="ph"><h1 class="d">Dashboard</h1><div class="row"><span class="muted">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>${money ? '<a class="btn ghost sm" href="#analytics">📈 Analytics</a><button class="btn ghost sm" data-export="summary">⬇️ Monthly summary</button>' : ''}</div></div>
   <div class="todos ${todos.length ? '' : 'clear'}">${todos.length ? todos.join('') : '<span class="todo ok">✅ All clear – nothing needs your attention right now</span>'}<a class="todo soft" href="#app">📱 <b>${d.app?.installs || 0}</b> app installs</a></div>
   <div class="kpis k4">
-    <div class="kpi"><small>Revenue today</small><b>${gbp(d.revenue.today)}</b><span>${d.salesSameTimeLastWeek || d.salesToday ? (diff === null ? '' : `<i class="dl ${diff >= 0 ? 'up' : 'dn'}">${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%</i> vs this time last week`) : ''} · 7 days ${gbp0(d.revenue.week)}</span></div>
+    <div class="kpi kpi-rev"><small>Revenue today</small><div class="kr-2"><div><b>${gbp(d.revenue.today)}</b><em>Total revenue</em></div><div class="kr-c"><b>${gbp(d.moneyIn ? d.moneyIn.today.card : 0)}</b><em>💳 Cashflows</em></div></div>
+      <span>${d.salesSameTimeLastWeek || d.salesToday ? (diff === null ? '' : `<i class="dl ${diff >= 0 ? 'up' : 'dn'}">${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%</i> vs last week · `) : ''}7 days ${gbp0(d.revenue.week)} · 💳 ${gbp0(d.moneyIn ? d.moneyIn.week.card : 0)}${d.moneyIn && d.moneyIn.today.bank ? ` · 🏦 bank today ${gbp(d.moneyIn.today.bank)}` : ''}</span></div>
     <div class="kpi"><small>Orders today</small><b>${d.ordersToday}</b><span><a href="#orders">${d.pending.count} awaiting payment →</a></span></div>
     <div class="kpi"><small>Visitors today</small><b>${V.today.toLocaleString()}</b><span><span class="onl sm"><i></i> ${V.online} on now</span> · ${V.views.toLocaleString()} views</span></div>
     <div class="kpi"><small>New sign-ups</small><b>${d.users.today}</b><span>${d.users.week} this week · ${d.users.total.toLocaleString()} total</span></div>
@@ -1962,7 +1963,8 @@ async function vAnalytics() {
   <div class="ph"><h1 class="d">Analytics</h1><div class="row"><span class="onl" title="Visitors on the site in the last 5 minutes"><i></i> <b>${A.online}</b> on the site now</span>
     <div class="seg">${[7, 30, 90, 365].map(d => `<button class="${anaDays === d ? 'on' : ''}" data-ana="${d}">${d === 365 ? '1 year' : d + ' days'}</button>`).join('')}</div></div></div>
   <div class="kpis k4">
-    ${kpi('Revenue', gbp(T.revenue), deltaChip(T.revenue, P.revenue), `vs previous ${anaDays}d`)}
+    ${kpi('Total revenue', gbp(T.revenue), deltaChip(T.revenue, P.revenue), `vs previous ${anaDays}d · includes credit & balance`)}
+    ${kpi('💳 Cashflows revenue', gbp(T.cardIn || 0), deltaChip(T.cardIn || 0, P.cardIn || 0), `real £ taken by card${(T.moneyIn || 0) > (T.cardIn || 0) ? ` · + ${gbp(T.moneyIn - T.cardIn)} bank transfer` : ''}`)}
     ${kpi('Paid orders', T.orders.toLocaleString(), deltaChip(T.orders, P.orders), `${T.tickets.toLocaleString()} tickets sold`)}
     ${kpi('Visitors', trackOn ? T.visitors.toLocaleString() : '—', trackOn ? deltaChip(T.visitors, P.visitors) : '', trackOn ? `${T.views.toLocaleString()} page views` : 'tracking starting')}
     ${kpi('Conversion', trackOn && T.visitors ? conv.toFixed(1) + '%' : '—', trackOn ? deltaChip(conv, convP) : '', 'visitors who bought')}

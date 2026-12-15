@@ -852,12 +852,18 @@ ${name} ${phone || ''} ${town || ''}
     const onlineNow = () => { const t = now(); let n = 0; for (const v of recentVisit.values()) if (t - v < 3e5) n++; return n; };
     const payKind = o => { const by = String(o.confirmedBy || ''); if (o.source === 'free' || o.source === 'prize') return 'other'; if (o.source !== 'online') return 'postal';
       if (o.card?.verified || /^(DNA Payments|Cashflows)$/.test(by) || o.cardOnly || o.cardIntent || o.card?.reported) return 'card'; if (by === 'credit') return 'balance'; return 'bank'; };
+    // real money in (not credit or balance): what was paid by card (Cashflows) or bank transfer for orders, plus paid top-ups
+    const orderIn = o => { const k = payKind(o); return k === 'card' || k === 'bank' ? { k, v: Math.max(0, o.due ?? (o.total - (o.credit || 0) - (o.cash || 0))) } : null; };
+    const topupIn = t => t.status === 'confirmed' ? { k: t.method === 'card' || /cashflows|dna/i.test(String(t.by || '')) ? 'card' : 'bank', v: t.amount || 0 } : null;
+    function moneyIn(db, since) { const out = { all: 0, card: 0, bank: 0 }, add = x => { if (!x || !x.v) return; out.all += x.v; out[x.k] += x.v; };
+      for (const o of db.orders) if (o.status === 'confirmed' && Date.parse(o.confirmedAt || o.createdAt) >= since) add(orderIn(o));
+      for (const t of db.topups || []) if (Date.parse(t.closedAt || t.at) >= since) add(topupIn(t)); return out; }
     function analytics(db, nDays) {
       nDays = Math.max(1, Math.min(365, int(nDays) || 30)); const t = now(), st = db.stats || { days: {} };
       const all = []; for (let i = nDays * 2 + 1; i >= 0; i--) { const k = ukDay(t - i * DAY); if (all[all.length - 1] !== k) all.push(k); }
       const keys = all.slice(-nDays), prevKeys = all.slice(-nDays * 2, -nDays), idx = new Map(), pidx = new Set(prevKeys);
-      const mk = d => ({ d, views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0 }); const rows = keys.map(mk); rows.forEach((r, i) => idx.set(r.d, i));
-      const P = { views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0 };
+      const mk = d => ({ d, views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0, cardIn: 0, moneyIn: 0 }); const rows = keys.map(mk); rows.forEach((r, i) => idx.set(r.d, i));
+      const P = { views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0, cardIn: 0, moneyIn: 0 };
       const pages = {}, refs = {}, dev = { m: 0, t: 0, d: 0 }, hrRev = new Array(24).fill(0), hrViews = new Array(24).fill(0), compRev = new Map(), pay = {}, buyers = new Set(), firstOrder = new Map();
       let sessions = 0;
       for (const k of all) { const D = st.days[k]; if (!D) continue;
@@ -870,7 +876,9 @@ ${name} ${phone || ''} ${town || ''}
             for (const i of o.items) { const e = compRev.get(i.compId) || { rev: 0, tickets: 0 }; e.rev += i.amount || 0; e.tickets += i.qty || 0; compRev.set(i.compId, e); } } }
         else if (pidx.has(k) && o.total > 0) { P.revenue += o.total; P.orders++; P.tickets += q; } }
       for (const u of db.users) { const k = ukDay(Date.parse(u.createdAt)); if (idx.has(k)) rows[idx.get(k)].signups++; else if (pidx.has(k)) P.signups++; }
-      const T = rows.reduce((a, r) => { for (const k of ['views', 'visitors', 'revenue', 'orders', 'tickets', 'signups']) a[k] += r[k]; return a; }, { views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0 });
+      const inAt = (ms, x) => { if (!x || !x.v) return; const k = ukDay(ms), r = idx.has(k) ? rows[idx.get(k)] : pidx.has(k) ? P : null; if (!r) return; r.moneyIn += x.v; if (x.k === 'card') r.cardIn += x.v; };
+      for (const o of conf) inAt(when(o), orderIn(o)); for (const tp of db.topups || []) inAt(Date.parse(tp.closedAt || tp.at), topupIn(tp));
+      const T = rows.reduce((a, r) => { for (const k of ['views', 'visitors', 'revenue', 'orders', 'tickets', 'signups', 'cardIn', 'moneyIn']) a[k] += r[k]; return a; }, { views: 0, visitors: 0, revenue: 0, orders: 0, tickets: 0, signups: 0, cardIn: 0, moneyIn: 0 });
       let newBuyers = 0; for (const b of buyers) if (idx.has(ukDay(firstOrder.get(b) || 0))) newBuyers++;
       const label = pg => { const m = /([a-f0-9]{16})/.exec(pg); const c = m && db.comps.find(x => x.id === m[1]); if (c) return c.title; const n = { home: 'Home', competitions: 'All competitions', results: 'Winners', how: 'How it works', free: 'Free entry', postal: 'Postal entry', account: 'My account', 'instant-wins': 'Instant wins', cart: 'Basket', checkout: 'Checkout', club: 'Elite Club', faq: 'FAQ', charity: 'Charity', contact: 'Contact', stream: 'Live stream', login: 'Log in', register: 'Sign up' }; return n[pg] || pg.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()); };
       const wdPaid = db.withdrawals.filter(w => w.status === 'paid' && idx.has(ukDay(Date.parse(w.paidAt || w.at)))).reduce((a, w) => a + w.amount, 0);
@@ -908,6 +916,7 @@ ${name} ${phone || ''} ${town || ''}
       const userName = id => { const u = db.users.find(x => x.id === id); return u ? fullName(u) : null; };
       return {
         revenue: { total: sum(conf), today: sum(conf.filter(o => confirmedAt(o) >= today)), week: sum(conf.filter(o => confirmedAt(o) >= t - 7 * DAY)), month: sum(conf.filter(o => confirmedAt(o) >= t - 30 * DAY)) },
+        moneyIn: { today: moneyIn(db, today), week: moneyIn(db, t - 7 * DAY), month: moneyIn(db, t - 30 * DAY), total: moneyIn(db, 0) },
         pending: { count: db.orders.filter(o => o.status === 'pending').length, value: sum(db.orders.filter(o => o.status === 'pending')) },
         todo: { iwToPay: db.comps.reduce((a, c) => a + (c.iwTickets || []).filter(x => x.won && !x.won.pending && !x.won.paidOut && x.won.choice !== 'pending' && !(x.won.choice === 'cash' || x.won.choice === 'tickets') && (!wonP(c, x).cash || !x.won.userId || wonP(c, x).choose)).length, 0), withdrawals: db.withdrawals.filter(w => w.status === 'pending').length, withdrawValue: db.withdrawals.filter(w => w.status === 'pending').reduce((a, w) => a + w.amount, 0), ids: db.users.filter(u => u.idStatus === 'pending').length, cardReported: db.orders.filter(o => o.status === 'pending' && o.card?.reported).length },
         app: { installs: db.installs.length, push: db.pushSubs.length }, live: !!(db.live && db.live.on),
