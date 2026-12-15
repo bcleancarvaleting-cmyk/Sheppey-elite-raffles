@@ -3178,7 +3178,7 @@ body.stream .recentbar{display:none!important}
 .wtabs button{font-size:11px;padding:9px 2px;white-space:nowrap}.wtabs{gap:5px}
 
 /* ⚡ Reveal all – results without a game */
-#plRevAll{flex-basis:100%}
+#plRevAll,.play-bar>#gcRev{flex-basis:100%}.rv-more[hidden]{display:none!important}
 .rv{margin-top:6px;padding:16px;border-radius:18px;background:linear-gradient(160deg,rgba(31,91,255,.2),rgba(255,31,61,.1));border:1px solid rgba(255,255,255,.18);position:relative;overflow:hidden}
 .rv.won{border-color:rgba(34,211,107,.6);box-shadow:0 0 0 1px rgba(34,211,107,.25),0 10px 40px -10px rgba(34,211,107,.4)}
 .rv-top{display:flex;align-items:center;gap:12px}.rv-zap{font-size:30px;filter:drop-shadow(0 0 10px #ffd84d)}

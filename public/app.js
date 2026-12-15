@@ -638,33 +638,8 @@ async function viewPlay(compId, waitRef) {
   $('#plRevAll').onclick = () => run(async () => { const R = await takeAll(); revealAll(R, C); sum(); rev(); });
   sum(); rev();
 }
-// REVEAL ALL – no game, just the results: a fast count-up, then every win, then all ticket numbers (drawn in chunks so thousands stay smooth)
-function revealAll(R, C) {
-  const el = $('#plReveal'); if (!el) return; R = R.slice().sort((a, b) => a.ticket - b.ticket);
-  const N = R.length, W = R.filter(r => r.win), nf = n => n.toLocaleString('en-GB'), S = window.IGames ? IGames.Snd : null, ic = p => window.IGames ? IGames.iconHTML(p.icon) : '';
-  const cash = W.reduce((a, r) => a + (r.win.cash || 0), 0);
-  el.innerHTML = `<div class="rv"><div class="rv-top"><span class="rv-zap">⚡</span><div><b class="rv-n">0</b><small>of ${nf(N)} tickets revealed</small></div><div class="rv-w"><b class="rv-wn">0</b><small>wins</small></div></div>
-    <div class="rv-bar"><i></i></div><div class="rv-msg"></div><div class="rv-wins"></div><div class="rv-grid-h" hidden><b>All your tickets</b><small><i class="rv-k w"></i> win <i class="rv-k"></i> no win</small></div><div class="rv-grid"></div><button class="btn ghost block rv-more" hidden></button></div>`;
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const nEl = el.querySelector('.rv-n'), wEl = el.querySelector('.rv-wn'), bar = el.querySelector('.rv-bar i'), wins = el.querySelector('.rv-wins'), grid = el.querySelector('.rv-grid'), more = el.querySelector('.rv-more');
-  const card = r => `<div class="rv-card"><span class="rv-ic">${ic(r.win)}</span><div><b>${esc(r.win.prize)}</b><small>Ticket #${r.ticket}${r.win.cash ? ' · paid to your ' + (r.win.credit ? 'credit' : 'balance') : ''}</small></div></div>`;
-  const T = Math.min(2600, 500 + N * 0.6), t0 = performance.now(); let shown = 0, lastSnd = 0;
-  const step = now => { const u = Math.min(1, (now - t0) / T), k = Math.floor(N * (1 - Math.pow(1 - u, 2)));
-    nEl.textContent = nf(k); bar.style.width = (k / N * 100) + '%'; let add = '';
-    while (shown < W.length && W[shown].ticket <= (R[k - 1] || R[0]).ticket && k > 0) { add += card(W[shown]); shown++; if (S && now - lastSnd > 90) { lastSnd = now; S.coin(); } }
-    if (add) { wins.insertAdjacentHTML('beforeend', add); wEl.textContent = nf(shown); }
-    if (u < 1) return requestAnimationFrame(step);
-    if (shown < W.length) { wins.insertAdjacentHTML('beforeend', W.slice(shown).map(card).join('')); shown = W.length; }
-    nEl.textContent = nf(N); wEl.textContent = nf(W.length); bar.style.width = '100%';
-    el.querySelector('.rv-msg').innerHTML = W.length ? `🎉 <b>${nf(W.length)} instant win${W.length > 1 ? 's' : ''}</b>${cash ? ` · ${gbp2(cash)} cash & credit paid in` : ''}` : 'No wins this time – better luck next time!';
-    el.querySelector('.rv').classList.add(W.length ? 'won' : 'lost'); if (S) W.length ? S.win() : S.lose && S.lose();
-    if (W.length && window.IGames) IGames.burst(el.querySelector('.rv'), C.theme || {});
-    // every ticket number, 1,000 at a time
-    el.querySelector('.rv-grid-h').hidden = false; let gi = 0; const CH = 1000;
-    const page = () => { const part = R.slice(gi, gi + CH); grid.insertAdjacentHTML('beforeend', part.map(r => `<span${r.win ? ' class="w"' : ''}>${r.ticket}</span>`).join('')); gi += part.length; more.hidden = gi >= N; more.textContent = `Show more tickets (${nf(N - gi)} left)`; };
-    more.onclick = page; page(); };
-  requestAnimationFrame(step);
-}
+// REVEAL ALL – lives in igames.js so the admin Game Centre preview shows exactly the same thing
+function revealAll(R, C) { const el = $('#plReveal'); if (el && window.IGames) IGames.revealAll(el, R, C.theme || {}); }
 async function playsCta() {
   const el = $('#playsCta'); if (!el || !me) return;
   try { const P = await api('/api/me/plays'); myPlays = P.total || 0; if (!P.total) { el.innerHTML = ''; return; } const top = P.comps.find(c => c.tickets.length);

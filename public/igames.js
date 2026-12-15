@@ -55,6 +55,9 @@
     const S = {
       tick: () => tone(1900 + Math.random() * 300, 0.022, 'square', 0.016),
       peg: () => tone(1100 + Math.random() * 900, 0.06, 'sine', 0.028),
+      // arcade pin "beep": a bright square blip with a little drop, pitched by how high the pin is on the board
+      beep: (n = 4) => { const sc = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568], f = sc[Math.max(0, Math.min(sc.length - 1, n))]; tone(f, 0.07, 'square', 0.022, -f * 0.08); tone(f * 2, 0.04, 'sine', 0.012); },
+      bumper: () => { tone(988, 0.06, 'square', 0.03); tone(1319, 0.1, 'square', 0.028, 0, 0.055); tone(660, 0.12, 'sine', 0.03, 400); },
       coin: (d = 0) => { tone(1975, 0.08, 'sine', 0.035, 0, d); tone(2637, 0.16, 'sine', 0.03, 0, d + 0.05); },
       win: () => { [523, 659, 784, 1046].forEach((f, i) => { tone(f, 0.24, 'triangle', 0.06, 0, i * 0.09); tone(f * 2, 0.12, 'sine', 0.015, 0, i * 0.09); }); for (let k = 0; k < 6; k++) S.coin(0.38 + k * 0.07); },
       big: () => { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => { tone(f, 0.3, 'triangle', 0.06, 0, i * 0.11); tone(f / 2, 0.3, 'sawtooth', 0.014, 0, i * 0.11); }); for (let k = 0; k < 16; k++) S.coin(0.5 + k * 0.06); noise(1.8, 0.03, 3200, 0.5, 0.2); },
@@ -898,7 +901,7 @@
       b.fillStyle = 'rgba(255,72,140,.55)'; [[8, 150, 50, 190], [352, 150, 310, 190]].forEach(([x1, y1, x2, y2]) => { b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.lineTo(x1, y2); b.closePath(); b.fill(); });
       // pins and bumpers (unlit) – baked in so only a lit bumper costs anything while playing
       DWORLD.circles.forEach(q => { if (q.kick) { b.save(); b.shadowColor = '#ff2d7a'; b.shadowBlur = 8; const g = b.createRadialGradient(q.x - 5, q.y - 6, 2, q.x, q.y, q.r); g.addColorStop(0, '#ff8fb8'); g.addColorStop(0.6, '#e02068'); g.addColorStop(1, '#6a0b3a'); b.fillStyle = g; b.beginPath(); b.arc(q.x, q.y, q.r, 0, TAU); b.fill(); b.restore();
-          b.strokeStyle = '#ffd84d'; b.lineWidth = 2.5; b.beginPath(); b.arc(q.x, q.y, q.r - 3.5, 0, TAU); b.stroke(); b.font = `${q.r * 1.05}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillStyle = '#fff'; b.fillText(emo(prizes[q.bump % prizes.length]), q.x, q.y + 1); }
+          b.strokeStyle = '#ffd84d'; b.lineWidth = 2.5; b.beginPath(); b.arc(q.x, q.y, q.r - 3.5, 0, TAU); b.stroke(); b.font = `${q.r * 1.05}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillStyle = '#fff'; b.fillText('🎁', q.x, q.y + 1); }
         else { b.save(); b.fillStyle = '#cfd6ff'; b.shadowColor = '#7aa0ff'; b.shadowBlur = 4; b.beginPath(); b.arc(q.x, q.y, q.r, 0, TAU); b.fill(); b.restore(); } });
       // cabinet + steel plate with chrome rails, coin slot, front lip and the prize tray
       const cg = b.createLinearGradient(0, 250, 0, DH); cg.addColorStop(0, '#15102c'); cg.addColorStop(1, '#07061a'); b.fillStyle = cg; b.fillRect(0, 250, DW, DH - 250);
@@ -922,11 +925,14 @@
       g.fillStyle = m[2]; g.beginPath(); g.arc(0, 2.6, r, 0, TAU); g.fill(); const gr = g.createRadialGradient(-r * 0.35, -r * 0.4, 1, 0, 0, r); gr.addColorStop(0, m[0]); gr.addColorStop(0.55, m[1]); gr.addColorStop(1, mix(m[1], -0.35)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
       g.strokeStyle = 'rgba(40,20,5,.5)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 2.6, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(0, 0, r - 0.6, Math.PI * 1.05, Math.PI * 1.7); g.stroke();
       g.rotate(ri * 1.05); g.fillStyle = 'rgba(50,25,8,.38)'; g.fillRect(-1.2, -5.5, 2.4, 11); g.fillRect(-5.5, -1.2, 11, 2.4); });
-    const prizeSpr = p => { const k = rank(p), tx = tokText(p); return sprite('z' + p.i + tx + k, TRR, g => { const r = TRR, col = k === 'top' ? ['#fff4c2', '#e0a21a', '#7a1fff'] : k === 'cash' ? ['#fff0b8', '#d9a21f', '#16a05a'] : ['#f3f6ff', '#aab4cc', '#2f6bff'];
+    // every prize token is a mystery 🎁 – what's inside is only revealed when it drops into the tray
+    const EMOF = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    const prizeSpr = () => sprite('gift', TRR, g => { const r = TRR, col = ['#ffe9f4', '#ff3d8b', '#7a1fff'];
       g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(2.5, 6, r, r * 0.95, 0, 0, TAU); g.fill(); g.fillStyle = mix(col[1], -0.5); g.beginPath(); g.arc(0, 3, r, 0, TAU); g.fill();
-      const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, col[0]); gr.addColorStop(0.5, col[1]); gr.addColorStop(1, mix(col[1], -0.4)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
-      g.fillStyle = col[2]; g.beginPath(); g.arc(0, 0, r - 3.4, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 3.4, 0, TAU); g.stroke();
-      const fs = tx.length > 4 ? 8.6 : tx.length > 3 ? 10.5 : 13; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px Inter, sans-serif`; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.strokeText(tx, 0, 0.5); g.fillText(tx, 0, 0.5); }); };
+      const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, '#fff4c2'); gr.addColorStop(0.5, '#e0a21a'); gr.addColorStop(1, mix('#e0a21a', -0.4)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+      const ig = g.createRadialGradient(-3, -4, 1, 0, 0, r - 3.4); ig.addColorStop(0, '#b05cff'); ig.addColorStop(1, col[2]); g.fillStyle = ig; g.beginPath(); g.arc(0, 0, r - 3.4, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 3.4, 0, TAU); g.stroke();
+      g.font = `${r * 1.15}px ${EMOF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🎁', 0, 1.5); });
     const faceSpr = () => sprite('face', DR, g => { const r = DR; g.fillStyle = '#8a6514'; g.beginPath(); g.arc(0, 1.5, r, 0, TAU); g.fill(); g.fillStyle = goldGrad(g, -r, -r, r, r); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
       g.strokeStyle = 'rgba(110,79,14,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r * 0.72, 0, TAU); g.stroke(); g.fillStyle = 'rgba(110,79,14,.85)'; g.font = `900 ${r * 1.05}px Inter, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('£', 0, 1); });
     const stamp2 = (g, s, x, y, k = 1, sx = 1) => { const w = s.m * 2 * k; g.drawImage(s.cv, x - w * sx / 2, y - w / 2, w * sx, w); };
@@ -966,7 +972,7 @@
     // coins: each one falls through the pinball board, drops from the slot onto the plate in front of the pusher and joins the pile
     const spawnCoin = delay => st.coins.push({ x: rnd(120, 240), y: 36, vx: rnd(-50, 50), vy: 0, ph: 0, stage: 0, delay, t: 0, slow: 0 });
     const tickCoins = dt => { const sp = SPD; for (const cn of st.coins) { if (cn.done) continue; if (cn.delay > 0) { cn.delay -= dt; continue; }
-        if (cn.stage === 0) { const n = Math.ceil(dt * sp / (1 / 120)); for (let k = 0; k < n; k++) dropStep(cn, dt * sp / n, q => { q.lit = 1; const now = performance.now(); if (now - st.lastClack > 45) { st.lastClack = now; q.kick ? (Snd.pop(), buzz(8)) : Snd.peg(); if (q.kick) burstAt(q.x, q.y, 5, ['#ffd84d', '#ff8fb8', '#fff']); } });
+        if (cn.stage === 0) { const n = Math.ceil(dt * sp / (1 / 120)); for (let k = 0; k < n; k++) dropStep(cn, dt * sp / n, q => { q.lit = 1; const now = performance.now(); if (!q.kick && now - (q.hitAt || 0) > 90) { q.hitAt = now; burstAt(q.x, q.y, 2, ['#fff', '#bfe0ff']); } if (now - st.lastClack > 38) { st.lastClack = now; q.kick ? (Snd.bumper(), buzz(8)) : Snd.beep(8 - Math.round((q.y - 50) / 24)); if (q.kick) burstAt(q.x, q.y, 5, ['#ffd84d', '#ff8fb8', '#fff']); } });
           cn.t += dt * sp; if (Math.hypot(cn.vx, cn.vy) < 16 && cn.y > 100 && cn.y < 246) { cn.slow += dt; if (cn.slow > 0.5) { cn.vx += cn.x > 180 ? -90 : 90; cn.vy -= 60; cn.slow = 0; } } else cn.slow = 0;
           if (cn.t > 9 && cn.y < 246) { cn.x += (180 - cn.x) * 0.15; cn.y += 3; cn.vx = 0; cn.vy = 80; }
           if (cn.y >= 264) { cn.stage = 1; cn.vy = 160; cn.tx = 180 + rnd(-6, 6); cn.y0 = cn.y; } }
@@ -1034,8 +1040,35 @@
   const setVars = (host, t) => { for (const [k, v] of Object.entries({ c1: t.c1, c2: t.c2, bg: t.bg, acc: t.accent, win: t.win, keeper: t.keeper || t.c2, kit: t.kit || t.c1 })) if (v) host.style.setProperty('--ig-' + k, v); };
   // safety net: any game whose page has gone (navigated away, re-rendered) is stopped so nothing keeps running in the background
   const LIVE = new Set(); setInterval(() => { for (const g of LIVE) if (!g.host.isConnected) g.destroy(); }, 1500);
+  // REVEAL ALL – no game, just the results: a fast count-up, then every win, then all ticket numbers (drawn in chunks so thousands stay smooth)
+  function revealAll(el, R, theme) {
+  if (!el) return; R = R.slice().sort((a, b) => a.ticket - b.ticket);
+  const N = R.length, W = R.filter(r => r.win), nf = n => n.toLocaleString('en-GB'), S = Snd, ic = p => iconHTML(p.icon);
+  const cash = W.reduce((a, r) => a + (r.win.cash || 0), 0);
+  el.innerHTML = `<div class="rv"><div class="rv-top"><span class="rv-zap">⚡</span><div><b class="rv-n">0</b><small>of ${nf(N)} tickets revealed</small></div><div class="rv-w"><b class="rv-wn">0</b><small>wins</small></div></div>
+    <div class="rv-bar"><i></i></div><div class="rv-msg"></div><div class="rv-wins"></div><div class="rv-grid-h" hidden><b>All your tickets</b><small><i class="rv-k w"></i> win <i class="rv-k"></i> no win</small></div><div class="rv-grid"></div><button class="btn ghost block rv-more" hidden></button></div>`;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const nEl = el.querySelector('.rv-n'), wEl = el.querySelector('.rv-wn'), bar = el.querySelector('.rv-bar i'), wins = el.querySelector('.rv-wins'), grid = el.querySelector('.rv-grid'), more = el.querySelector('.rv-more');
+  const card = r => `<div class="rv-card"><span class="rv-ic">${ic(r.win)}</span><div><b>${esc(r.win.prize)}</b><small>Ticket #${r.ticket}${r.win.cash ? ' · paid to your ' + (r.win.credit ? 'credit' : 'balance') : ''}</small></div></div>`;
+  const T = Math.min(2600, 500 + N * 0.6), t0 = performance.now(); let shown = 0, lastSnd = 0;
+  const step = now => { const u = Math.min(1, (now - t0) / T), k = Math.floor(N * (1 - Math.pow(1 - u, 2)));
+    nEl.textContent = nf(k); bar.style.width = (k / N * 100) + '%'; let add = '';
+    while (shown < W.length && W[shown].ticket <= (R[k - 1] || R[0]).ticket && k > 0) { add += card(W[shown]); shown++; if (S && now - lastSnd > 90) { lastSnd = now; S.coin(); } }
+    if (add) { wins.insertAdjacentHTML('beforeend', add); wEl.textContent = nf(shown); }
+    if (u < 1) return requestAnimationFrame(step);
+    if (shown < W.length) { wins.insertAdjacentHTML('beforeend', W.slice(shown).map(card).join('')); shown = W.length; }
+    nEl.textContent = nf(N); wEl.textContent = nf(W.length); bar.style.width = '100%';
+    el.querySelector('.rv-msg').innerHTML = W.length ? `🎉 <b>${nf(W.length)} instant win${W.length > 1 ? 's' : ''}</b>${cash ? ` · ${gbp(cash)} cash & credit paid in` : ''}` : 'No wins this time – better luck next time!';
+    el.querySelector('.rv').classList.add(W.length ? 'won' : 'lost'); if (S) W.length ? S.win() : S.lose && S.lose();
+    if (W.length) coins(el.querySelector('.rv'), theme || {}, 36);
+    // every ticket number, 1,000 at a time
+    el.querySelector('.rv-grid-h').hidden = false; let gi = 0; const CH = 1000;
+    const page = () => { const part = R.slice(gi, gi + CH); grid.insertAdjacentHTML('beforeend', part.map(r => `<span${r.win ? ' class="w"' : ''}>${r.ticket}</span>`).join('')); gi += part.length; more.hidden = gi >= N; more.textContent = `Show more tickets (${nf(N - gi)} left)`; };
+    more.onclick = page; page(); };
+  requestAnimationFrame(step);
+}
   window.IGames = {
-    KINDS: Object.keys(KINDS), NAMES, _dropSim: dropSim, DECOS, Snd, iconHTML, burst: (host, theme) => coins(host, theme, 36),
+    KINDS: Object.keys(KINDS), NAMES, _dropSim: dropSim, DECOS, Snd, iconHTML, revealAll, burst: (host, theme) => coins(host, theme, 36),
     create(kind, host, o) {
       if (host._ig) { try { host._ig.destroy(); } catch { } } host.innerHTML = '';
       const F = KINDS[kind] || KINDS.scratch, dk = decoOf(o.theme); host.className = `ig-host deco-${dk} igk-${kind}`; setVars(host, o.theme);

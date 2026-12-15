@@ -1622,16 +1622,30 @@ async function vGames() {
       <div class="formgrid" style="margin-top:10px">${field('title', 'Game title', 'INSTANT WINS')}${field('lose', 'Losing message', 'Not this time')}${field('particles', 'Celebration emojis (comma separated)', '🎉,✨,💷')}${field('fill', 'Slot reel filler icons (comma separated)', '🍒,🍋,🔔')}${field('pinata', 'Piñata', '🪅')}<div><label>Decoration</label><select data-gk="deco">${[['classic', '✨ Casino gold'], ['xmas', '🎄 Christmas – tree Plinko, snow, presents'], ['spooky', '🎃 Halloween – moon, bats, cobwebs'], ['party', '🎈 Party – confetti, bunting']].map(([v, l]) => `<option value="${v}" ${(t.deco || 'classic') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="hint">Each instant prize's own icon (set on the competition) is the winning symbol in Slots and shows on the wheel, Plinko bins and scratchcards.</div></div>
       <div class="card"><h3>Preview</h3><div class="gc-prev-tabs">${IGames.KINDS.map(k => `<button type="button" data-gcg="${k}" class="${k === game ? 'on' : ''}">${IGames.NAMES[k]}</button>`).join('')}</div>
-        <div id="gcHost"></div><div style="display:flex;gap:8px;margin-top:10px;justify-content:center"><button type="button" class="btn ghost sm" id="gcWin">▶ Preview a win</button><button type="button" class="btn ghost sm" id="gcLose">▶ Preview a loss</button><button type="button" class="btn ghost sm" id="gcMany">▶ Play 6</button></div></div></div>`;
-    const prev = () => { try { inst && inst.destroy(); } catch { } inst = IGames.create(game, $('#gcHost'), { theme: T[ed], prizes: SAMPLE, logo: 'logo-sm.jpg' }); if (inst.mode === 'scratch') inst.deal(IGames.sample(SAMPLE, 9)); };
+        <p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Shown at phone size with the same buttons your customers get – nothing here is real or paid out.</p>
+        <div class="gc-phone"><div id="gcHost"></div><div class="play-bar"><button type="button" class="btn ring" id="gcOne"></button><button type="button" class="btn" id="gcAll"></button><button type="button" class="btn ghost" id="gcRev"></button></div><div id="gcReveal"></div></div>
+        <div class="gc-sim"><label>Test with <input id="gcN" type="number" min="1" max="20000" value="1000"> tickets</label><label>Win chance <input id="gcP" type="number" min="0" max="100" step="0.5" value="2">%</label><button type="button" class="btn ghost sm" id="gcWin">▶ Preview a win</button><button type="button" class="btn ghost sm" id="gcLose">▶ Preview a loss</button></div></div></div></div>`;
+    const prev = () => { try { inst && inst.destroy(); } catch { } inst = IGames.create(game, $('#gcHost'), { theme: T[ed], prizes: SAMPLE, logo: 'logo-sm.jpg' }); if (inst.mode === 'scratch') inst.deal(IGames.sample(SAMPLE, 9)); try { $('#gcReveal').innerHTML = ''; bar(); } catch { } };
     prev();
-    $('#gcHost').addEventListener('igaction', () => one(Math.random() < 0.5));
+    $('#gcHost').addEventListener('igaction', () => one());
     $$('[data-gk]').forEach(i => i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => { T[ed][i.dataset.gk] = i.value; clearTimeout(i._t); i._t = setTimeout(prev, 250); }));
     $$('[data-gcs]').forEach(b => b.onclick = () => { ed = b.dataset.gcs; render(); });
     $$('[data-gcg]').forEach(b => b.onclick = () => { game = b.dataset.gcg; $$('[data-gcg]').forEach(x => x.classList.toggle('on', x === b)); prev(); });
-    const one = win => { if (inst.mode === 'scratch') { inst.deal(IGames.sample(SAMPLE, 9)); return inst.scratchAll(); } return inst.play([{ ticket: 123, win: win ? SAMPLE[0] : null }]); };
+    let busy = false, auto = false;
+    const N = () => Math.max(1, Math.min(20000, +$('#gcN').value || 1)), simR = n => { const pc = Math.max(0, Math.min(100, +$('#gcP').value || 0)) / 100; return Array.from({ length: n }, (_, k) => ({ ticket: k + 1, win: Math.random() < pc ? SAMPLE[k % SAMPLE.length] : null })); };
+    const bar = () => { const b = inst.mode === 'batch', n = N().toLocaleString('en-GB'); $('#gcOne').textContent = b ? inst.labels.one : inst.mode === 'scratch' ? '🎟️ New card' : '▶ Play 1';
+      $('#gcAll').textContent = auto ? '⏹ Stop auto play' : b ? `${inst.labels.all} (${n})` : inst.mode === 'scratch' ? '✨ Reveal card' : `🔁 Auto play (${n})`; $('#gcRev').textContent = `⚡ Reveal all (${n})`;
+      $('#gcOne').disabled = busy; $('#gcAll').disabled = busy && !auto; $('#gcRev').disabled = busy; };
+    const go = async fn => { if (busy) return; busy = true; bar(); try { await fn(); } catch { } busy = false; bar(); };
+    const one = win => go(async () => { $('#gcReveal').innerHTML = ''; if (inst.mode === 'scratch') { inst.deal(IGames.sample(SAMPLE, 9)); return inst.scratchAll(); } await inst.play([{ ticket: 123, win: win === undefined ? (simR(1)[0].win) : win ? SAMPLE[0] : null }]); });
+    $('#gcOne').onclick = () => one();
+    $('#gcAll').onclick = () => { if (auto) { auto = false; return bar(); }
+      if (inst.mode === 'scratch') return go(async () => { inst.deal(IGames.sample(SAMPLE, 9)); await inst.scratchAll(); });
+      if (inst.mode === 'batch') return go(async () => { $('#gcReveal').innerHTML = ''; await inst.play(simR(N())); });
+      go(async () => { auto = true; bar(); const R = simR(N()); for (const r of R) { if (!auto) break; await inst.play([r], true); await new Promise(z => setTimeout(z, 250)); } auto = false; }); };
+    $('#gcRev').onclick = () => go(async () => { IGames.revealAll($('#gcReveal'), simR(N()), T[ed]); await new Promise(z => setTimeout(z, 2700)); });
+    $('#gcN').oninput = bar; bar();
     $('#gcWin').onclick = () => one(true); $('#gcLose').onclick = () => one(false);
-    $('#gcMany').onclick = () => { if (inst.mode === 'scratch') { inst.deal(IGames.sample(SAMPLE, 21)); return inst.scratchAll(); } inst.play(IGames.sample(SAMPLE, 6)); };
     if ($('#gcLive')) $('#gcLive').onclick = () => { live = ed; render(); toast(`${T[ed].name} will go live when you save`); };
     $('#gcSave').onclick = async () => { try { await api('/api/admin/settings', { gameSeason: live, gameThemes: T }); toast('Game styles saved'); } catch (e) { toast(e.message); } };
   };
