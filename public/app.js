@@ -791,9 +791,9 @@ function layoutCarousel() {
   $('#cInfo').innerHTML = `<div class="c-draw">Supporting our local community, one prize at a time</div>
     <h1 class="d c-title">${esc(c.title)}</h1>
     ${chips ? `<div class="hx-chips">${chips}</div>` : ''}
-    <div class="hx-row"><div class="hx-price"><b class="d">${free ? 'FREE' : priceHTML(c, pence)}</b><small>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</small></div>
+    <div class="hx-card"><div class="hx-row"><div class="hx-price"><b class="d">${free ? 'FREE' : priceHTML(c, pence)}</b><small>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} each` : 'to enter') : 'per entry'}</small></div>
       <a class="btn hx-go ${free ? 'blue' : ''}" href="#comp-${c.id}">${free ? 'Enter free' : 'Enter now'} <span>›</span></a></div>
-    ${c.unlimited ? `<div class="hx-bt"><span><b>${c.sold.toLocaleString('en-GB')}</b> entries so far</span></div>` : `<div class="hx-bar"><div class="hx-bt"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideLeft ? '' : `<span>${short(left)} left</span>`}</div><div class="hx-track"><i style="width:${Math.max(3, Math.min(100, c.pct))}%"></i></div></div>`}`;
+    ${c.unlimited ? `<div class="hx-foot"><span><b>${c.sold.toLocaleString('en-GB')}</b> entries so far</span></div>` : `<div class="hx-foot"><div class="hx-track"><i style="width:${Math.max(3, Math.min(100, c.pct))}%"></i></div><div class="hx-bt"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideLeft ? '' : `<span><b>${short(left)}</b> left</span>`}</div></div>`}</div>`;
 }
 
 function postalText() {
