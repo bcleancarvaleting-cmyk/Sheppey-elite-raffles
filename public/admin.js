@@ -1468,7 +1468,7 @@ async function vIwWins() {
   const val = x => x.cash || x.value || 0;
   // orange = the winner hasn't chosen / played yet · green = chosen or paid, saying what · red = you need to send it
   const badge = x => {
-    if (x.state === 'waiting') return { c: 'or', t: '⏳ Not revealed yet', how: 'Winner hasn’t played this ticket yet (reveals automatically after 24 h)' };
+    if (x.state === 'waiting') return { c: 'or', t: '⏳ Not revealed yet', how: 'Winner hasn’t played this ticket yet (revealed and emailed automatically after 1 hour)' };
     if (x.state === 'choose') return { c: 'or', t: '🟠 Not chosen yet', how: x.alt ? `Deciding: the prize or ${gbp(x.alt)} cash` : 'Deciding: cash or free tickets' };
     if (x.choice === 'prize') return x.state === 'paid' ? { c: 'gr done', t: '✅ Chose the PRIZE · sent', how: `Sent ${x.paid ? dt(x.paid.at) + (x.paid.note ? ' · ' + x.paid.note : '') : ''}` } : { c: 'gr act', t: '✅ Chose the PRIZE', how: '👉 Send it to them, then tap Mark sent' };
     if (x.choice === 'cash') return { c: 'gr', t: `✅ Chose ${gbp(x.altCash || x.cash)} CASH`, how: 'Paid into their cash balance – nothing to do' };

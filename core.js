@@ -2204,7 +2204,7 @@ ${name} ${phone || ''} ${town || ''}
           const P = wonP(c, x), u = x.won.userId && db.users.find(z => z.id === x.won.userId), ch = x.won.choice || '', paid = x.won.paidOut || null;
           // does the prize reach the winner by itself (cash / credit on their balance, or free tickets) or do we have to pay it?
           let state, how;
-          if (x.won.pending) { state = 'waiting'; how = 'Waiting for the winner to play their ticket (revealed automatically after 24 h)'; }
+          if (x.won.pending) { state = 'waiting'; how = 'Waiting for the winner to play their ticket (revealed and emailed automatically after 1 hour)'; }
           else if (ch === 'pending') { state = 'choose'; how = altOf(P) ? `Waiting for the winner to choose the prize or ${gbp(altOf(P))} cash` : 'Waiting for the winner to choose cash or tickets'; }
           else if (ch === 'cash' && x.won.altCash) { state = 'auto'; how = `Took the ${gbp(x.won.altCash)} cash alternative – added to their cash balance`; }
           else if (ch === 'prize' && !paid) { state = 'topay'; how = 'Chose the prize – send it to them'; }
@@ -3255,7 +3255,7 @@ ${name} ${phone || ''} ${town || ''}
     const themesOf = s => { const T = {}; for (const k of Object.keys(DEFAULT_THEMES)) T[k] = { ...DEFAULT_THEMES[k], ...((s.gameThemes || {})[k] || {}) }; return T; };
     const themeFor = (s, c) => { const T = themesOf(s), k = c && c.iwTheme && T[c.iwTheme] ? c.iwTheme : (T[s.gameSeason] ? s.gameSeason : 'standard'); return { key: k, ...T[k] }; };
     const iwIcon = v => { v = String(v || '').trim(); return /^(\/uploads\/[a-f0-9]+\.(jpg|png|webp)|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|[a-z0-9_-]+\.(png|jpg|jpeg|webp|svg))$/i.test(v) ? v : [...v].slice(0, 4).join(''); };
-    // pay out an instant win (straight away for comps without a game, on reveal / after 24 h for comps with one)
+    // pay out an instant win (straight away for comps without a game, on reveal / after 1 hour for comps with one)
     function payInstant(db, c, x, auto, quiet) {
       const P = effX(c, x), u = x.won.userId && db.users.find(z => z.id === x.won.userId), t = x.ticket;
       snapIf(c, x); x.won.pending = false; x.won.revealedAt = iso(now()); if (auto) x.won.autoRevealed = true;
@@ -3280,7 +3280,7 @@ ${name} ${phone || ''} ${town || ''}
           const game = iwGameOf(c) !== 'none' && u; let plays = 0;
           for (const t of it.tickets) { if (game) plays++; const w = c.iwTickets.find(x => x.ticket === t && !x.won); if (!w) continue; const P = effX(c, w);
             w.won = { userId: o.userId || null, name: who.name, town: who.town, at: iso(now()), orderRef: o.ref };
-            if (game) { w.won.pending = true; w.won.revealBy = iso(now() + DAY); continue; } // revealed by playing the game (or automatically after 24 h)
+            if (game) { w.won.pending = true; w.won.revealBy = iso(now() + HOUR); continue; } // revealed by playing the game (or automatically after 1 hour)
             snapIf(c, w);
             if ((P.choose || altOf(P)) && u) w.won.choice = 'pending';
             else if (u && P.cash) { if (P.credit) addCredit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); else credit(u, P.cash, 'instant', `⚡ Instant win: ${P.prize} – ${c.title} #${t}`); }
@@ -3289,8 +3289,8 @@ ${name} ${phone || ''} ${town || ''}
             }
           if (game && plays) pushTo(db, sub => sub.userId === u.id, { title: `🎮 ${plays} instant-win play${plays > 1 ? 's' : ''} ready!`, body: `Your entries in ${c.title} are confirmed – play now to see if you've won.`, url: '/#play-' + c.id });
         } }
-      // anything not played within 24 hours is revealed (and paid) automatically
-      for (const c of db.comps) { const due = (c.iwTickets || []).filter(x => x.won && x.won.pending && Date.parse(x.won.revealBy) <= now()); if (!due.length) continue; c.iwPlayed = c.iwPlayed || []; const byU = new Map();
+      // anything not played within 1 hour is revealed (and paid) automatically, and the winner is emailed – wins from before this change too
+      for (const c of db.comps) { const due = (c.iwTickets || []).filter(x => x.won && x.won.pending && Math.min(Date.parse(x.won.revealBy) || Infinity, (Date.parse(x.won.at) || Infinity) + HOUR) <= now()); if (!due.length) continue; c.iwPlayed = c.iwPlayed || []; const byU = new Map();
         const pl = new Set(c.iwPlayed); for (const x of due) { if (!pl.has(x.ticket)) { c.iwPlayed.push(x.ticket); pl.add(x.ticket); } payInstant(db, c, x, true, true); const k = x.won.userId || ''; byU.set(k, (byU.get(k) || []).concat(x)); } d = true;
         for (const [uid, ws] of byU) iwSummary(db, c, db.users.find(z => z.id === uid), ws, true); }
       return d;
