@@ -782,11 +782,18 @@ function layoutCarousel() {
   $$('#cDots button').forEach((b, i) => b.classList.toggle('on', i === car.i));
   if ($('#cCount')) $('#cCount').innerHTML = `<b>${car.i + 1}</b> / ${n}`;
   const c = car.list[car.i], free = c.type === 'free';
+  const pence = p => p < 100 ? p + 'p' : gbp(p), L = (c.instant || []).filter(P => P.count > 0), iwLeft = L.reduce((a, P) => a + Math.max(0, P.count - (P.won || 0)), 0);
+  const endsTxt = (() => { if (!c.endsAt) return ''; const ms = Date.parse(c.endsAt) - Date.now(); if (ms <= 0) return 'Closing now'; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return 'Ends in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`); })();
+  const chips = [iwLeft && c.status === 'live' ? `<span class="hx-chip iw">⚡ ${iwLeft.toLocaleString('en-GB')} instant win${iwLeft > 1 ? 's' : ''} left</span>` : '',
+    endsTxt ? `<span class="hx-chip end">⏰ ${endsTxt}</span>` : !c.unlimited ? `<span class="hx-chip">🎥 Drawn live when sold out</span>` : '',
+    c.cashAlt ? `<span class="hx-chip cash">💷 Cash alt ${esc(c.cashAlt)}</span>` : ''].filter(Boolean).join('');
+  const left = c.unlimited ? 0 : Math.max(0, c.totalTickets - c.sold), short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + 'm' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n.toLocaleString('en-GB');
   $('#cInfo').innerHTML = `<div class="c-draw">Supporting our local community, one prize at a time</div>
     <h1 class="d c-title">${esc(c.title)}</h1>
-    <div class="price-c"><b>${free ? 'FREE' : priceHTML(c)}</b><span>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</span>${c.cashAlt ? `<small>Cash alternative <b>${esc(c.cashAlt)}</b></small>` : ''}</div>
-    ${c.unlimited ? `<div class="entries-big"><b>${c.sold.toLocaleString()}</b> entries so far</div>` : `<div class="pbar"><div class="pbar-top"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideTotal ? '' : `<span>${c.sold.toLocaleString()} / ${c.totalTickets.toLocaleString()}</span>`}</div>${blocks(c.pct)}</div>`}
-    <a class="btn lg ${free ? 'blue' : ''}" href="#comp-${c.id}">${free ? 'Enter free' : 'Enter now'}</a>`;
+    ${chips ? `<div class="hx-chips">${chips}</div>` : ''}
+    <div class="hx-row"><div class="hx-price"><b class="d">${free ? 'FREE' : priceHTML(c, pence)}</b><small>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} entries each` : 'to enter') : 'per entry'}</small></div>
+      <a class="btn hx-go ${free ? 'blue' : ''}" href="#comp-${c.id}">${free ? 'Enter free' : 'Enter now'} <span>›</span></a></div>
+    ${c.unlimited ? `<div class="hx-bt"><span><b>${c.sold.toLocaleString('en-GB')}</b> entries so far</span></div>` : `<div class="hx-bar"><div class="hx-bt"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideLeft ? '' : `<span>${short(left)} left</span>`}</div><div class="hx-track"><i style="width:${Math.max(3, Math.min(100, c.pct))}%"></i></div></div>`}`;
 }
 
 function postalText() {
