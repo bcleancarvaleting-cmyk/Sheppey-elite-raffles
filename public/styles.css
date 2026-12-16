@@ -3350,3 +3350,5 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .lw-c{font-size:10.5px;font-weight:800;color:#22d36b;background:rgba(34,211,107,.12);border-radius:99px;padding:2px 7px}
 .lw-i small{font-size:11px;color:#7d87b5}
 @media(min-width:900px){.iwthin.lw{height:40px}.lw-i{font-size:13.5px}}
+.win-big.hero-one{white-space:nowrap;font-size:clamp(16px,5.1vw,54px);padding:0 10px;margin-bottom:12px}.win-big.hero-one span{display:inline}
+.hero2:has(.hero-one){padding-top:14px}

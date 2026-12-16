@@ -415,7 +415,7 @@ function viewHome(scrollTo) {
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
   $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div>
   <div class="hero2">
-    <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
+    <h1 class="d win-big hero-one"><span class="chrome">WIN BIG WITH</span> <span class="rb">SHEPPEY COMPS</span></h1>
     <div class="carousel" id="carousel">
       <div class="c-track" id="cTrack"></div>
       <button class="c-arrow prev" data-car="-1" aria-label="Previous prize">‹</button>
