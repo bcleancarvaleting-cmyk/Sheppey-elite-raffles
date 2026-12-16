@@ -3460,3 +3460,9 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
  .hero2 .c-dots{margin:2px 0 10px;gap:6px}.hero2 .c-dots button{width:7px;height:7px}.hero2 .c-dots button.on{width:22px}
  .hero2 .carousel{overflow:hidden}
 }
+@media(max-width:640px){
+ .hero2 .c-info{padding:0 calc((100vw - var(--hbw))/2)}
+ .hb-row{gap:7px}
+ .hb-box{padding:6px 0;border-radius:16px}.hb-box b{font-size:clamp(16px,4.7vw,20px)}.hb-box small{font-size:8px;margin-top:3px}
+ .btn.hb-go{min-height:50px;border-radius:16px;padding:0 12px 0 14px}.hb-gt{font-size:13px}.hb-gt small{font-size:10px}.btn.hb-go i{font-size:18px}
+}
