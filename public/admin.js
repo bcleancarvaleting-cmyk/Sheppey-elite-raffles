@@ -85,7 +85,7 @@ function shell(active, pending, D) {
     <a href="./" target="_blank" rel="noopener">↗ View site</a>
     <div class="who">${esc(ME.email)}<br><span class="role-chip r-${ME.perms.role}">${ROLE_INFO[ME.perms.role][0]}${ME.perms.canPay && !ME.perms.money ? ' · payments' : ''}</span><br><span class="muted">${ME.twoFactor ? '🔐 2FA on' : '<span style="color:var(--orange)">⚠ 2FA off</span>'}</span><button class="btn ghost sm block" data-logout style="margin-top:8px">Sign out</button></div>
   </aside>
-  <div><div class="mtop"><button class="btn ghost sm" data-side>☰</button><b class="d">Admin</b></div><div id="iwAlert">${active === 'iwwins' ? '' : iwAlertHTML(D)}</div><main class="mainx" id="main"><div class="skeleton" style="min-height:200px"></div></main></div></div>`;
+  <div><div class="mtop"><button class="btn ghost sm" data-side>☰</button><b class="d">Admin</b></div><div id="iwAlert">${active === 'dashboard' ? iwAlertHTML(D) : ''}</div><main class="mainx" id="main"><div class="skeleton" style="min-height:200px"></div></main></div></div>`;
 }
 
 async function route() {
@@ -1468,15 +1468,15 @@ function iwTodo(d) { const F = d.iwFeed || [], nw = iwNewN(d), pend = F.filter(x
   if (!nw && !pend && !ch) return '';
   const bits = [nw ? `<b>${nw}</b> new instant win${nw > 1 ? 's' : ''}` : '', pend ? `<b>${pend}</b> not revealed yet` : '', ch ? `<b>${ch}</b> still choosing` : ''].filter(Boolean);
   return `<a class="todo ${nw ? 'iw-new' : ''}" href="#iwwins">⚡ ${bits.join(' · ')} – tap to see</a>`; }
-// ⚡ alert bar across the top of every admin page while there are new / unrevealed / undecided instant wins
+// ⚡ alert bar across the top of the dashboard while there are new / unrevealed / undecided instant wins
 function iwAlertHTML(D) { if (!D) return ''; const F = D.iwFeed || [], nw = iwNewN(D), pend = F.filter(x => x.st === 'pending').length, ch = F.filter(x => x.st === 'choosing').length; if (!nw && !pend && !ch) return '';
   const bits = [nw ? `<b>${nw} new instant win${nw > 1 ? 's' : ''}!</b>` : '', pend ? `${pend} not revealed yet` : '', ch ? `${ch} still choosing` : ''].filter(Boolean);
   return `<a class="iw-alert ${nw ? 'hot' : ''}" href="#iwwins"><span class="iwa-ic">⚡</span><span class="iwa-t">${bits.join(' · ')}</span><span class="iwa-go">View ›</span></a>`; }
 // check for new instant wins every 30 seconds – chime + toast when one lands
 let iwLastNew = -1;
-setInterval(async () => { try { if (!document.querySelector('#iwAlert') || document.hidden) return; const D = cache.dash = await api('/api/admin/dashboard'), n = iwNewN(D);
+setInterval(async () => { try { if (!document.querySelector('#iwAlert') || document.hidden || !['', '#', '#dashboard'].includes(location.hash)) return; // dashboard only const D = cache.dash = await api('/api/admin/dashboard'), n = iwNewN(D);
   if (iwLastNew >= 0 && n > iwLastNew) { toast(`⚡ ${n - iwLastNew} new instant win${n - iwLastNew > 1 ? 's' : ''}!`); try { const A = new (window.AudioContext || window.webkitAudioContext)(), o = A.createOscillator(), g = A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.setValueAtTime(880, A.currentTime); o.frequency.setValueAtTime(1320, A.currentTime + 0.12); g.gain.setValueAtTime(0.08, A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.45); o.start(); o.stop(A.currentTime + 0.5); } catch { } }
-  iwLastNew = n; if (!location.hash.startsWith('#iwwins')) $('#iwAlert').innerHTML = iwAlertHTML(D); } catch { } }, 30e3);
+  iwLastNew = n; $('#iwAlert').innerHTML = iwAlertHTML(D); } catch { } }, 30e3);
 async function vIwWins() {
   try { localStorage.setItem('iwSeen', new Date().toISOString()); } catch { } iwLastNew = 0; const al = $('#iwAlert'); if (al) al.innerHTML = '';
   const L = await api('/api/admin/instant-winners');
