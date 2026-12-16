@@ -77,7 +77,7 @@ function shell(active, pending, D) {
   return `<div class="shell"><aside class="side" id="side">
     <div class="logo"><img src="logo-sm.jpg" alt=""><span>SHEPPEY ELITE<br><small class="muted" style="font:700 10px Inter;letter-spacing:.2em">ADMIN</small></span></div>
     ${NAV_GROUPS.map(([g, keys]) => { const items = keys.map(k => NAV.find(n => n[0] === k)).filter(n => n && navOk(n[0])); if (!items.length) return '';
-      const badge = k => (k === 'orders' && pending ? pending : k === 'payouts' && payN ? payN : k === 'iwwins' && todo.iwToPay ? todo.iwToPay : 0), gb = items.reduce((a, [k]) => a + badge(k), 0), has = items.some(([k]) => k === active);
+      const badge = k => (k === 'orders' && pending ? pending : k === 'payouts' && payN ? payN : k === 'iwwins' && (todo.iwToPay || iwNewN(D)) ? (todo.iwToPay || 0) + iwNewN(D) : 0), gb = items.reduce((a, [k]) => a + badge(k), 0), has = items.some(([k]) => k === active);
       return `<details class="nv-g" data-ng="${g}" ${has || navOpen.has(g) ? 'open' : ''}><summary>${g}${gb ? `<span class="b">${gb}</span>` : ''}</summary>${items.map(([k, i, l]) => `<a href="#${k}" class="${active === k ? 'on' : ''}">${i} ${l}${badge(k) ? `<span class="b">${badge(k)}</span>` : ''}</a>`).join('')}</details>`; }).join('')}
     <div class="live-sw ${live ? 'on' : ''}"><div><b>${live ? '🔴 LIVE NOW' : 'Live mode'}</b><small>${live ? 'Chat & live banner on for everyone' : 'Turn on for the whole live draw'}</small></div><button class="sw-btn" data-golive="${live ? 0 : 1}" aria-label="Toggle live mode"><i></i></button></div>
     <a href="#live" class="${active === 'live' ? 'on' : ''}">📺 Stream screen</a>
@@ -165,7 +165,8 @@ async function vDashboard() {
   const diff = d.salesSameTimeLastWeek ? Math.round((d.salesToday - d.salesSameTimeLastWeek) / d.salesSameTimeLastWeek * 100) : null, V = d.visitors || { today: 0, views: 0, yesterday: 0, online: 0 };
   const todos = (() => { const t = d.todo || {}; return [
       t.withdrawals ? `<a class="todo" href="#payouts">💷 <b>${t.withdrawals}</b> withdrawal${t.withdrawals > 1 ? 's' : ''} to pay · ${gbp(t.withdrawValue)}</a>` : '',
-      t.iwToPay ? `<a class="todo" href="#iwwins">⚡ <b>${t.iwToPay}</b> instant winner${t.iwToPay > 1 ? 's' : ''} to pay out</a>` : '',
+      t.iwToPay ? `<a class="todo" href="#iwwins">⚡ <b>${t.iwToPay}</b> instant winner${t.iwToPay > 1 ? 's' : ''} to send / pay out</a>` : '',
+      iwTodo(d),
       t.ids ? `<a class="todo" href="#payouts">🪪 <b>${t.ids}</b> ID document${t.ids > 1 ? 's' : ''} to check</a>` : '',
       t.cardReported ? `<a class="todo" href="#orders">💳 <b>${t.cardReported}</b> card payment${t.cardReported > 1 ? 's' : ''} to check in DNA</a>` : '',
       d.pending.count ? `<a class="todo" href="#orders">🧾 <b>${d.pending.count}</b> order${d.pending.count > 1 ? 's' : ''} awaiting payment · ${gbp(d.pending.value)}</a>` : ''].filter(Boolean); })();
@@ -1460,7 +1461,14 @@ async function vBoosts(only) {
       post({ prize: r.querySelector('[data-bp]').value, cash: c, value: v, icon: r.querySelector('[data-bi]').value.trim(), minutes: +r.querySelector('[data-bm]').value, notify: r.querySelector('[data-bn]').checked }, '🔥 Boost is live'); };
   });
 }
+// ⚡ instant wins: always in the loop – new wins since you last opened Instant winners, plus how many are still waiting
+const iwSeen = () => { try { return Date.parse(localStorage.getItem('iwSeen') || 0) || 0; } catch { return 0; } };
+const iwNewN = D => (D?.iwFeed || []).filter(x => Date.parse(x.at) > iwSeen()).length;
+function iwTodo(d) { const F = d.iwFeed || [], nw = iwNewN(d), today = F.filter(x => Date.parse(x.at) >= new Date().setHours(0, 0, 0, 0)).length, pend = F.filter(x => x.st === 'pending').length, ch = F.filter(x => x.st === 'choosing').length;
+  if (!F.length) return '';
+  return `<a class="todo ${nw ? 'iw-new' : ''}" href="#iwwins">⚡ ${nw ? `<b>${nw}</b> new instant win${nw > 1 ? 's' : ''} since you last looked` : (today ? `<b>${today}</b> instant win${today === 1 ? '' : 's'} today` : `<b>${F.length}</b> instant win${F.length === 1 ? '' : 's'} this week`)}${pend ? ` · ${pend} not revealed yet` : ''}${ch ? ` · ${ch} still choosing` : ''} – tap to see</a>`; }
 async function vIwWins() {
+  try { localStorage.setItem('iwSeen', new Date().toISOString()); } catch { }
   const L = await api('/api/admin/instant-winners');
   const ST = { topay: ['💷 To pay out', 'topay'], paid: ['✅ Paid out', 'paid'], auto: ['⚡ Paid automatically', 'auto'], waiting: ['⏳ Not revealed yet', 'wait'], choose: ['🤔 Choosing prize', 'wait'] };
   let f = L.some(x => x.state === 'topay') ? 'topay' : 'all', q = '', cf = '';
