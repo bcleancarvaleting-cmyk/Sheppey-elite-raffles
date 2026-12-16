@@ -389,25 +389,20 @@ function dgThin() { const d = site.dailyGame; if (!d) return ''; const w = d.gam
   return `<a class="dg-thin" href="#daily"><span class="ts-dgi ${w ? 'w' : 'v'}"></span><b>FREE DAILY GAME</b><span class="ts-dgn">${w ? 'Spin the Grand Wheel' : 'Crack the Vault'}</span><em>PLAY FREE ›</em></a>`; }
 function iwThin() {
   if (!winInstant.length) return '';
-  // "Name – prize" (and the cash they took instead, if they chose the cash alternative), then town · when
-  const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b><i class="iwn">${esc(w.name)}</i> – ${esc(String(w.prize).replace(/^⚡\s*/, ''))}${w.cashAlt ? ` <i class="iwc">· took ${gbp(w.cashAlt)} cash</i>` : ''}</b><span>${w.town ? esc(w.town) + ' · ' : ''}${timeAgo(w.at)}</span></span><em>WON</em></a>`;
-  const base = Array.from({ length: Math.max(1, Math.ceil(5 / winInstant.length)) }, () => winInstant).flat(), list = [...base, ...base];
-  // the "Recent instant winners" banner leads in from the right with the winners following it; once it's gone the winners keep looping slowly
+  // "LIVE WINS" tab stays put on the left; winners glide past beside it: Name · prize (· took £x cash) · when
+  const item = w => `<a class="lw-i" href="#comp-${w.compId}"><b>${esc(w.name)}</b><i>·</i><em>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</em>${w.cashAlt ? `<span class="lw-c">took ${gbp(w.cashAlt)} cash</span>` : ''}<small>${esc(timeAgo(w.at).replace(' ago', ''))}</small></a>`;
+  const base = Array.from({ length: Math.max(1, Math.ceil(6 / winInstant.length)) }, () => winInstant).flat();
   setTimeout(iwThinGo, 0);
-  return `<div class="iwthin"><div class="iws-row"><div class="iws-track iwt-js"><span class="iws iwt-lbl"><i class="iws-dot"></i><b>⚡ Recent instant winners</b></span>${list.map(card).join('')}</div></div></div>`;
+  return `<div class="iwthin lw"><a class="lw-tab" href="#winners"><i class="lw-dot"></i><span class="d">LIVE WINS</span></a><div class="lw-feed"><div class="lw-track"><div>${base.map(item).join('')}</div><div aria-hidden="true">${base.map(item).join('')}</div></div></div></div>`;
 }
 function iwThinGo() {
-  const row = document.querySelector('.iwthin .iws-row'), tr = row && row.querySelector('.iwt-js'); if (!tr || tr._go) return;
-  if (!row.clientWidth) { iwThinGo._n = (iwThinGo._n || 0) + 1; if (iwThinGo._n < 100) requestAnimationFrame(iwThinGo); return; } iwThinGo._n = 0; tr._go = true; row.scrollLeft = 0; // wait until it's actually on screen
-  const SPEED = 38; // pixels per second – slow enough to read each name
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !tr.animate) { tr.querySelector('.iwt-lbl')?.remove(); row.style.overflowX = 'auto'; return; }
-  const lbl = tr.querySelector('.iwt-lbl'), gap = parseFloat(getComputedStyle(tr).columnGap || getComputedStyle(tr).gap) || 8, W = row.clientWidth, lw = lbl.offsetWidth + gap;
-  const X0 = Math.round(W * 0.25); // the banner starts three-quarters of the way along, already on screen
-  let anim = tr.animate([{ transform: `translateX(${X0}px)` }, { transform: `translateX(${-lw}px)` }], { duration: (X0 + lw) / SPEED * 1000, easing: 'linear', fill: 'forwards' });
-  const hold = () => anim && anim.pause(), go = () => anim && anim.play();
-  row.addEventListener('pointerenter', hold); row.addEventListener('pointerleave', go); row.addEventListener('touchstart', hold, { passive: true }); row.addEventListener('touchend', go);
-  anim.onfinish = () => { if (!tr.isConnected) return; lbl.remove(); // same spot on screen, now loop the winners for ever
-    const half = tr.scrollWidth / 2, first = anim; anim = tr.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-half}px)` }], { duration: half / SPEED * 1000, iterations: Infinity, easing: 'linear' }); first.cancel(); };
+  const feed = document.querySelector('.iwthin .lw-feed'), tr = feed && feed.querySelector('.lw-track'); if (!tr || tr._go) return;
+  if (!feed.clientWidth) { iwThinGo._n = (iwThinGo._n || 0) + 1; if (iwThinGo._n < 100) requestAnimationFrame(iwThinGo); return; } iwThinGo._n = 0; tr._go = true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !tr.animate) { feed.style.overflowX = 'auto'; return; }
+  const SPEED = 38, half = tr.firstElementChild.offsetWidth; // pixels per second – slow enough to read each name
+  const anim = tr.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-half}px)` }], { duration: half / SPEED * 1000, iterations: Infinity, easing: 'linear' });
+  const hold = () => anim.pause(), go = () => anim.play();
+  feed.addEventListener('pointerenter', hold); feed.addEventListener('pointerleave', go); feed.addEventListener('touchstart', hold, { passive: true }); feed.addEventListener('touchend', () => setTimeout(go, 1500));
 }
 function payStrip() { return `<div class="paystrip"><div class="wrap"><b>💳 CARD PAYMENTS ACTIVATED – INCLUDING APPLE PAY</b><span class="pl-row">${PAY_LOGOS}</span><small>All major cards</small></div></div>`; }
 function viewHome(scrollTo) {
