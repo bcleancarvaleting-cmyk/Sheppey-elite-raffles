@@ -380,14 +380,16 @@ const PAY_LOGOS = `<span class="pl pl-visa" aria-label="Visa"><svg viewBox="0 0 
 function renderTopStrip() {
   const el = $('#topStrip'); if (!el) return;
   const d = site.dailyGame; el.classList.toggle('dgon', !!d);
-  if (d) { const w = d.game === 'wheel'; el.innerHTML = `<a class="ts-dg" href="#daily"><span class="ts-dgi ${w ? 'w' : 'v'}"></span><b>FREE DAILY GAME</b><span class="ts-dgn">${w ? 'Spin the Grand Wheel' : 'Crack the Vault'}</span><em>PLAY FREE ›</em></a>`; return; }
+  if (d) { el.innerHTML = `<a class="ts-dg" href="#daily">${dgIcon(d.game)}<b>FREE DAILY GAME</b><span class="ts-dgn">${dgTitle(d.game)}</span><em>PLAY FREE ›</em></a>`; return; }
   const items = ['📍 Competitions in Kent', '❤️ Charity Donations'];
   if (site.cardPayments) items.push(`💳 All Major Cards Accepted <span class="pl-row">${PAY_LOGOS}</span>`, '⚡ Instant Wins');
   const row = items.map(x => `<span>${x}</span>`).join('<i>✦</i>');
   el.innerHTML = `<div class="ts-track"><div>${row}<i>✦</i></div><div aria-hidden="true">${row}<i>✦</i></div></div>`;
 }
-function dgThin() { const d = site.dailyGame; if (!d) return ''; const w = d.game === 'wheel';
-  return `<a class="dg-thin" href="#daily"><span class="ts-dgi ${w ? 'w' : 'v'}"></span><b>FREE DAILY GAME</b><span class="ts-dgn">${w ? 'Spin the Grand Wheel' : 'Crack the Vault'}</span><em>PLAY FREE ›</em></a>`; }
+const dgTitle = g => ({ vault: 'Crack the Vault', wheel: 'Spin the Grand Wheel', duck: 'Hook-a-Duck', scratch: 'Golden Scratch', penny: 'Penny Falls', chest: 'Treasure Chests', lights: 'Stop the Lights' })[g] || 'Play now';
+const dgIcon = g => g === 'vault' || g === 'wheel' ? `<span class="ts-dgi ${g === 'wheel' ? 'w' : 'v'}"></span>` : `<span class="ts-dge">${({ duck: '🦆', scratch: '🪙', penny: '🎰', chest: '🏴‍☠️', lights: '💡' })[g] || '🎁'}</span>`;
+function dgThin() { const d = site.dailyGame; if (!d) return '';
+  return `<a class="dg-thin" href="#daily">${dgIcon(d.game)}<b>FREE DAILY GAME</b><span class="ts-dgn">${dgTitle(d.game)}</span><em>PLAY FREE ›</em></a>`; }
 function iwThin() {
   if (!winInstant.length) return '';
   // "LIVE WINS" tab stays put on the left; winners glide past beside it: Name · prize (· took £x cash) · when
@@ -2321,7 +2323,7 @@ async function route() { setTimeout(heroTop, 0);
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
   if ((m = /^account(?:-(topup|tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
-  if (h === 'daily' || h === 'daily-vault' || h === 'daily-wheel') return viewDaily(h.slice(6) || null);
+  if (h === 'daily' || /^daily-(vault|wheel|duck|scratch|penny|chest|lights)$/.test(h)) return viewDaily(h.slice(6) || null);
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);
   return viewHome(['competitions', 'free', 'how', 'postal'].includes(h) ? h : 'home');
 }

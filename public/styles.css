@@ -3477,3 +3477,14 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .dg-msg{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.2);text-align:left;font-size:12px;line-height:1.4;color:#dfe6ff;user-select:text;-webkit-user-select:text}.dg-msg span{flex:1;word-break:break-word}.dg-copy{flex:none;border:0;border-radius:8px;padding:5px 9px;background:#fff;color:#1466d8;font:800 11px Inter,sans-serif;cursor:pointer}
 /* in the installed app the very top of the screen sits under the phone's status bar, so the daily game bar moves just under the header instead */
 html.is-app .topstrip.dgon{display:none}
+.ts-dge{font-size:15px;line-height:1;filter:drop-shadow(0 0 6px rgba(255,255,255,.5))}
+/* golden scratchcard */
+.sc-card{position:relative;margin:6px auto 0;max-width:320px;border-radius:20px;padding:8px;background:linear-gradient(#fff6c9,#ffd24a 35%,#9c6a0e 55%,#ffd85e 75%,#7a520a);box-shadow:0 14px 30px rgba(0,0,0,.6)}
+.sc-card>*{position:relative}.sc-card:before{content:'';position:absolute;inset:8px;border-radius:14px;background:radial-gradient(circle at 50% 10%,#ff3b4e,#a3001a 60%,#4a000a)}
+.sc-h{text-align:center;padding:14px 0 10px;font-family:Georgia,serif}.sc-h small{display:block;color:#ffd24a;letter-spacing:.3em;font-size:16px}.sc-h b{display:block;font-size:32px;letter-spacing:.12em;color:#fff6c9;font-weight:700;line-height:1}.sc-h i{display:block;font:800 9px Inter,sans-serif;letter-spacing:.2em;color:#ffd9a0;font-style:normal;margin-top:6px}
+.sc-row{display:flex;gap:8px;padding:6px 10px 16px}
+.sc-p{flex:1;aspect-ratio:1/1.1;border-radius:12px;background:#0b0a12;border:2px solid #e8c55a;position:relative;overflow:hidden;display:grid;place-items:center;touch-action:none}
+.sc-s{font:700 clamp(20px,6vw,28px) Georgia,serif;color:#ffd24a;text-align:center;padding:0 4px}
+.sc-p canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;transition:opacity .4s}.sc-p.done canvas{opacity:0;pointer-events:none}
+.sc-p.win{box-shadow:0 0 0 2px #fff6c9,0 0 22px rgba(255,210,74,.9)}.sc-p.locked canvas{pointer-events:none}
+.dg-chest{cursor:pointer}
