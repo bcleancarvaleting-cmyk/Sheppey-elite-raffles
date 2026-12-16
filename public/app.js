@@ -31,7 +31,7 @@ const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platf
 if (IS_APP) document.documentElement.classList.add('is-app');
 const G = window.SERGames || {};
 const lbl = c => (G.LABEL && c && c.gameMode && c.gameMode !== 'standard' && G.LABEL[c.gameMode]) || 'Ticket';
-let catFilter = 'All', compCache = {}, lastCheckout = null, pendingAction = null, tickTimer = null;
+let catFilter = 'All', compCache = {}, lastCheckout = null, pendingAction = null, tickTimer = null, dailyGame = null;
 
 // ---------- api ----------
 async function api(url, body, method) {
@@ -414,7 +414,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div>
+  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div class="wrap">${dailyBanner()}</div><div id="nextLive"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
@@ -2266,6 +2266,7 @@ function legalPage(kind) {
 async function route() {
   if (holdActive()) return renderHold();
   closeDrawers(); clearInterval(gameTimer); clearInterval(streamTimer);
+  if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
   if (playGame) { try { playGame.destroy(); } catch { } playGame = null; } // stop the last game's animations as soon as we leave it
   syncPath();
   const h = (location.hash || '#home').slice(1);
@@ -2304,9 +2305,31 @@ async function route() {
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
   if ((m = /^account(?:-(topup|tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
+  if (h === 'daily') return viewDaily();
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);
   return viewHome(['competitions', 'free', 'how', 'postal'].includes(h) ? h : 'home');
 }
+// 🎁 daily free game (The Vault / Grand Wheel)
+async function viewDaily() {
+  clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Daily free game', '#daily']]);
+  if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
+  $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
+  let st; try { st = await api('/api/daily-game'); } catch (e) { $('#dgHost').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (st.rule) $('.dg-terms').innerHTML = `Free to play, one go a day for registered customers. <b>To win a prize you need to have spent ${st.rule.spend % 100 ? '£' + (st.rule.spend / 100).toFixed(2) : '£' + st.rule.spend / 100} or more on competitions in the last ${st.rule.days} days</b> – anyone else can still play for fun. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.`;
+  if (!st.on) { $('#dgHost').innerHTML = `<div class="dg"><h2 class="dg-h">DAILY FREE GAME</h2><div class="dg-sub" style="margin-top:20px">Closed right now – check back soon!</div></div>`; return; }
+  const host = $('#dgHost'); if (!host) return;
+  dailyGame = DailyGame.mount(host, { state: st, me,
+    login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
+    play: async () => { try { const r = await api('/api/daily-game/play', {}); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); return r; } catch (e) { toast(e.message, true); throw e; } },
+    share: async res => { await api('/api/daily-game/share', {});
+      const url = location.origin + '/#daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : 'a free ticket', text = `I just won ${what} on the ${site.siteName || 'Sheppey Elite Raffles'} daily free game 🎁 Free to play every day 👇`;
+      if (navigator.share) { try { await navigator.share({ title: 'Daily free game', text, url }); } catch { } }
+      else window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`, '_blank', 'noopener,width=600,height=560');
+      if (st.groupUrl) setTimeout(() => toast(`Now post it in ${st.groupName} to be in tonight’s double-up draw!`), 400); } });
+  setTimeout(() => { const g = $('#dgHost'); if (g && innerWidth < 700) { const h = document.documentElement; h.style.scrollBehavior = 'auto'; window.scrollTo(0, g.getBoundingClientRect().top + scrollY - 70); h.style.scrollBehavior = ''; } }, 250);
+}
+function dailyBanner() { const d = site.dailyGame; if (!d) return ''; const played = me && me.dgDay && me.dgDay === new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  return `<a class="dg-banner ${d.game}" href="#daily"><span class="dg-bi">${d.game === 'wheel' ? '🎡' : '🔐'}</span><span><b>${d.game === 'wheel' ? 'GRAND WHEEL' : 'THE VAULT'}</b><small>${played ? 'Played today ✓ – back tomorrow' : 'Daily free game · win credit &amp; free tickets'}</small></span><em>${played ? 'VIEW' : 'PLAY FREE'}</em></a>`; }
 async function viewGames() {
   clearInterval(tickTimer); clearInterval(gameTimer); setCrumbs([['Home', '#home'], ['Live games', '#games']]); setNav('games');
   const gs = comps.filter(c => c.gameMode && c.gameMode !== 'standard' && c.status !== 'hidden');

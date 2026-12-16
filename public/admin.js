@@ -66,11 +66,11 @@ function renderLogin(need2fa, keep) {
 }
 
 // ================= SHELL =================
-const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['topups', '➕', 'Top-ups (add funds)'], ['iwwins', '⚡', 'Instant winners'], ['insights', '🛡️', 'Fairness & prize fund'], ['boost', '🔥', 'Boost instant wins'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
-const NAV_NEED = { insights: 'money', topups: 'money', analytics: 'money', boost: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
+const NAV = [['dashboard', '📊', 'Dashboard'], ['analytics', '📈', 'Analytics'], ['orders', '🧾', 'Orders'], ['comps', '🎟️', 'Competitions'], ['draws', '🎡', 'Draws'], ['customers', '👥', 'Customers'], ['import', '📥', 'Import customers'], ['payouts', '💷', 'Payouts & ID'], ['topups', '➕', 'Top-ups (add funds)'], ['iwwins', '⚡', 'Instant winners'], ['insights', '🛡️', 'Fairness & prize fund'], ['boost', '🔥', 'Boost instant wins'], ['choices', '🎁', 'Prize choices'], ['ideas', '💡', 'Prize ideas'], ['board', '🏅', 'Leaderboard & levels'], ['app', '📱', 'App & alerts'], ['promos', '🏷️', 'Promo codes'], ['games', '🎮', 'Game Centre'], ['jackpot', '💰', 'Jackpot'], ['hold', '🚧', 'Launch / maintenance'], ['social', '🖼️', 'Social images'], ['dailygame', '🎁', 'Daily free game'], ['live', '📺', 'Live stream mode'], ['marketing', '📣', 'Email marketing'], ['flash', '⚡', 'Happy Hour sales'], ['donations', '❤️', 'Charity'], ['chat', '💬', 'Chat'], ['inbox', '📨', 'Messages & complaints'], ['emails', '✉️', 'Emails'], ['site-settings', '⚙️', 'Settings'], ['security', '🔒', 'Security & log']];
+const NAV_NEED = { dailygame: 'money', insights: 'money', topups: 'money', analytics: 'money', boost: 'money', import: 'staff', flash: 'money', marketing: 'money', games: 'settings', orders: 'orders', payouts: 'payouts', donations: 'money', promos: 'money', emails: 'money', 'site-settings': 'settings' };
 const navOk = k => !NAV_NEED[k] || can(NAV_NEED[k]);
 const NAV_GROUPS = [['Overview', ['dashboard', 'analytics']], ['Sales', ['orders', 'comps', 'draws', 'iwwins', 'insights', 'boost', 'choices', 'flash', 'jackpot', 'promos']], ['Customers', ['customers', 'board', 'inbox', 'chat', 'import']], ['Money', ['payouts', 'topups', 'donations']],
-  ['Marketing', ['marketing', 'emails', 'app', 'social', 'ideas']], ['Site', ['games', 'hold', 'site-settings', 'security']]];
+  ['Marketing', ['marketing', 'emails', 'app', 'dailygame', 'social', 'ideas']], ['Site', ['games', 'hold', 'site-settings', 'security']]];
 const navOpen = new Set(['Overview', 'Sales']);
 function shell(active, pending, D) {
   const todo = D?.todo || {}, payN = (todo.withdrawals || 0) + (todo.ids || 0), live = !!D?.live;
@@ -123,6 +123,7 @@ async function route() {
     if (h === 'payouts') return await vPayouts();
     if (h === 'iwwins') return await vIwWins();
     if (h === 'insights') return await vInsights();
+    if (h === 'dailygame') return await vDailyGame();
     if ((m = /^boost(?:-([a-f0-9]{16}))?$/.exec(h))) return await vBoosts(m[1]);
     if (h === 'analytics') return await vAnalytics();
     if (h === 'topups') return await vTopups();
@@ -1500,6 +1501,42 @@ setInterval(async () => { try { if (!document.querySelector('#iwAlert') || docum
   iwLastNew = n; $('#iwAlert').innerHTML = iwAlertHTML(D); } catch { } }, 30e3);
 // 🛡️ fairness check, prize fund tracker, voucher stock and top players
 const tagChips = T => (T || []).length ? `<span class="ctag-row">${T.map(t => `<span class="ctag ${/check|refund|watch|block|warn/i.test(t) ? 'warn' : /vip|loyal|top/i.test(t) ? 'vip' : ''}">${esc(t)}</span>`).join('')}</span>` : '';
+// ---------- 🎁 daily free game settings + results ----------
+async function vDailyGame() {
+  const [s, d, cs] = await Promise.all([api('/api/admin/settings'), api('/api/admin/daily-game'), api('/api/admin/comps')]);
+  const live = cs.filter(c => c.status === 'live'), P = (s.dgPrizes || []).slice(), money = p => p < 100 ? p + 'p' : gbp(p);
+  const row = (x, i) => `<div class="dgp" data-dgr="${i}"><select data-dk>${[['credit', '💷 Credit'], ['ticket', '🎟️ Free ticket'], ['none', '✖ Try again tomorrow']].map(([v, l]) => `<option value="${v}" ${x.k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <span class="dgp-v">${x.k === 'credit' ? `<input data-da type="number" min="0.01" step="0.01" value="${((x.amount || 10) / 100).toFixed(2)}" placeholder="£">` : x.k === 'ticket' ? `<select data-dc>${live.map(c => `<option value="${c.id}" ${x.compId === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('') || '<option value="">No live competitions</option>'}</select>` : '<em class="muted">nothing</em>'}</span>
+    <input data-dw type="number" min="0" step="1" value="${x.w}" title="Chance weight"><b class="dgp-pc"></b><button type="button" class="btn ghost sm" data-ddel="${i}">✕</button></div>`;
+  const today = d.days.find(x => x.day === d.today) || { paid: 0, tickets: 0, plays: 0, wins: 0, shares: 0 };
+  $('#main').innerHTML = `<div class="ph"><h1 class="d">🎁 Daily free game</h1><a class="btn ghost" href="/#daily" target="_blank">View as customer ↗</a></div>
+  <p class="muted" style="margin-top:-6px">One free go a day for registered customers. The prize is picked at random on the server before the animation starts, and never goes over your daily £ pot.</p>
+  <div class="kpis" style="margin-bottom:14px"><div class="kpi"><small>Plays today</small><b>${today.plays}</b></div><div class="kpi"><small>Credit paid today</small><b>${gbp(today.paid)}</b><em>of ${gbp(s.dgMax || 0)}</em></div><div class="kpi"><small>Free tickets today</small><b>${today.tickets}</b><em>of ${s.dgMaxTickets ?? 10}</em></div><div class="kpi"><small>Shares today</small><b>${today.shares}</b></div></div>
+  <form class="card" id="dgf" style="max-width:860px"><div class="formgrid">
+    <div class="full"><label class="switch"><input type="checkbox" id="dgOn" ${s.dgOn ? 'checked' : ''}> Daily free game is ON (shows on the homepage)</label></div>
+    <div><label>Game</label><select id="dgGame">${[['vault', '🔐 The Vault'], ['wheel', '🎡 Grand Wheel'], ['alternate', '🔁 Alternate each day']].map(([v, l]) => `<option value="${v}" ${(s.dgGame || 'vault') === v ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="hint">Today: ${d.game === 'wheel' ? '🎡 Grand Wheel' : '🔐 The Vault'}</div></div>
+    <div><label>Most credit paid out per day (£)</label><input id="dgMax" type="number" min="0" step="0.5" value="${(s.dgMax ?? 500) / 100}"><div class="hint">Once it’s used up, credit wins turn into “try again tomorrow”.</div></div>
+    <div><label>To win, players must have spent at least (£)</label><input id="dgMin" type="number" min="0" step="0.5" value="${(s.dgMinSpend ?? 500) / 100}"><div class="hint">Real money (card/bank) on paid competitions. 0 = anyone can win. Shown in the game rules under the game.</div></div>
+    <div><label>…in the last (days)</label><input id="dgDays" type="number" min="1" max="90" value="${s.dgSpendDays ?? 7}"></div>
+    <div><label>Most free tickets per day</label><input id="dgMaxT" type="number" min="0" max="1000" value="${s.dgMaxTickets ?? 10}"></div>
+    <div><label class="switch" style="margin-top:24px"><input type="checkbox" id="dgShare" ${s.dgShare !== false ? 'checked' : ''}> 📣 Share to the group = chance to double</label><div class="hint">Each night one winner who shared is picked and their win doubled (comes out of that day’s pot).</div></div>
+    <div class="full"><label>Prizes &amp; chances <small class="muted">(chance numbers are weights – they don’t need to add up to 100)</small></label><div id="dgRows"></div><button type="button" class="btn ghost sm" id="dgAdd" style="margin-top:8px">+ Add prize</button>
+      <div class="hint" id="dgEst" style="margin-top:8px"></div></div>
+  </div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn">Save</button></div></form>
+  <div class="card" style="margin-top:14px;max-width:860px"><h3>📅 Last 14 days</h3>${d.days.length ? `<div class="tw"><table class="t"><thead><tr><th>Day</th><th>Plays</th><th>Winners</th><th>Credit paid</th><th>Tickets</th><th>Shares</th><th>Doubled</th></tr></thead><tbody>${d.days.map(x => `<tr><td>${x.day === d.today ? '<b>Today</b>' : x.day}</td><td>${x.plays}</td><td>${x.wins}</td><td>${gbp(x.paid)}</td><td>${x.tickets}</td><td>${x.shares}</td><td>${x.doubled ? `${esc(x.doubled.name)} <small class="muted">${esc(x.doubled.what)}</small>` : x.day === d.today ? '<small class="muted">tonight</small>' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No plays yet.</p>'}</div>`;
+  const read = () => $$('[data-dgr]').map(r => { const k = r.querySelector('[data-dk]').value; return { k, amount: k === 'credit' ? Math.round((parseFloat((r.querySelector('[data-da]') || {}).value) || 0) * 100) : undefined, compId: k === 'ticket' ? (r.querySelector('[data-dc]') || {}).value : undefined, w: +r.querySelector('[data-dw]').value || 0 }; });
+  const draw = L => { $('#dgRows').innerHTML = L.map(row).join(''); calc(); };
+  const calc = () => { const L = read(), tot = L.reduce((a, x) => a + x.w, 0) || 1; $$('[data-dgr]').forEach((r, i) => r.querySelector('.dgp-pc').textContent = Math.round(L[i].w / tot * 1000) / 10 + '%');
+    const avg = L.reduce((a, x) => a + (x.k === 'credit' ? x.amount * x.w / tot : 0), 0), mx = Math.round((parseFloat($('#dgMax').value) || 0) * 100);
+    $('#dgEst').innerHTML = `Average credit per play ≈ <b>${money(Math.round(avg))}</b> · the £${(mx / 100).toFixed(2)} pot lasts about <b>${avg ? Math.floor(mx / avg) : '∞'}</b> plays a day before everyone else gets “try again”.`; };
+  draw(P.length ? P : [{ k: 'credit', amount: 10, w: 50 }, { k: 'none', w: 50 }]);
+  $('#dgRows').addEventListener('change', e => { if (e.target.matches('[data-dk]')) { const L = read(); draw(L); } else calc(); }); $('#dgRows').addEventListener('input', calc); $('#dgMax').addEventListener('input', calc);
+  $('#dgRows').addEventListener('click', e => { const b = e.target.closest('[data-ddel]'); if (!b) return; const L = read(); L.splice(+b.dataset.ddel, 1); draw(L); });
+  $('#dgAdd').onclick = () => { const L = read(); L.push({ k: 'credit', amount: 20, w: 10 }); draw(L); };
+  $('#dgf').onsubmit = async e => { e.preventDefault(); const L = read().filter(x => x.w > 0);
+    if (L.some(x => x.k === 'ticket' && !x.compId)) return toast('Pick a competition for each free ticket prize', true);
+    try { await api('/api/admin/settings', { dgOn: $('#dgOn').checked, dgGame: $('#dgGame').value, dgMax: Math.round((parseFloat($('#dgMax').value) || 0) * 100), dgMaxTickets: +$('#dgMaxT').value, dgShare: $('#dgShare').checked, dgMinSpend: Math.round((parseFloat($('#dgMin').value) || 0) * 100), dgSpendDays: +$('#dgDays').value, dgPrizes: L }); toast('Saved'); vDailyGame(); } catch (er) { toast(er.message, true); } };
+}
 async function vInsights() {
   const d = await api('/api/admin/insights'), pct = x => Math.round(x * 10) / 10, odds = p => p >= 0.5 ? 'very normal' : p >= 0.1 ? 'normal' : p >= 0.02 ? 'a bit lucky' : p >= 0.005 ? 'unusual' : 'very unusual – check it';
   const compCard = c => { const ahead = c.won - c.expected, warn = c.sold > 0 && c.chance < 0.02, fundUsed = c.fund ? (c.paid + c.owed) / c.fund * 100 : 0;

@@ -31,7 +31,7 @@
     strikesOn: true, strikeLimit: 5, strikeBanDays: 7, strikeExpiryDays: 90, // unpaid-order strikes
     minSpend: 0, // minimum paid spend per order in pence (0 = off); the basket upsells tickets to reach it
     quickAddTarget: 750, // quick add starts at about this much per prize (pence)
-    birthdayOn: false, birthdayCredit: 100, winbackOn: false, winbackDays: 21, winbackCredit: 100, badLuckOn: false, badLuckSpend: 2000, badLuckCredit: 100, remindersOn: true, uniquePence: false,
+    birthdayOn: false, birthdayCredit: 100, dgOn: false, dgMinSpend: 500, dgSpendDays: 7, dgGame: 'vault', dgMax: 500, dgMaxTickets: 10, dgShare: true, dgPrizes: [{ k: 'credit', amount: 10, w: 35 }, { k: 'credit', amount: 20, w: 20 }, { k: 'credit', amount: 50, w: 8 }, { k: 'credit', amount: 100, w: 3 }, { k: 'none', w: 34 }], winbackOn: false, winbackDays: 21, winbackCredit: 100, badLuckOn: false, badLuckSpend: 2000, badLuckCredit: 100, remindersOn: true, uniquePence: false,
     facebookGroupName: 'Sheppey Raffle Group',
     categories: ['Cash', 'Watches', 'Tech', 'Sweets & Treats', 'Free'],
     termsFull: "## About these terms\nThese terms apply to every competition run by Sheppey Elite Raffles (\"we\", \"us\") on this website. By entering, you agree to them. Please read them carefully.\n\n## Who can enter\nYou must be 18 or over and live in the UK. Some competitions are open only to residents of Kent; this is checked against the town on your account. Our staff and their households may not enter. We may ask for proof of age, identity and address before awarding a prize.\n\n## How to enter\nYou can enter online by buying tickets, or for free using our postal route (below). Each ticket gets a number. Paid tickets are reserved when you check out and show as Pending until we have received your bank transfer. Once we have matched your payment to your reference, your tickets are Confirmed. Reservations not paid in time are released.\n\n## Free postal entry\nNo purchase is necessary. For a free entry, send an unenclosed postcard with your full name, address, town, phone number, email address and the competition name to the postal address shown on our website. One entry per postcard. Postal entries must arrive before the competition sells out or closes, and are treated in exactly the same way as online entries.\n\n## Limits\nEach competition shows the maximum number of entries per person. Entries over the limit, and entries made using more than one account, are void. One account per person; accounts are linked to a single email address and mobile number.\n\n## The draw\nEach competition is drawn once every ticket has been confirmed, or on its end date if it has one. Only confirmed tickets are included. Draws are made live using our random wheel (free competitions) or a number from Google's random number generator (paid competitions). Where a competition has several prizes, they are drawn in the order shown, with the top prize drawn last. If a draw is made in error (for example, a number is entered incorrectly), we may void that result and draw again; this is recorded.\n\n## Winners and prizes\nWinners are contacted by email and phone, and shown on our website with their first name, surname initial or full name and town. Prizes are as described. Where a cash alternative is shown, the winner may choose it instead. If we cannot contact a winner within 14 days, we may redraw the prize. Prizes are not transferable.\n\n## Public entry lists\nTo keep our draws transparent, every competition shows a public list of ticket numbers with each entrant's name and town. By entering, you agree to this.\n\n## Charity donations\nWhere a competition shows a charity donation, we will make that donation once the competition has sold out (or closed), and publish it on our Charity page.\n\n## Changes and cancellation\nWe may change or cancel a competition if something outside our control prevents it running fairly. If a paid competition is cancelled, we will refund confirmed entries.\n\n## Contact\nQuestions about these terms: please use the contact email shown on our website.",
@@ -259,6 +259,7 @@
       if (settleWins(db)) dirty = true; // pay live-game / reveal wins once their animation has finished
       if (nudges(db)) dirty = true;
       try { if (loyalty(db)) dirty = true; } catch (e) { console.error('loyalty', e.message); }
+      try { if (dgNightly(db)) dirty = true; } catch (e) { console.error('daily game', e.message); }
       for (const c of db.comps) if (c.status === 'scheduled' && c.goLiveAt && Date.parse(c.goLiveAt) <= now()) { c.status = 'live'; c.createdAt = iso(now()); dirty = true; refreshComp(db, c);
         for (const u of db.users) if ((u.favs || []).includes(c.id)) pushTo(db, x => x.userId === u.id, { title: '❤️ It’s live!', body: `${c.title} has just launched – get your tickets.`, url: '/#comp-' + c.id });
         if (c.launchPush) pushTo(db, () => true, { title: '🚀 New competition live!', body: `${c.title} – ${c.type === 'free' ? 'FREE to enter' : gbp(c.price) + ' a ticket'}. Get in early!`, url: '/#comp-' + c.id }); }
@@ -1011,7 +1012,7 @@ ${name} ${phone || ''} ${town || ''}
         const jpd = await jpCommit(db);
         return ok({ siteName: s.siteName, tagline: s.tagline, contactEmail: s.contactEmail, club: s.clubOn ? { name: s.clubName || 'Elite Club', price: s.clubPrice || 0, perks: s.clubPerks || '' } : null, flash: (() => { const t = now(), L = (db.flash || []).filter(f => !f.cancelled && Date.parse(f.endAt) > t && Date.parse(f.startAt) - t < DAY).sort((a, z) => a.startAt.localeCompare(z.startAt)); return L.slice(0, 3).map(flashPublic); })(), postalOn: s.postalOn !== false, postalAddress: s.postalOn !== false ? s.postalAddress : '', terms: s.postalOn !== false ? s.terms : String(s.terms || '').replace(/\s*A free postal entry route is available for every competition\.?/i, ''),
           topup: s.topupOn ? { packs: s.topupPacks, min: s.topupMin, max: s.topupMax } : null,
-          facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, minSpend: Number(s.minSpend) || 0, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), bankPayments: bankOn(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
+          dailyGame: s.dgOn ? { game: dgGameOf(s, now()) } : null, facebookUrl: s.facebookUrl, facebookGroupName: s.facebookGroupName, metaPixelId: s.metaPixelId || '', dcmsCode: !!s.dcmsCode, gameSeason: s.gameSeason || 'standard', gameThemes: themesOf(s), quickAddTarget: Number(s.quickAddTarget) || 750, minSpend: Number(s.minSpend) || 0, strikes: s.strikesOn ? { limit: Math.max(1, Number(s.strikeLimit) || 5), pause: pauseLbl(s) } : null, bankDiscount: Math.max(0, Number(s.bankDiscount) || 0), categories: s.categories, reservationHours: s.reservationHours, termsFull: s.postalOn !== false ? s.termsFull : noPostal(s.termsFull), privacyPolicy: s.privacyPolicy, cardPayments: cardLive(s), bankPayments: bankOn(s), hold: holdView(db, req), jackpot: jpPublic(db), live: !!(db.live && db.live.on), boardReferral: (() => { const bd = activeBoard(db); return bd && bd.status === 'live' ? boardRules(bd).signup || 0 : 0; })(), refReward: s.refReward || 0, refRewardMin: s.refRewardMin || 0 });
       }
       if (p === '/api/comps' && M === 'GET') {
         return ok(db.comps.filter(c => c.status !== 'hidden' && (!c.membersOnly || db.settings.clubOn)).map(c => publicComp(db, c)));
@@ -1332,7 +1333,7 @@ ${name} ${phone || ''} ${town || ''}
         ensureRef(db, u); const inv = invitedBy(db, u);
         return ok({ user: publicUser(u), orders, wins, bank: bankOn(s) || db.orders.some(o => o.userId === u.id && o.status === 'pending' && !o.cardOnly && !o.cardIntent) ? bankOf(s) : null, reservationHours: s.reservationHours,
           referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, friendReward: s.refFriendReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
-          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
+          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], dgDay: u.dg ? u.dg.day : null, badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
           myComps: (() => { const ids = new Set(); for (const o of db.orders) if (o.userId === u.id) for (const i of o.items) ids.add(i.compId); const out = {};
             for (const id of ids) { const c = db.comps.find(x => x.id === id); if (!c) continue; const ws = shownWinners(c);
               out[id] = { status: c.status, image: c.image || '', gameMode: c.gameMode || 'standard', drawnAt: ws.length ? ws[ws.length - 1].at : null, winners: ws.length, won: ws.filter(w => w.userId === u.id).map(w => ({ prize: w.prize, ticket: w.ticket })), held: userHeld(db, u.id, id) }; }
@@ -1434,6 +1435,18 @@ ${name} ${phone || ''} ${town || ''}
         return ok({ results, left }, { dirty: true });
       }
       // claim every waiting prize in one competition at once – all as cash, or all as the prize
+      if (p === '/api/daily-game' && M === 'GET') { const u = await currentUser(db, req.userToken); return ok(dgState(db, u)); }
+      if (p === '/api/daily-game/play' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in to play.');
+        const s = db.settings; if (!s.dgOn) return err(400, 'The daily game is closed right now.'); if (!u.pass) return err(400, 'Set up your account on the new site to play.');
+        if (u.blocked || (u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now())) return err(403, 'Your account is paused.');
+        if (u.dg && u.dg.day === ukDay(now())) return err(400, 'You’ve already played today – come back tomorrow!');
+        if (throttle('dg:' + u.id, 3, 60e3)) return err(429, 'Slow down a moment.');
+        let res; try { res = dgPlay(db, u); } catch (e) { return err(400, e.message); }
+        return ok({ res, state: dgState(db, u) }, { dirty: true }); }
+      if (p === '/api/daily-game/share' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
+        const day = ukDay(now()); if (!u.dg || u.dg.day !== day) return err(400, 'Play today’s game first.'); const D = dgDay(db, day);
+        if (!u.dg.shared) { u.dg.shared = true; if (u.dg.res.k !== 'none' && !D.shares.includes(u.id)) D.shares.push(u.id); }
+        return ok({ ok: true }, { dirty: true }); }
       if (p === '/api/me/choose-all' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
         const cp = db.comps.find(x => x.id === str(b.compId, 20)); if (!cp) return err(404, 'Competition not found.'); const take = b.take === 'prize' ? 'prize' : 'cash';
@@ -1831,7 +1844,7 @@ ${name} ${phone || ''} ${town || ''}
         if (/^\/api\/admin\/audit/.test(p) && !P.audit) return no();
         if (/^\/api\/admin\/import/.test(p) && !P.staff) return no('Only the owner can import customers.');
         if (!P.money) {
-          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics|boosts|topups)/.test(p)) return no();
+          if (/^\/api\/admin\/(withdrawals|levels|emails|refrewards|promos|jackpot|marketing|instantpay|analytics|boosts|topups|insights|daily-game)/.test(p)) return no();
           if (p === '/api/admin/settings' && M !== 'GET') return no();
           if (/^\/api\/admin\/users\/[a-f0-9]{16}\/(credit|iddoc|identity|payout)/.test(p)) return no();
           if (/\/donation$/.test(p)) return no();
@@ -1918,6 +1931,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/admin/dashboard' && M === 'GET') return ok(dashboard(db));
       if (p === '/api/admin/analytics' && M === 'GET') return ok(analytics(db, req.query && req.query.get ? req.query.get('days') : 30));
       if (p === '/api/admin/insights' && M === 'GET') return ok(insights(db));
+      if (p === '/api/admin/daily-game' && M === 'GET') { const D = db.dg || {}; return ok({ today: ukDay(now()), game: dgGameOf(db.settings, now()), segs: dgSegs(db), days: Object.entries(D).sort((a, z) => z[0].localeCompare(a[0])).slice(0, 14).map(([day, x]) => ({ day, paid: x.paid, tickets: x.tickets, plays: x.plays, wins: x.wins.length, shares: x.shares.length, doubled: x.doubled || null })) }); }
 
       // ---- orders ----
       if (p === '/api/admin/orders/remind-info' && M === 'GET') return ok({ siteName: s.siteName, siteUrl: s.siteUrl || '', bank: bankOf(s), hours: s.reservationHours || 12 });
@@ -2940,6 +2954,9 @@ ${name} ${phone || ''} ${town || ''}
         if ('quickAddTarget' in b) s.quickAddTarget = Math.max(100, Math.min(10000, int(b.quickAddTarget) || 750)); if ('bankDiscount' in b) s.bankDiscount = Math.max(0, Math.min(20, Math.round((Number(b.bankDiscount) || 0) * 100) / 100)); if ('uniquePence' in b) s.uniquePence = !!b.uniquePence;
         if ('birthdayOn' in b) s.birthdayOn = !!b.birthdayOn; if ('remindersOn' in b) s.remindersOn = !!b.remindersOn;
         if ('birthdayCredit' in b) s.birthdayCredit = Math.max(0, Math.min(2000, int(b.birthdayCredit) || 0));
+        if ('dgOn' in b) s.dgOn = !!b.dgOn; if ('dgGame' in b) s.dgGame = ['vault', 'wheel', 'alternate'].includes(b.dgGame) ? b.dgGame : 'vault'; if ('dgShare' in b) s.dgShare = !!b.dgShare;
+        if ('dgMinSpend' in b) s.dgMinSpend = Math.max(0, Math.min(100000, int(b.dgMinSpend) || 0)); if ('dgSpendDays' in b) s.dgSpendDays = Math.max(1, Math.min(90, int(b.dgSpendDays) || 7)); if ('dgMax' in b) s.dgMax = Math.max(0, Math.min(100000, int(b.dgMax) || 0)); if ('dgMaxTickets' in b) s.dgMaxTickets = Math.max(0, Math.min(1000, int(b.dgMaxTickets) || 0));
+        if (Array.isArray(b.dgPrizes)) s.dgPrizes = b.dgPrizes.slice(0, 10).map(x => ({ k: ['credit', 'ticket', 'none'].includes(x.k) ? x.k : 'none', amount: x.k === 'credit' ? Math.max(1, Math.min(10000, int(x.amount) || 0)) : undefined, compId: x.k === 'ticket' ? str(x.compId, 20) : undefined, w: Math.max(0, Math.min(1000, Number(x.w) || 0)) })).filter(x => x.w > 0);
         if ('winbackOn' in b) { if (b.winbackOn && !s.winbackOn) s.winbackFrom = iso(now()); s.winbackOn = !!b.winbackOn; } if ('winbackDays' in b) s.winbackDays = Math.max(7, Math.min(365, int(b.winbackDays) || 21)); if ('winbackCredit' in b) s.winbackCredit = Math.max(0, Math.min(2000, int(b.winbackCredit) || 0));
         if ('badLuckOn' in b) { if (b.badLuckOn && !s.badLuckOn) s.badLuckFrom = iso(now()); s.badLuckOn = !!b.badLuckOn; } if ('badLuckSpend' in b) s.badLuckSpend = Math.max(100, Math.min(100000, int(b.badLuckSpend) || 2000)); if ('badLuckCredit' in b) s.badLuckCredit = Math.max(0, Math.min(2000, int(b.badLuckCredit) || 0));
         if ('levelsOn' in b) { s.levelsOn = !!b.levelsOn; if (s.levelsOn && !s.levelsFrom) s.levelsFrom = iso(now()); }
@@ -3186,6 +3203,49 @@ ${name} ${phone || ''} ${town || ''}
         if (spent >= need) { u.badLuckAt = iso(t); d = true; addCredit(u, give, 'badluck', 'Bad luck bonus – here’s some credit on us 🍀');
           pushTo(db, x => x.userId === u.id, { title: '🍀 Unlucky – here’s a bonus!', body: `No win yet? We’ve added ${gbp(give)} credit to your account. Good luck next time!`, url: '/#account-withdraw' });
           if (!hasPush(u.id)) queueEmail(db, u.email, `🍀 A bad luck bonus for you, ${u.first}`, 'badluck', wrapEmail(db, 'Unlucky this time 🍀', `<p>Hi ${esc(u.first)}, you haven’t had a win lately, so we’ve added <b>${gbp(give)} credit</b> to your account as a thank-you for playing.</p><p>Fingers crossed for next time!</p>`)); } }
+      return d; }
+    // ---------- 🎁 daily free game (The Vault / Grand Wheel) – result picked on the server, capped by a daily £ pot ----------
+    const dgDayNo = t => Math.floor(Date.parse(ukDay(t) + 'T12:00:00Z') / DAY);
+    const dgGameOf = (s, t) => s.dgGame === 'alternate' ? (dgDayNo(t) % 2 ? 'wheel' : 'vault') : s.dgGame === 'wheel' ? 'wheel' : 'vault';
+    const dgLabel = (db, P) => P.k === 'credit' ? (P.amount < 100 ? P.amount + 'p' : gbp(P.amount).replace('.00', '')) : P.k === 'ticket' ? 'FREE\nTICKET' : 'TRY\nAGAIN';
+    function dgPrizes(db) { return (db.settings.dgPrizes || []).filter(P => P.w > 0 && (P.k !== 'ticket' || db.comps.some(c => c.id === P.compId && c.status === 'live'))); }
+    function dgSegs(db) { // wheel segments: each prize gets slots by its chance (2–4), then shuffled in a fixed order so the wheel looks the same all day
+      const P = dgPrizes(db); if (!P.length) return []; const tot = P.reduce((a, x) => a + x.w, 0), out = [];
+      P.forEach((x, i) => { const n = Math.max(1, Math.min(4, Math.round(x.w / tot * 14))); for (let k = 0; k < n; k++) out.push(i); });
+      if (!P.some(x => x.k === 'none')) out.push(-1); while (out.length < 10) out.push(out[out.length % P.length] ?? -1);
+      const seed = out.length * 7 + 3; for (let i = out.length - 1; i > 0; i--) { const j = (i * seed + 5) % (i + 1);[out[i], out[j]] = [out[j], out[i]]; }
+      for (let i = 1; i < out.length; i++) if (out[i] === out[i - 1]) { const j = out.findIndex((v, k) => k > i && v !== out[i] && v !== out[i - 1]); if (j > 0) [out[i], out[j]] = [out[j], out[i]]; }
+      return out.map(i => { const x = i >= 0 ? P[i] : { k: 'none' }; return { i, k: x.k, label: dgLabel(db, x), big: x.k === 'credit' && x.amount === Math.max(...P.filter(y => y.k === 'credit').map(y => y.amount)) }; }); }
+    function dgDay(db, day) { db.dg = db.dg || {}; return db.dg[day] = db.dg[day] || { paid: 0, tickets: 0, plays: 0, wins: [], shares: [] }; }
+    function dgGiveTicket(db, u, compId, why) { const tc = db.comps.find(x => x.id === compId && x.status === 'live'); if (!tc) return null; const av = stats(db, tc).available; if (av === 0) return null;
+      const tickets = allocate(db, tc, 1); const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'prize', status: 'confirmed', total: 0, createdAt: iso(now()), confirmedAt: iso(now()), confirmedBy: why, items: [{ compId: tc.id, title: tc.title, qty: 1, unit: 0, amount: 0, tickets }] };
+      db.orders.push(o); refreshComp(db, tc); return { title: tc.title, ticket: tickets[0] }; }
+    function dgState(db, u) { const s = db.settings, t = now(), day = ukDay(t), game = dgGameOf(s, t), D = (db.dg || {})[day] || { paid: 0, tickets: 0 }, mine = u && u.dg && u.dg.day === day ? u.dg : null;
+      return { on: !!s.dgOn, rule: s.dgMinSpend > 0 ? { spend: s.dgMinSpend, days: s.dgSpendDays || 7 } : null, game, tomorrow: dgGameOf(s, t + DAY), day, segs: dgSegs(db), pot: { max: s.dgMax || 0, left: Math.max(0, (s.dgMax || 0) - D.paid) }, played: mine, share: !!s.dgShare, groupName: s.facebookGroupName || 'our Facebook group', groupUrl: s.facebookUrl || '', registered: !!(u && u.pass) }; }
+    function dgPlay(db, u) { const s = db.settings, t = now(), day = ukDay(t), D = dgDay(db, day), P = dgPrizes(db); if (!P.length) throw new Error('No prizes set up yet.');
+      const tot = P.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = P[P.length - 1]; for (const x of P) { if ((r -= x.w) < 0) { pick = x; break; } }
+      let res = { k: 'none' };
+      // prizes only for players who've spent the minimum (real money) recently – shown in the game's rules
+      const need = s.dgMinSpend || 0, since = t - (s.dgSpendDays || 7) * DAY;
+      if (need > 0) { let spent = 0; for (const o of db.orders) { if (o.userId !== u.id || o.status !== 'confirmed' || Date.parse(o.confirmedAt || o.createdAt) < since) continue; const m = orderIn(o); if (m) spent += m.v; } if (spent < need) pick = { k: 'none' }; }
+      if (pick.k === 'credit' && pick.amount > 0 && D.paid + pick.amount <= (s.dgMax || 0)) { addCredit(u, pick.amount, 'daily', `🎁 Daily free game – ${gbp(pick.amount)} credit`); D.paid += pick.amount; res = { k: 'credit', amount: pick.amount }; }
+      else if (pick.k === 'ticket' && D.tickets < (s.dgMaxTickets ?? 10)) { const g = dgGiveTicket(db, u, pick.compId, 'Daily free game'); if (g) { D.tickets++; res = { k: 'ticket', compId: pick.compId, title: g.title, ticket: g.ticket }; } }
+      res.label = res.k === 'none' ? 'TRY\nAGAIN' : dgLabel(db, res.k === 'credit' ? res : { k: 'ticket' });
+      const segs = dgSegs(db), idx = segs.map((x, i) => [x, i]).filter(([x]) => x.k === res.k && (res.k !== 'credit' || x.label === res.label)).map(([, i]) => i);
+      res.seg = idx.length ? idx[Math.floor(Math.random() * idx.length)] : segs.findIndex(x => x.k === 'none');
+      D.plays++; if (res.k !== 'none') D.wins.push({ userId: u.id, name: fullName(u), res, at: iso(t) });
+      u.dg = { day, game: dgGameOf(s, t), res, at: iso(t), shared: false }; return res; }
+    function dgNightly(db) { const s = db.settings, today = ukDay(now()); if (!db.dg) return false; let d = false;
+      for (const [day, D] of Object.entries(db.dg)) { if (day >= today) continue;
+        if (!D.done) { D.done = true; d = true; if (s.dgShare) { const sharers = new Set(D.shares), left = Math.max(0, (s.dgMax || 0) - D.paid);
+            const C = D.wins.filter(w => sharers.has(w.userId) && (w.res.k === 'ticket' || (w.res.k === 'credit' && w.res.amount <= left)));
+            const w = C[Math.floor(Math.random() * C.length)], u = w && db.users.find(x => x.id === w.userId);
+            if (u) { let what = ''; if (w.res.k === 'credit') { addCredit(u, w.res.amount, 'daily', `🎁 Daily game – shared and DOUBLED (+${gbp(w.res.amount)})`); D.paid += w.res.amount; what = `another ${gbp(w.res.amount)} credit`; }
+              else { const g = dgGiveTicket(db, u, w.res.compId, 'Daily free game – doubled'); what = g ? `another free ticket in ${g.title}` : ''; }
+              if (what) { D.doubled = { userId: u.id, name: fullName(u), what };
+                pushTo(db, x => x.userId === u.id, { title: '🎉 Your daily win was DOUBLED!', body: `Thanks for sharing – we’ve added ${what} to your account.`, url: '/#account' });
+                queueEmail(db, u.email, '🎉 Your daily win was doubled!', 'daily', wrapEmail(db, 'Doubled! 🎉', `<p>Hi ${esc(u.first)}, thanks for sharing your daily game win – you were picked, so we’ve added <b>${esc(what)}</b> to your account.</p><p>Come back today for another free go!</p>`)); } } } }
+        if (Date.parse(day) < now() - 21 * DAY) { delete db.dg[day]; d = true; } }
       return d; }
     function nudges(db) {
       const s = db.settings, t = now(); let d = false; if (s.remindersOn === false) return false;
