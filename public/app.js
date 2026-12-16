@@ -755,7 +755,8 @@ function initCarousel(list) {
   if (!list.length) { $('#carousel').innerHTML = '<div class="empty" style="margin:0 18px">New prizes coming soon.</div>'; return; }
   track.innerHTML = list.map((c, i) => `<a class="c-slide" data-i="${i}" href="#comp-${c.id}" aria-label="${esc(c.title)}">
       <span class="c-ring"></span>
-      <span class="c-img" style="${img(c.image)}">${stamp(c)}${c.type === 'free' ? '<span class="c-tag">Free draw</span>' : c.featured ? '<span class="c-tag">Featured</span>' : ''}</span></a>`).join('');
+      <span class="c-img" style="${img(c.image)}">${stamp(c)}${(() => { const soon = c.endsAt && Date.parse(c.endsAt) - Date.now() < 3 * 864e5 && Date.parse(c.endsAt) > Date.now(), iw = (c.instant || []).some(P => P.count > (P.won || 0));
+        return c.type === 'free' ? '<span class="c-tag">Free draw</span>' : soon ? '<span class="c-tag hb-soon">⏰ Ending soon</span>' : iw ? '<span class="c-tag hb-iw">⚡ Instant wins</span>' : c.featured ? '<span class="c-tag">Featured</span>' : ''; })()}</span></a>`).join('');
   $('#cDots').innerHTML = list.length > 1 && list.length <= 7 ? list.map((_, i) => `<button data-dot="${i}" aria-label="Prize ${i + 1}"></button>`).join('') : list.length > 7 ? '<div class="c-count" id="cCount"></div>' : '';
   $$('.c-arrow').forEach(b => b.classList.toggle('hidden', list.length < 2));
   layoutCarousel();
@@ -788,12 +789,16 @@ function layoutCarousel() {
     endsTxt ? `<span class="hx-chip end">⏰ ${endsTxt}</span>` : !c.unlimited ? `<span class="hx-chip">🎥 Drawn live when sold out</span>` : '',
     c.cashAlt ? `<span class="hx-chip cash">💷 Cash alt ${esc(c.cashAlt)}</span>` : ''].filter(Boolean).join('');
   const left = c.unlimited ? 0 : Math.max(0, c.totalTickets - c.sold), short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + 'm' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n.toLocaleString('en-GB');
+  clearInterval(window._hbT);
+  const cells = c.endsAt && Date.parse(c.endsAt) > Date.now() ? `<div class="hb-box hb-cd" data-ends="${c.endsAt}">${['DAYS', 'HRS', 'MINS', 'SECS'].map(l => `<span><b>00</b><small>${l}</small></span>`).join('')}</div>`
+    : c.unlimited ? `<div class="hb-box"><span><b>${short(c.sold)}</b><small>ENTRIES</small></span></div>`
+    : `<div class="hb-box"><span><b>${Math.floor(c.pct)}%</b><small>SOLD</small></span>${c.hideLeft ? '' : `<span><b>${short(left)}</b><small>LEFT</small></span>`}</div>`;
   $('#cInfo').innerHTML = `<div class="c-draw">Supporting our local community, one prize at a time</div>
-    <h1 class="d c-title">${esc(c.title)}</h1>
-    ${chips ? `<div class="hx-chips">${chips}</div>` : ''}
-    <div class="hx-card"><div class="hx-row"><div class="hx-price"><b class="d">${free ? 'FREE' : priceHTML(c, pence)}</b><small>${free ? (c.maxPerPerson ? `up to ${c.maxPerPerson} each` : 'to enter') : 'per entry'}</small></div>
-      <a class="btn hx-go ${free ? 'blue' : ''}" href="#comp-${c.id}">${free ? 'Enter free' : 'Enter now'} <span>›</span></a></div>
-    ${c.unlimited ? `<div class="hx-foot"><span><b>${c.sold.toLocaleString('en-GB')}</b> entries so far</span></div>` : `<div class="hx-foot"><div class="hx-track"><i style="width:${Math.max(3, Math.min(100, c.pct))}%"></i></div><div class="hx-bt"><span><b>${Math.floor(c.pct)}%</b> sold</span>${c.hideLeft ? '' : `<span><b>${short(left)}</b> left</span>`}</div></div>`}</div>`;
+    <div class="hb-row">${cells}<a class="btn hb-go ${free ? 'blue' : ''}" href="#comp-${c.id}"><span class="hb-gt">${free ? 'ENTER FREE' : 'ENTER NOW'}<small>${free ? 'free entry' : (c.price < 100 ? c.price + 'p' : gbp(c.price)) + ' per entry'}</small></span><i>→</i></a></div>
+    <h1 class="d c-title hb-title">${esc(c.title)}</h1>
+    ${chips ? `<div class="hx-chips">${chips}</div>` : ''}`;
+  const cd = $('#cInfo [data-ends]');
+  if (cd) { const end = Date.parse(cd.dataset.ends), B = [...cd.querySelectorAll('b')], tick = () => { const ms = Math.max(0, end - Date.now()), v = [Math.floor(ms / 864e5), Math.floor(ms % 864e5 / 36e5), Math.floor(ms % 36e5 / 6e4), Math.floor(ms % 6e4 / 1e3)]; v.forEach((n, k) => B[k].textContent = String(n).padStart(2, '0')); if (!ms) clearInterval(window._hbT); }; tick(); window._hbT = setInterval(() => { if (!cd.isConnected) return clearInterval(window._hbT); tick(); }, 1000); }
 }
 
 function postalText() {
