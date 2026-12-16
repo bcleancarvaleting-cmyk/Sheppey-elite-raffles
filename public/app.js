@@ -378,6 +378,8 @@ const waHref = (c, entered) => 'https://wa.me/?text=' + encodeURIComponent(waSha
 const PAY_LOGOS = `<span class="pl pl-visa" aria-label="Visa"><svg viewBox="0 0 48 16"><text x="24" y="13" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-style="italic" font-size="15" fill="#1a1f71">VISA</text></svg></span><span class="pl" aria-label="Mastercard"><svg viewBox="0 0 40 24"><circle cx="15" cy="12" r="9" fill="#eb001b"/><circle cx="25" cy="12" r="9" fill="#f79e1b"/><path d="M20 4.6a9 9 0 0 1 0 14.8 9 9 0 0 1 0-14.8z" fill="#ff5f00"/></svg></span><span class="pl" aria-label="American Express"><svg viewBox="0 0 48 16"><rect width="48" height="16" rx="2" fill="#2e77bb"/><text x="24" y="12" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="9" fill="#fff">AMEX</text></svg></span><span class="pl pl-dark" aria-label="Apple Pay"><svg viewBox="0 0 52 16"><text x="26" y="12.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#fff"> Pay</text></svg></span><span class="pl" aria-label="Google Pay"><svg viewBox="0 0 52 16"><text x="26" y="12.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#5f6368"><tspan fill="#4285f4">G</tspan> Pay</text></svg></span><span class="pl" aria-label="Maestro"><svg viewBox="0 0 40 24"><circle cx="15" cy="12" r="9" fill="#0099df"/><circle cx="25" cy="12" r="9" fill="#e6212a"/><path d="M20 4.6a9 9 0 0 1 0 14.8 9 9 0 0 1 0-14.8z" fill="#6c6bbd"/></svg></span>`;
 function renderTopStrip() {
   const el = $('#topStrip'); if (!el) return;
+  const d = site.dailyGame; el.classList.toggle('dgon', !!d);
+  if (d) { const w = d.game === 'wheel'; el.innerHTML = `<a class="ts-dg" href="#daily"><span class="ts-dgi ${w ? 'w' : 'v'}"></span><b>FREE DAILY GAME</b><span class="ts-dgn">${w ? 'Spin the Grand Wheel' : 'Crack the Vault'}</span><em>PLAY FREE ›</em></a>`; return; }
   const items = ['📍 Competitions in Kent', '❤️ Charity Donations'];
   if (site.cardPayments) items.push(`💳 All Major Cards Accepted <span class="pl-row">${PAY_LOGOS}</span>`, '⚡ Instant Wins');
   const row = items.map(x => `<span>${x}</span>`).join('<i>✦</i>');
@@ -414,7 +416,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div class="wrap">${dailyBanner()}</div><div id="nextLive"></div>
+  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div>
   <div class="hero2">
     <h1 class="d win-big"><span class="chrome">WIN BIG WITH</span><span class="rb">SHEPPEY ELITE</span></h1>
     <div class="carousel" id="carousel">
@@ -2305,16 +2307,16 @@ async function route() {
     try { const r = await api('/api/unsubscribe', { u: m[1], t: m[2] }); openDlg(`<div style="text-align:center;padding:10px"><div style="font-size:44px">📭</div><h2 class="d">You’re unsubscribed</h2><p class="muted">${esc(r.email)} won’t get any more offers or news emails. You’ll still get emails about your own orders and wins.</p><p class="muted" style="font-size:13px">Changed your mind? Turn it back on in My details.</p><button class="btn" data-ok>OK</button></div>`); $('#dlgBody [data-ok]').onclick = closeDlg; } catch (e) { toast(e.message); } return; }
   if ((m = /^account(?:-(topup|tickets|bingo|wins|details|withdraw|payouts|identity|safe|refer|level|badges|favs))?$/.exec(h))) return viewAccount(m[1] || 'tickets');
   if (h === 'leaderboard') return viewBoard();
-  if (h === 'daily') return viewDaily();
+  if (h === 'daily' || h === 'daily-vault' || h === 'daily-wheel') return viewDaily(h.slice(6) || null);
   if (h === 'play' || /^play-[a-f0-9]{16}$/.test(h)) return viewPlay(h.slice(5) || null);
   return viewHome(['competitions', 'free', 'how', 'postal'].includes(h) ? h : 'home');
 }
 // 🎁 daily free game (The Vault / Grand Wheel)
-async function viewDaily() {
+async function viewDaily(force) {
   clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Daily free game', '#daily']]);
   if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
   $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
-  let st; try { st = await api('/api/daily-game'); } catch (e) { $('#dgHost').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  let st; try { st = await api('/api/daily-game' + (force ? '?game=' + force : '')); } catch (e) { $('#dgHost').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   { const money = p => p % 100 ? '£' + (p / 100).toFixed(2) : '£' + p / 100;
     $('.dg-terms').innerHTML = `Free to play · one go a day · <a href="#" data-dg-rules>Game rules</a>`;
     $('[data-dg-rules]').onclick = e => { e.preventDefault(); openDlg(`<h2 class="d">Daily free game – rules</h2><ul class="dg-rules">
@@ -2327,9 +2329,9 @@ async function viewDaily() {
       <li>We may change or end the game at any time. Accounts found playing with more than one account lose their prizes.</li></ul><button class="btn" data-close-dlg style="width:100%;margin-top:10px">Got it</button>`); }; }
   if (!st.on) { $('#dgHost').innerHTML = `<div class="dg"><h2 class="dg-h">DAILY FREE GAME</h2><div class="dg-sub" style="margin-top:20px">Closed right now – check back soon!</div></div>`; return; }
   const host = $('#dgHost'); if (!host) return;
-  dailyGame = DailyGame.mount(host, { state: st, me,
+  dailyGame = DailyGame.mount(host, { state: st, me, again: () => viewDaily(force),
     login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
-    play: async () => { try { const r = await api('/api/daily-game/play', {}); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); return r; } catch (e) { toast(e.message, true); throw e; } },
+    play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); return r; } catch (e) { toast(e.message, true); throw e; } },
     share: async res => { await api('/api/daily-game/share', {});
       const url = location.origin + '/#daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : 'a free ticket', text = `I just won ${what} on the ${site.siteName || 'Sheppey Elite Raffles'} daily free game 🎁 Free to play every day 👇`;
       if (navigator.share) { try { await navigator.share({ title: 'Daily free game', text, url }); } catch { } }

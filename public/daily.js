@@ -25,7 +25,7 @@
 <filter id="dgSh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".8"/></filter></defs>`;
   const money = p => p < 100 ? p + 'p' : '£' + (p / 100).toFixed(p % 100 ? 2 : 0);
   const winText = r => r.k === 'credit' ? money(r.amount) : r.k === 'ticket' ? '1 FREE TICKET' : '';
-  const winSub = r => r.k === 'credit' ? 'CREDIT ADDED TO YOUR ACCOUNT' : r.k === 'ticket' ? `${esc(r.title || '')} · TICKET #${r.ticket}` : '';
+  const winSub = r => r.test ? 'TEST WIN – NOTHING ADDED' : r.k === 'credit' ? 'CREDIT ADDED TO YOUR ACCOUNT' : r.k === 'ticket' ? `${esc(r.title || '')} · TICKET #${r.ticket}` : '';
 
   // ---------- The Vault ----------
   function vaultSVG(svg) {
@@ -71,7 +71,7 @@
   }
 
   function shell(st, title, sub, inner, bottom) {
-    return `<div class="dg dg-${st.game}"><div class="dg-spark"></div><div class="dg-top"><span>${st.pot.max && !st.played ? `◆ PRIZE POT <em class="dg-potv">${money(st.pot.left)}</em> / ${money(st.pot.max)}` : '◆ DAILY FREE GAME'}</span><b>${st.played ? '✓ PLAYED' : st.game === 'wheel' ? '1 SPIN TODAY' : '1 TRY TODAY'}</b></div>
+    return `<div class="dg dg-${st.game}"><div class="dg-spark"></div>${st.tester ? '<div class="dg-test">🧪 TEST MODE · unlimited plays · no prizes paid · <a href="#daily-vault">Vault</a> · <a href="#daily-wheel">Wheel</a></div>' : ''}<div class="dg-top"><span>${st.pot.max && !st.played ? `◆ PRIZE POT <em class="dg-potv">${money(st.pot.left)}</em> / ${money(st.pot.max)}` : '◆ DAILY FREE GAME'}</span><b>${st.played ? '✓ PLAYED' : st.game === 'wheel' ? '1 SPIN TODAY' : '1 TRY TODAY'}</b></div>
       <h2 class="dg-h">${title}</h2><div class="dg-orn">◆</div><div class="dg-sub">${sub}</div><div class="dg-stage">${inner}</div><div class="dg-bot">${bottom}</div></div>`;
   }
   const potHTML = () => '';
@@ -80,7 +80,7 @@
     const won = r.k !== 'none', dbl = r.k === 'credit' ? `double it to ${money(r.amount * 2)}` : 'get 2 tickets';
     return `<div class="dg-res ${won ? "dgw" : "dgl"}">${won ? `<div class="dg-amt ${r.k === 'ticket' ? 'sm' : ''}">${winText(r)}</div><small>${winSub(r)}</small>` : `<div class="dg-amt sm">SO CLOSE</div><small>NOT TODAY – COME BACK TOMORROW FOR ANOTHER FREE GO</small>`}</div>
       ${won && st.share ? `<div class="dg-share ${st.played && st.played.shared ? 'done' : ''}"><b>Share to the group · <i>${dbl}</i></b><small>${st.played && st.played.shared ? '✓ Shared – you’re in tonight’s draw to double it' : 'One person who shares is doubled every night'}</small>${st.played && st.played.shared ? '' : `<button class="dg-fb" type="button">f&nbsp;&nbsp;SHARE TO THE GROUP</button>`}</div>` : ''}
-      <a class="dg-btn ghost" href="#home">${o.tomorrow}</a>`;
+      ${st.tester ? `<div class="dg-test">🧪 TEST PLAY – nothing was added to your account</div><button class="dg-btn" type="button" data-dg-again>PLAY AGAIN</button>` : `<a class="dg-btn ghost" href="#home">${o.tomorrow}</a>`}`;
   }
 
   function mount(host, o) {
@@ -89,7 +89,7 @@
     const gate = !o.me ? `<button class="dg-btn" data-dg-login>LOG IN TO PLAY</button>` : !st.registered ? `<div class="dg-note">Set up your account on the new site to play – tap “Forgot password” on the log in screen.</div>` : '';
     const wireShare = () => { const b = host.querySelector('.dg-fb'); if (!b) return; b.onclick = async () => { b.disabled = true; try { await o.share(st.played.res); st.played.shared = true; } catch (e) { b.disabled = false; return; }
       const box = host.querySelector('.dg-share'); box.classList.add('done'); box.querySelector('small').textContent = '✓ Shared – you’re in tonight’s draw to double it'; b.remove(); }; };
-    const showResult = (r, live) => { const bot = host.querySelector('.dg-bot'); bot.innerHTML = resultHTML(st, r, o); wireShare();
+    const showResult = (r, live) => { const bot = host.querySelector('.dg-bot'); bot.innerHTML = resultHTML(st, r, o); wireShare(); const ag = bot.querySelector('[data-dg-again]'); if (ag) ag.onclick = () => o.again();
       if (live) { const sb = host.querySelector('.dg-sub'); if (sb) sb.textContent = r.k === 'none' ? 'So close – the last number slipped' : st.game === 'vault' ? 'You cracked the combination!' : 'The wheel has spoken!';
         setTimeout(() => { const b = bot.getBoundingClientRect(), over = b.bottom - (innerHeight - (innerWidth < 700 ? 120 : 20)); if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' }); }, 300); } if (r.k !== 'none') { host.querySelector('.dg').classList.add('won'); host.querySelector('.dg-h').textContent = st.game === 'vault' ? 'VAULT OPEN' : r.k === 'ticket' ? 'FREE TICKET' : 'WINNER'; } };
 

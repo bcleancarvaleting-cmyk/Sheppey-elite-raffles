@@ -1520,6 +1520,7 @@ async function vDailyGame() {
     <div><label>…in the last (days)</label><input id="dgDays" type="number" min="1" max="90" value="${s.dgSpendDays ?? 7}"></div>
     <div><label>Most free tickets per day</label><input id="dgMaxT" type="number" min="0" max="1000" value="${s.dgMaxTickets ?? 10}"></div>
     <div><label class="switch" style="margin-top:24px"><input type="checkbox" id="dgShare" ${s.dgShare !== false ? 'checked' : ''}> 📣 Share to the group = chance to double</label><div class="hint">Each night one winner who shared is picked and their win doubled (comes out of that day’s pot).</div></div>
+    <div class="full"><label>🧪 Test players (customer account emails, comma separated)</label><input id="dgTest" value="${esc(s.dgTesters || '')}" placeholder="you@example.com"><div class="hint">These accounts can play as many times as they like – even when the game is off – and see the wins, but no credit or tickets are given and nothing counts towards the pot. Log in on the site with that account, then use <a href="/#daily-vault" target="_blank">Test the Vault ↗</a> · <a href="/#daily-wheel" target="_blank">Test the Wheel ↗</a>. Remove the email when you’re done.</div></div>
     <div class="full"><label>Prizes &amp; chances <small class="muted">(chance numbers are weights – they don’t need to add up to 100)</small></label><div id="dgRows"></div><button type="button" class="btn ghost sm" id="dgAdd" style="margin-top:8px">+ Add prize</button>
       <div class="hint" id="dgEst" style="margin-top:8px"></div></div>
   </div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn">Save</button></div></form>
@@ -1535,7 +1536,7 @@ async function vDailyGame() {
   $('#dgAdd').onclick = () => { const L = read(); L.push({ k: 'credit', amount: 20, w: 10 }); draw(L); };
   $('#dgf').onsubmit = async e => { e.preventDefault(); const L = read().filter(x => x.w > 0);
     if (L.some(x => x.k === 'ticket' && !x.compId)) return toast('Pick a competition for each free ticket prize', true);
-    try { await api('/api/admin/settings', { dgOn: $('#dgOn').checked, dgGame: $('#dgGame').value, dgMax: Math.round((parseFloat($('#dgMax').value) || 0) * 100), dgMaxTickets: +$('#dgMaxT').value, dgShare: $('#dgShare').checked, dgMinSpend: Math.round((parseFloat($('#dgMin').value) || 0) * 100), dgSpendDays: +$('#dgDays').value, dgPrizes: L }); toast('Saved'); vDailyGame(); } catch (er) { toast(er.message, true); } };
+    try { await api('/api/admin/settings', { dgOn: $('#dgOn').checked, dgGame: $('#dgGame').value, dgMax: Math.round((parseFloat($('#dgMax').value) || 0) * 100), dgMaxTickets: +$('#dgMaxT').value, dgShare: $('#dgShare').checked, dgTesters: $('#dgTest').value, dgMinSpend: Math.round((parseFloat($('#dgMin').value) || 0) * 100), dgSpendDays: +$('#dgDays').value, dgPrizes: L }); toast('Saved'); vDailyGame(); } catch (er) { toast(er.message, true); } };
 }
 async function vInsights() {
   const d = await api('/api/admin/insights'), pct = x => Math.round(x * 10) / 10, odds = p => p >= 0.5 ? 'very normal' : p >= 0.1 ? 'normal' : p >= 0.02 ? 'a bit lucky' : p >= 0.005 ? 'unusual' : 'very unusual – check it';
