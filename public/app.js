@@ -1,4 +1,5 @@
 // Competition pages live at /c/<id> so a link copied from the address bar shows the competition's share image
+if (/^\/daily\/?$/.test(location.pathname)) history.replaceState(null, '', '/' + location.search + '#daily');
 { const cm = /^\/c\/([a-f0-9]{16})\/?$/.exec(location.pathname); if (cm && !/^#comp-/.test(location.hash)) history.replaceState(null, '', '/c/' + cm[1] + location.search + '#comp-' + cm[1]); }
 const PATHS = !!document.querySelector('base[href="/"]');
 const syncPath = () => { if (!PATHS) return; const cid = (/^#comp-([a-f0-9]{16})/.exec(location.hash) || [])[1], want = cid ? '/c/' + cid : '/';
@@ -2345,11 +2346,13 @@ async function viewDaily(force) {
   dailyGame = DailyGame.mount(host, { state: st, me, again: () => viewDaily(force),
     login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
     play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); if (r.state && $('#dgFeed')) setTimeout(() => { const f = $('#dgFeed'); if (f) f.innerHTML = DailyGame.feedHTML(r.state.feed); }, 7000); return r; } catch (e) { toast(e.message, true); throw e; } },
-    share: async res => { await api('/api/daily-game/share', {});
-      const url = location.origin + '/#daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : res.k === 'ticket' ? ((res.qty || 1) > 1 ? res.qty + ' free tickets' : 'a free ticket') : '', text = `${what ? 'I just won ' + what + ' on' : 'I just played'} the ${site.siteName || 'Sheppey Elite Raffles'} daily free game 🎁 Free to play every day 👇`;
-      if (navigator.share) { try { await navigator.share({ title: 'Daily free game', text, url }); } catch { } }
-      else window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`, '_blank', 'noopener,width=600,height=560');
-      if (st.groupUrl) setTimeout(() => toast(`Choose ${st.groupName} when you share – you’re in tonight’s share draw!`), 400); } });
+    share: async res => { const url = location.origin + '/daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : res.k === 'ticket' ? ((res.qty || 1) > 1 ? res.qty + ' free tickets' : 'a free ticket') : '';
+      const text = `${what ? '🎉 I just won ' + what + ' on' : '🎁 I just played'} the ${site.siteName || 'Sheppey Elite Raffles'} FREE daily game – ${st.game === 'wheel' ? 'spin the wheel' : 'crack the vault'} and win cash, credit & free tickets every day 👇`;
+      try { navigator.clipboard && navigator.clipboard.writeText(text + '\n' + url); } catch { }
+      const fb = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, w = window.open(fb, '_blank');
+      if (w) { try { w.opener = null; } catch { } } else location.href = fb;
+      await api('/api/daily-game/share', {});
+      setTimeout(() => toast(`In Facebook choose “Share to a group” → ${st.groupName}. Your message is copied – just paste it in!`), 300); } });
   setTimeout(() => { const g = $('#dgHost'); if (g && innerWidth < 700) { const h = document.documentElement; h.style.scrollBehavior = 'auto'; window.scrollTo(0, g.getBoundingClientRect().top + scrollY - 70); h.style.scrollBehavior = ''; } }, 250);
 }
 function dailyBanner() { const d = site.dailyGame; if (!d) return ''; const played = me && me.dgDay && me.dgDay === new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), w = d.game === 'wheel';

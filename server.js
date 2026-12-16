@@ -415,13 +415,14 @@ function serveFile(req, res, base, rel, extra = {}) {
 
 // index.html with link-preview tags (Facebook, WhatsApp, iMessage…). /c/<id> = a shareable competition link.
 const escA = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-function serveIndex(req, res, compId) {
+function serveIndex(req, res, compId, page) {
   fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (e, html) => {
     if (e) return json(req, res, 500, { error: 'Server error' });
     const origin = (isHttps(req) ? 'https://' : 'http://') + String(req.headers.host || '').replace(/[^a-z0-9.:-]/gi, '');
     const s = db.settings || {}, site = s.siteName || 'Sheppey Elite Raffles';
     let title = site, desc = s.tagline || 'Cash, tech and treats – every prize drawn live and provably fair.', image = origin + '/logo.jpg', url = origin + '/';
     const c = compId && db.comps.find(x => x.id === compId && x.status !== 'hidden');
+    if (page === 'daily') { title = `🎁 FREE daily game – Crack the Vault at ${site}`; desc = 'Play free every day to win cash, credit and free tickets. One free go a day – come and crack the vault!'; image = origin + '/og-daily.jpg'; url = origin + '/daily'; }
     if (c) {
       const price = c.type === 'free' ? 'FREE to enter' : '£' + (c.price / 100).toFixed(2) + ' per entry';
       const left = (() => { try { return app.compLeft(db, c); } catch { return null; } })();
@@ -490,6 +491,7 @@ async function handle(req, res) {
   if (p === '/admin.html') return json(req, res, 404, { error: 'Not found' });
   if (p === '/' || p === '/index.html') return serveIndex(req, res, null);
   { const cm = /^\/c\/([a-f0-9]{16})\/?$/.exec(p); if (cm) return serveIndex(req, res, cm[1]); }
+  if (/^\/daily\/?$/.test(p)) return serveIndex(req, res, null, 'daily');
   if (p === '/sw.js') return serveFile(req, res, PUBLIC_DIR, 'sw.js', { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
   if (p === '/manifest.webmanifest') return serveFile(req, res, PUBLIC_DIR, 'manifest.webmanifest', { 'Content-Type': 'application/manifest+json' });
   return serveFile(req, res, PUBLIC_DIR, p.slice(1));
