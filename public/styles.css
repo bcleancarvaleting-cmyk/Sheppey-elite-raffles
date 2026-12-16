@@ -3466,3 +3466,5 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
  .hb-box{padding:6px 0;border-radius:16px}.hb-box b{font-size:clamp(16px,4.7vw,20px)}.hb-box small{font-size:8px;margin-top:3px}
  .btn.hb-go{min-height:50px;border-radius:16px;padding:0 12px 0 14px}.hb-gt{font-size:13px}.hb-gt small{font-size:10px}.btn.hb-go i{font-size:18px}
 }
+.btn.hb-go{justify-content:center;gap:14px}.hb-gt{flex-direction:row;align-items:baseline;gap:10px}.hb-gt small{margin:0}
+@media(max-width:640px){.btn.hb-go{min-height:54px}.hb-gt{font-size:15px}.hb-gt small{font-size:12px}}

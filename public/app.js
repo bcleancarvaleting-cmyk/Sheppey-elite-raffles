@@ -794,7 +794,7 @@ function layoutCarousel() {
     : c.unlimited ? `<div class="hb-box"><span><b>${short(c.sold)}</b><small>ENTRIES</small></span></div>`
     : `<div class="hb-box"><span><b>${Math.floor(c.pct)}%</b><small>SOLD</small></span>${c.hideLeft ? '' : `<span><b>${short(left)}</b><small>LEFT</small></span>`}</div>`;
   $('#cInfo').innerHTML = `<div class="c-draw">Supporting our local community, one prize at a time</div>
-    <div class="hb-row">${cells}<a class="btn hb-go ${free ? 'blue' : ''}" href="#comp-${c.id}"><span class="hb-gt">${free ? 'ENTER FREE' : 'ENTER NOW'}<small>${free ? 'free entry' : (c.price < 100 ? c.price + 'p' : gbp(c.price)) + ' per entry'}</small></span><i>→</i></a></div>
+    <div class="hb-row"><a class="btn hb-go ${free ? 'blue' : ''}" href="#comp-${c.id}"><span class="hb-gt">${free ? 'ENTER FREE' : 'ENTER NOW'}<small>${free ? 'free entry' : (c.price < 100 ? c.price + 'p' : gbp(c.price)) + ' per entry'}</small></span><i>→</i></a></div>
     <h1 class="d c-title hb-title">${esc(c.title)}</h1>
     ${chips ? `<div class="hx-chips">${chips}</div>` : ''}`;
   const cd = $('#cInfo [data-ends]');
