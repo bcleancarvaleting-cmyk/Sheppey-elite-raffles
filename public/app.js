@@ -2315,7 +2315,16 @@ async function viewDaily() {
   if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
   $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
   let st; try { st = await api('/api/daily-game'); } catch (e) { $('#dgHost').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  if (st.rule) $('.dg-terms').innerHTML = `Free to play, one go a day for registered customers. <b>To win a prize you need to have spent ${st.rule.spend % 100 ? '£' + (st.rule.spend / 100).toFixed(2) : '£' + st.rule.spend / 100} or more on competitions in the last ${st.rule.days} days</b> – anyone else can still play for fun. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.`;
+  { const money = p => p % 100 ? '£' + (p / 100).toFixed(2) : '£' + p / 100;
+    $('.dg-terms').innerHTML = `Free to play · one go a day · <a href="#" data-dg-rules>Game rules</a>`;
+    $('[data-dg-rules]').onclick = e => { e.preventDefault(); openDlg(`<h2 class="d">Daily free game – rules</h2><ul class="dg-rules">
+      <li>Free to play – no purchase needed to play. One go per day (UK time) per registered customer.</li>
+      ${st.rule ? `<li>Prizes are for active players: to win a prize you must have spent at least ${money(st.rule.spend)} on paid competitions in the ${st.rule.days} days before you play. Anyone else can still play for fun.</li>` : ''}
+      <li>Prizes are picked at random when you play, from a daily prize pot of up to ${money(st.pot.max)}. When the day’s pot is used up, results are “try again tomorrow”.</li>
+      <li>Credit prizes are added to your account straight away and can be spent on any competition. Credit can’t be withdrawn as cash.</li>
+      <li>Free ticket prizes go into the competition shown.</li>
+      ${st.share ? '<li>Share to double: if you win and tap Share, you go into that night’s draw – one sharer each night has their win doubled.</li>' : ''}
+      <li>We may change or end the game at any time. Accounts found playing with more than one account lose their prizes.</li></ul><button class="btn" data-close-dlg style="width:100%;margin-top:10px">Got it</button>`); }; }
   if (!st.on) { $('#dgHost').innerHTML = `<div class="dg"><h2 class="dg-h">DAILY FREE GAME</h2><div class="dg-sub" style="margin-top:20px">Closed right now – check back soon!</div></div>`; return; }
   const host = $('#dgHost'); if (!host) return;
   dailyGame = DailyGame.mount(host, { state: st, me,
@@ -2328,8 +2337,9 @@ async function viewDaily() {
       if (st.groupUrl) setTimeout(() => toast(`Now post it in ${st.groupName} to be in tonight’s double-up draw!`), 400); } });
   setTimeout(() => { const g = $('#dgHost'); if (g && innerWidth < 700) { const h = document.documentElement; h.style.scrollBehavior = 'auto'; window.scrollTo(0, g.getBoundingClientRect().top + scrollY - 70); h.style.scrollBehavior = ''; } }, 250);
 }
-function dailyBanner() { const d = site.dailyGame; if (!d) return ''; const played = me && me.dgDay && me.dgDay === new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-  return `<a class="dg-banner ${d.game}" href="#daily"><span class="dg-bi">${d.game === 'wheel' ? '🎡' : '🔐'}</span><span><b>${d.game === 'wheel' ? 'GRAND WHEEL' : 'THE VAULT'}</b><small>${played ? 'Played today ✓ – back tomorrow' : 'Daily free game · win credit &amp; free tickets'}</small></span><em>${played ? 'VIEW' : 'PLAY FREE'}</em></a>`; }
+function dailyBanner() { const d = site.dailyGame; if (!d) return ''; const played = me && me.dgDay && me.dgDay === new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), w = d.game === 'wheel';
+  const art = w ? `<span class="dgb-wheel"><i></i></span>` : `<span class="dgb-vault"><i></i><b></b></span>`;
+  return `<a class="dg-banner" href="#daily">${art}<span class="dgb-txt"><small class="dgb-tag">🎁 FREE DAILY GAME</small><b class="d chrome">${w ? 'GRAND WHEEL' : 'THE VAULT'}</b><span>${played ? 'You’ve played today – back tomorrow' : w ? 'Spin free every day to win credit &amp; tickets' : 'Crack it free every day to win credit &amp; tickets'}</span></span><span class="btn sm dgb-go">${played ? 'View' : 'Play free'}</span></a>`; }
 async function viewGames() {
   clearInterval(tickTimer); clearInterval(gameTimer); setCrumbs([['Home', '#home'], ['Live games', '#games']]); setNav('games');
   const gs = comps.filter(c => c.gameMode && c.gameMode !== 'standard' && c.status !== 'hidden');

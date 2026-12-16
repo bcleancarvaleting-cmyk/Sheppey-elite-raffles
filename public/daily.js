@@ -37,10 +37,11 @@
     for (let i = 0; i < 100; i++) { const a = i / 100 * TAU - Math.PI / 2, big = i % 10 === 0, [x1, y1] = pol(100, a), [x2, y2] = pol(big ? 86 : i % 5 ? 95 : 91, a); el(dial, 'line', { x1, y1, x2, y2, stroke: big ? '#ffe58a' : '#c9b88a', 'stroke-width': big ? 2.5 : 1 });
       if (big) { const [tx, ty] = pol(74, a); el(dial, 'text', { x: tx, y: ty + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#ffe58a', 'font-family': 'Georgia,serif', transform: `rotate(${a * 180 / Math.PI + 90} ${tx} ${ty})` }, String(i)); } }
     for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.4, [x, y] = pol(58, a); el(dial, 'line', { x1: 0, y1: 0, x2: x, y2: y, stroke: 'url(#dgBrushed)', 'stroke-width': 9, 'stroke-linecap': 'round' }); el(dial, 'circle', { cx: x, cy: y, r: 9, fill: 'url(#dgSteel)', stroke: '#222' }); }
-    el(g, 'circle', { r: 34, fill: 'url(#dgGold)', stroke: '#5a3d06', 'stroke-width': 2 }); el(g, 'circle', { r: 22, fill: 'url(#dgDark)' });
-    const num = el(g, 'text', { y: 8, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#ffd24a', 'font-family': 'Georgia,serif' }, '00');
+    const hub = el(svg, 'g', { class: 'dg-hub' }); el(hub, 'circle', { r: 46, fill: 'transparent' }); el(hub, 'circle', { r: 40, class: 'dg-hubring', fill: 'none', stroke: '#ffe58a', 'stroke-width': 3 });
+    el(hub, 'circle', { r: 34, fill: 'url(#dgGold)', stroke: '#5a3d06', 'stroke-width': 2 }); el(hub, 'circle', { r: 22, fill: 'url(#dgDark)' });
+    const num = el(hub, 'text', { y: 8, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#ffd24a', 'font-family': 'Georgia,serif' }, '00');
     el(svg, 'path', { d: 'M-10 -170 L10 -170 L0 -150 Z', fill: 'url(#dgRuby)', stroke: '#ffe58a', 'stroke-width': 1.5 });
-    return { dial, num };
+    return { dial, num, hub };
   }
   function vaultOpenSVG(svg) {
     svg.innerHTML = DEFS; const g = el(svg, 'g', { filter: 'url(#dgSh)' });
@@ -95,16 +96,18 @@
     if (st.game === 'vault') {
       host.innerHTML = shell(st, 'THE VAULT', st.played ? (st.played.res.k !== 'none' ? 'You cracked it today' : 'Locked tight today') : 'Tap LOCK IN to stop the dial on each number',
         `<svg class="dg-svg" viewBox="-165 -170 330 340"></svg><div class="dg-code"><span>–</span><span>–</span><span>–</span></div>`,
-        st.played ? '' : `${potHTML(st)}${gate || '<button class="dg-btn" data-dg-go>LOCK IN</button>'}`);
+        st.played ? '' : `${potHTML(st)}${gate || '<div class="dg-tap" data-dg-hint>👆 TAP THE CENTRE OF THE DIAL TO LOCK IN</div>'}`);
       const svg = host.querySelector('.dg-svg'), boxes = [...host.querySelectorAll('.dg-code span')];
       if (st.played) { const r = st.played.res; if (r.k !== 'none') { vaultOpenSVG(svg).setAttribute('transform', 'translate(-150 0) scale(.3 1)'); boxes.forEach(b => { b.className = 'ok'; b.textContent = '✓'; }); } else { vaultSVG(svg); boxes.forEach((b, i) => { b.className = i < 2 ? 'ok' : 'bad'; b.textContent = i < 2 ? '✓' : '✗'; }); } showResult(r); return { destroy() { dead = true; } }; }
-      const { dial, num } = vaultSVG(svg); let ang = 0, spinning = true, last = 0, step = 0, res = null, busy = false;
+      const { dial, num, hub } = vaultSVG(svg); let ang = 0, spinning = true, last = 0, step = 0, res = null, busy = false;
       const code = [3 + Math.floor(Math.random() * 30), 35 + Math.floor(Math.random() * 30), 66 + Math.floor(Math.random() * 30)];
-      host.querySelector('.dg-sub').innerHTML = `Combination <b style="color:#ffd24a">${code.join(' · ')}</b> – tap LOCK IN to stop on each number`;
+      host.querySelector('.dg-sub').innerHTML = `Combination <b style="color:#ffd24a">${code.join(' · ')}</b> – tap the centre to stop on each number`;
       const show = () => { dial.setAttribute('transform', `rotate(${ang})`); const n = ((Math.round(-ang / 3.6) % 100) + 100) % 100; num.textContent = String(n).padStart(2, '0'); const tk = Math.floor(ang / 3.6); if (tk !== last) { last = tk; if (Math.random() < 0.5) S().tick(); } };
       const loop = t => { if (dead) return; if (spinning) { ang += 2.4 + step * 0.9; show(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-      const go = host.querySelector('[data-dg-go]'), lg = host.querySelector('[data-dg-login]'); if (lg) lg.onclick = o.login;
-      if (go) go.onclick = async () => { if (busy) return; busy = true; go.disabled = true;
+      const lg = host.querySelector('[data-dg-login]'), hint = host.querySelector('[data-dg-hint]'); if (lg) lg.onclick = o.login;
+      const go = { set disabled(v) { hub.classList.toggle('off', v); }, set textContent(v) { if (hint) hint.textContent = '👆 ' + v; } };
+      if (!lg && hint) hub.classList.add('live'); else hub.classList.add('off');
+      if (hint) hub.addEventListener('click', async () => { if (busy) return; busy = true; go.disabled = true;
         try { if (!res) { const r = await o.play(); res = r.res; st = r.state; } } catch (e) { busy = false; go.disabled = false; return; }
         spinning = false; const near = res.k === 'none' && step === 2, target = near ? code[step] + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 2)) : code[step];
         const want = -target * 3.6, from = ang; let to = want; while (to <= from + 200) to += 360; const T = 900 + step * 300, t0 = performance.now();
@@ -113,12 +116,12 @@
         else { b.className = 'ok'; b.textContent = String(target); S().clack(); buzz(25); }
         step++;
         if (near) { await wait(700); showResult(res, true); return; }
-        if (step < 3) { await wait(250); spinning = true; busy = false; go.disabled = false; go.textContent = step === 2 ? 'LOCK IN THE LAST NUMBER' : 'LOCK IN'; return; }
+        if (step < 3) { await wait(250); spinning = true; busy = false; go.disabled = false; go.textContent = step === 2 ? 'TAP THE CENTRE FOR THE LAST NUMBER' : 'TAP THE CENTRE TO LOCK IN'; return; }
         // cracked – swing the door open
         S().lever(); await wait(400); const door = vaultOpenSVG(svg), d0 = performance.now(); S().thud();
         (function sw(n) { if (dead) return; const k = ease(Math.min(1, (n - d0) / 1100)); door.setAttribute('transform', `translate(${-150 * k} 0) scale(${1 - 0.7 * k} 1)`); if (k < 1) requestAnimationFrame(sw); })(d0);
         await wait(700); (res.k === 'credit' && res.amount >= 100 ? S().big : S().win)(); buzz([40, 60, 40, 60, 140]); try { IGames.burst(host.querySelector('.dg'), 'standard'); } catch { }
-        showResult(res, true); };
+        showResult(res, true); });
       return { destroy() { dead = true; } };
     }
 
