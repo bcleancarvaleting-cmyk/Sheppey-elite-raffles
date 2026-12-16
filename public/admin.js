@@ -85,7 +85,7 @@ function shell(active, pending, D) {
     <a href="./" target="_blank" rel="noopener">↗ View site</a>
     <div class="who">${esc(ME.email)}<br><span class="role-chip r-${ME.perms.role}">${ROLE_INFO[ME.perms.role][0]}${ME.perms.canPay && !ME.perms.money ? ' · payments' : ''}</span><br><span class="muted">${ME.twoFactor ? '🔐 2FA on' : '<span style="color:var(--orange)">⚠ 2FA off</span>'}</span><button class="btn ghost sm block" data-logout style="margin-top:8px">Sign out</button></div>
   </aside>
-  <div><div class="mtop"><button class="btn ghost sm" data-side>☰</button><b class="d">Admin</b></div><main class="mainx" id="main"><div class="skeleton" style="min-height:200px"></div></main></div></div>`;
+  <div><div class="mtop"><button class="btn ghost sm" data-side>☰</button><b class="d">Admin</b></div><div id="iwAlert">${active === 'iwwins' ? '' : iwAlertHTML(D)}</div><main class="mainx" id="main"><div class="skeleton" style="min-height:200px"></div></main></div></div>`;
 }
 
 async function route() {
@@ -166,7 +166,6 @@ async function vDashboard() {
   const todos = (() => { const t = d.todo || {}; return [
       t.withdrawals ? `<a class="todo" href="#payouts">💷 <b>${t.withdrawals}</b> withdrawal${t.withdrawals > 1 ? 's' : ''} to pay · ${gbp(t.withdrawValue)}</a>` : '',
       t.iwToPay ? `<a class="todo" href="#iwwins">⚡ <b>${t.iwToPay}</b> instant winner${t.iwToPay > 1 ? 's' : ''} to send / pay out</a>` : '',
-      iwTodo(d),
       t.ids ? `<a class="todo" href="#payouts">🪪 <b>${t.ids}</b> ID document${t.ids > 1 ? 's' : ''} to check</a>` : '',
       t.cardReported ? `<a class="todo" href="#orders">💳 <b>${t.cardReported}</b> card payment${t.cardReported > 1 ? 's' : ''} to check in DNA</a>` : '',
       d.pending.count ? `<a class="todo" href="#orders">🧾 <b>${d.pending.count}</b> order${d.pending.count > 1 ? 's' : ''} awaiting payment · ${gbp(d.pending.value)}</a>` : ''].filter(Boolean); })();
@@ -1464,11 +1463,22 @@ async function vBoosts(only) {
 // ⚡ instant wins: always in the loop – new wins since you last opened Instant winners, plus how many are still waiting
 const iwSeen = () => { try { return Date.parse(localStorage.getItem('iwSeen') || 0) || 0; } catch { return 0; } };
 const iwNewN = D => (D?.iwFeed || []).filter(x => Date.parse(x.at) > iwSeen()).length;
-function iwTodo(d) { const F = d.iwFeed || [], nw = iwNewN(d), today = F.filter(x => Date.parse(x.at) >= new Date().setHours(0, 0, 0, 0)).length, pend = F.filter(x => x.st === 'pending').length, ch = F.filter(x => x.st === 'choosing').length;
-  if (!F.length) return '';
-  return `<a class="todo ${nw ? 'iw-new' : ''}" href="#iwwins">⚡ ${nw ? `<b>${nw}</b> new instant win${nw > 1 ? 's' : ''} since you last looked` : (today ? `<b>${today}</b> instant win${today === 1 ? '' : 's'} today` : `<b>${F.length}</b> instant win${F.length === 1 ? '' : 's'} this week`)}${pend ? ` · ${pend} not revealed yet` : ''}${ch ? ` · ${ch} still choosing` : ''} – tap to see</a>`; }
+function iwTodo(d) { const F = d.iwFeed || [], nw = iwNewN(d), pend = F.filter(x => x.st === 'pending').length, ch = F.filter(x => x.st === 'choosing').length;
+  // shows only for new wins since you last opened Instant winners, or wins still not revealed / still choosing – otherwise it goes away
+  if (!nw && !pend && !ch) return '';
+  const bits = [nw ? `<b>${nw}</b> new instant win${nw > 1 ? 's' : ''}` : '', pend ? `<b>${pend}</b> not revealed yet` : '', ch ? `<b>${ch}</b> still choosing` : ''].filter(Boolean);
+  return `<a class="todo ${nw ? 'iw-new' : ''}" href="#iwwins">⚡ ${bits.join(' · ')} – tap to see</a>`; }
+// ⚡ alert bar across the top of every admin page while there are new / unrevealed / undecided instant wins
+function iwAlertHTML(D) { if (!D) return ''; const F = D.iwFeed || [], nw = iwNewN(D), pend = F.filter(x => x.st === 'pending').length, ch = F.filter(x => x.st === 'choosing').length; if (!nw && !pend && !ch) return '';
+  const bits = [nw ? `<b>${nw} new instant win${nw > 1 ? 's' : ''}!</b>` : '', pend ? `${pend} not revealed yet` : '', ch ? `${ch} still choosing` : ''].filter(Boolean);
+  return `<a class="iw-alert ${nw ? 'hot' : ''}" href="#iwwins"><span class="iwa-ic">⚡</span><span class="iwa-t">${bits.join(' · ')}</span><span class="iwa-go">View ›</span></a>`; }
+// check for new instant wins every 30 seconds – chime + toast when one lands
+let iwLastNew = -1;
+setInterval(async () => { try { if (!document.querySelector('#iwAlert') || document.hidden) return; const D = cache.dash = await api('/api/admin/dashboard'), n = iwNewN(D);
+  if (iwLastNew >= 0 && n > iwLastNew) { toast(`⚡ ${n - iwLastNew} new instant win${n - iwLastNew > 1 ? 's' : ''}!`); try { const A = new (window.AudioContext || window.webkitAudioContext)(), o = A.createOscillator(), g = A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.setValueAtTime(880, A.currentTime); o.frequency.setValueAtTime(1320, A.currentTime + 0.12); g.gain.setValueAtTime(0.08, A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.45); o.start(); o.stop(A.currentTime + 0.5); } catch { } }
+  iwLastNew = n; if (!location.hash.startsWith('#iwwins')) $('#iwAlert').innerHTML = iwAlertHTML(D); } catch { } }, 30e3);
 async function vIwWins() {
-  try { localStorage.setItem('iwSeen', new Date().toISOString()); } catch { }
+  try { localStorage.setItem('iwSeen', new Date().toISOString()); } catch { } iwLastNew = 0; const al = $('#iwAlert'); if (al) al.innerHTML = '';
   const L = await api('/api/admin/instant-winners');
   const ST = { topay: ['💷 To pay out', 'topay'], paid: ['✅ Paid out', 'paid'], auto: ['⚡ Paid automatically', 'auto'], waiting: ['⏳ Not revealed yet', 'wait'], choose: ['🤔 Choosing prize', 'wait'] };
   let f = L.some(x => x.state === 'topay') ? 'topay' : 'all', q = '', cf = '';

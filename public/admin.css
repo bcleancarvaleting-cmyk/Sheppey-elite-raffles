@@ -522,3 +522,13 @@ tr.iw-hot td{background:rgba(255,159,26,.1)}tr.iw-hot td:first-child{box-shadow:
 .iwc-a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px dashed rgba(255,255,255,.12)}.iwc-a span{font-size:12.5px;opacity:.85}.iwc-a .btn{flex:none}
 .iwc.gr.act .iwc-a span{opacity:1;font-weight:700;color:#7dffb0}
 .todo.iw-new{border-color:#ffc400!important;background:rgba(255,196,0,.12)!important;animation:iwNewP 2s ease-in-out infinite}@keyframes iwNewP{50%{box-shadow:0 0 0 3px rgba(255,196,0,.25)}}
+
+/* ⚡ instant wins alert bar */
+.iw-alert{display:flex;align-items:center;gap:10px;margin:10px 16px 0;padding:12px 14px;border-radius:14px;text-decoration:none;color:#1a1000;background:linear-gradient(90deg,#ffd84d,#ffb800);box-shadow:0 6px 22px rgba(255,184,0,.35);font:700 14px Inter,sans-serif}
+.iw-alert .iwa-ic{font-size:22px}.iw-alert .iwa-t{flex:1;line-height:1.3}.iw-alert .iwa-go{flex:none;font-weight:900;padding:6px 12px;border-radius:99px;background:#1a1000;color:#ffd84d}
+.iw-alert:not(.hot){background:rgba(255,184,0,.14);color:var(--text);box-shadow:none;border:1px solid rgba(255,184,0,.5)}.iw-alert:not(.hot) .iwa-go{background:#ffb800;color:#1a1000}
+.iw-alert.hot{animation:iwAl 1.6s ease-in-out infinite}@keyframes iwAl{50%{box-shadow:0 6px 30px rgba(255,184,0,.7),0 0 0 4px rgba(255,216,77,.35)}}
+#iwAlert .iw-alert{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;text-align:left!important}
+#iwAlert .iwa-t{flex:1 1 auto!important;min-width:0;color:inherit!important;text-align:left!important;font-size:14px}
+#iwAlert .iw-alert.hot .iwa-t,#iwAlert .iw-alert.hot .iwa-t b{color:#1a1000!important}
+#iwAlert .iwa-ic,#iwAlert .iwa-go{flex:none!important}
