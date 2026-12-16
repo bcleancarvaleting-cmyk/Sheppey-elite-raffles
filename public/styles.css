@@ -3450,3 +3450,13 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
  .hb-row{margin:6px 0 8px}.btn.hb-go{min-height:54px}.hb-box{padding:7px 0}
 }
 @media(max-width:640px) and (max-height:620px){.hero2{--hbw:78vw}}
+/* option 6: peek carousel on phones – next/previous prizes peek in at the edges, dots under the buttons */
+@media(max-width:640px){
+ .hero2{--hbw:76vw}
+ .hero2 .c-slide[data-off="-1"],.hero2 .c-slide[data-off="1"]{opacity:.5;pointer-events:auto;--s:.9}
+ .hero2 .c-slide[data-off="-1"]{--o:-1.55}.hero2 .c-slide[data-off="1"]{--o:1.55}
+ .hero2 .c-arrow{display:none}
+ .c-info{padding:0 calc((100vw - var(--hbw))/2 - 18px)}
+ .hero2 .c-dots{margin:2px 0 10px;gap:6px}.hero2 .c-dots button{width:7px;height:7px}.hero2 .c-dots button.on{width:22px}
+ .hero2 .carousel{overflow:hidden}
+}
