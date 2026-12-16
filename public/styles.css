@@ -3259,6 +3259,5 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 /* home instant winners: banner leads in, then winners loop slowly (driven from app.js) */
 .iwthin .iwt-js{animation:none!important;will-change:transform}
 .iwthin .iws-row{overflow:hidden}
-.iwthin .iwt-lbl{flex:none;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:99px;font:400 13px "Russo One",Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:#1a1000;background:linear-gradient(90deg,#ffd84d,#ffc400);box-shadow:0 0 16px rgba(255,196,0,.45)}
-.iwthin .iwt-lbl .iws-dot{width:8px;height:8px;flex:none;background:#0b8f3e}
+.iwthin .iwt-lbl{flex:none;align-self:center;height:auto;padding:9px 16px!important;font-size:12.5px!important;border:0}
 .iwthin .iws-row{scroll-snap-type:none!important;overflow:hidden!important}

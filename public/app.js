@@ -389,7 +389,7 @@ function iwThin() {
   const base = Array.from({ length: Math.max(1, Math.ceil(5 / winInstant.length)) }, () => winInstant).flat(), list = [...base, ...base];
   // the "Recent instant winners" banner leads in from the right with the winners following it; once it's gone the winners keep looping slowly
   setTimeout(iwThinGo, 0);
-  return `<div class="iwthin"><div class="iws-row"><div class="iws-track iwt-js"><span class="iwt-lbl"><i class="iws-dot"></i>⚡ Recent instant winners</span>${list.map(card).join('')}</div></div></div>`;
+  return `<div class="iwthin"><div class="iws-row"><div class="iws-track iwt-js"><span class="iwt-lbl ct ty ty-instant">⚡ Recent instant winners</span>${list.map(card).join('')}</div></div></div>`;
 }
 function iwThinGo() {
   const row = document.querySelector('.iwthin .iws-row'), tr = row && row.querySelector('.iwt-js'); if (!tr || tr._go) return;
@@ -397,7 +397,8 @@ function iwThinGo() {
   const SPEED = 38; // pixels per second – slow enough to read each name
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !tr.animate) { tr.querySelector('.iwt-lbl')?.remove(); row.style.overflowX = 'auto'; return; }
   const lbl = tr.querySelector('.iwt-lbl'), gap = parseFloat(getComputedStyle(tr).columnGap || getComputedStyle(tr).gap) || 8, W = row.clientWidth, lw = lbl.offsetWidth + gap;
-  let anim = tr.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-lw}px)` }], { duration: (W + lw) / SPEED * 1000, easing: 'linear', fill: 'forwards' });
+  const X0 = Math.round(W * 0.5); // the banner starts halfway along, already on screen
+  let anim = tr.animate([{ transform: `translateX(${X0}px)` }, { transform: `translateX(${-lw}px)` }], { duration: (X0 + lw) / SPEED * 1000, easing: 'linear', fill: 'forwards' });
   const hold = () => anim && anim.pause(), go = () => anim && anim.play();
   row.addEventListener('pointerenter', hold); row.addEventListener('pointerleave', go); row.addEventListener('touchstart', hold, { passive: true }); row.addEventListener('touchend', go);
   anim.onfinish = () => { if (!tr.isConnected) return; lbl.remove(); // same spot on screen, now loop the winners for ever
