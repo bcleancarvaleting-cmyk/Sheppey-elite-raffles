@@ -2273,7 +2273,10 @@ function legalPage(kind) {
 }
 
 // ---------- router ----------
-async function route() {
+// on phones the chat button would sit over the hero's Enter button, so it waits until you scroll past the hero
+const heroTop = () => { const home = !location.hash || /^#(home)?$/.test(location.hash); document.body.classList.toggle('hero-top', home && scrollY < 260); };
+addEventListener('scroll', heroTop, { passive: true }); addEventListener('hashchange', () => setTimeout(heroTop, 50));
+async function route() { setTimeout(heroTop, 0);
   if (holdActive()) return renderHold();
   closeDrawers(); clearInterval(gameTimer); clearInterval(streamTimer);
   if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
