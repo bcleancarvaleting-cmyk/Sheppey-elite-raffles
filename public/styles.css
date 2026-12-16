@@ -3468,3 +3468,8 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 }
 .btn.hb-go{justify-content:center;gap:14px}.hb-gt{flex-direction:row;align-items:baseline;gap:10px}.hb-gt small{margin:0}
 @media(max-width:640px){.btn.hb-go{min-height:54px}.hb-gt{font-size:15px}.hb-gt small{font-size:12px}}
+@media(max-width:640px){
+ .jp-sec{margin:4px 0 6px;padding:6px 0}.jp-sec .wrap{padding-left:14px;padding-right:14px}
+ .jp-sec .segbox.jp-box{padding:6px;border-radius:18px}
+ .hero2 .c-dots{margin-bottom:4px}
+}

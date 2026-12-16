@@ -429,9 +429,6 @@ function viewHome(scrollTo) {
     <div class="c-dots" id="cDots"></div>
   </div>
 
-  <div class="wrap">
-    <div class="trust-strip" aria-label="Why play with us"><div class="ts-track">${[0, 1, 2].map(() => [['🎡', 'All prizes', 'drawn live'], ['❤️', 'Supporting', 'charities', '#charity'], ['📋', 'Entry lists on', 'every prize'], ['✉️', 'Free entry', 'route']].map(([i, a, b, href]) => `<${href ? `a href="${href}"` : 'span'} class="ts-i"><i>${i}</i>${a} <b>${b}</b></${href ? 'a' : 'span'}>`).join('')).join('')}</div></div>
-  </div>
   ${jpBox(site.jackpot)}
 
   <div class="ticker-band" id="statBand"></div>
@@ -441,7 +438,7 @@ function viewHome(scrollTo) {
     const strip = (id, kind, a, bTxt, sub, list) => list.length ? `<section id="${id}" class="strip-sec mini"><div class="wrap"><div class="strip-head"><h2 class="d strip-title"><span class="chrome">${a}</span> <span class="rb">${bTxt}</span></h2><span class="strip-sub">${sub}</span><span class="strip-nav"><button data-strip="${id}" data-dir="-1" aria-label="Back">‹</button><button data-strip="${id}" data-dir="1" aria-label="More">›</button></span></div><div class="hstrip mini">${list.map(c => miniCard(c, kind)).join('')}</div></div></section>` : '';
     const soon = comps.filter(c => c.status === 'scheduled').sort((a, b) => Date.parse(a.goLiveAt) - Date.parse(b.goLiveAt));
     const gms = comps.filter(c => ['live', 'soldout', 'ended', 'drawing'].includes(c.status) && ((c.gameMode && c.gameMode !== 'standard') || ['marble', 'lms', 'rocket', 'tower', 'bingo'].includes(c.drawMethod)) && !c.auto).sort((a, b) => (a.status !== 'live') - (b.status !== 'live') || b.pct - a.pct);
-    return strip('almost-gone', 'almost', 'ALMOST', 'SOLD OUT 🔥', '75%+ sold', almost) + strip('ending-soon', 'ending', 'ENDING', 'SOON ⏰', 'Closing soonest first', ending) + strip('coming-soon', 'soon', 'COMING', 'SOON 🚀', 'Save them for an alert when they launch', soon) + strip('live-games', 'game', 'LIVE STREAMED', 'GAMES 🎮', 'Played live on stream', gms); })()}
+    return strip('almost-gone', 'almost', 'ALMOST', 'SOLD OUT 🔥', '75%+ sold', almost) + strip('coming-soon', 'soon', 'COMING', 'SOON 🚀', 'Save them for an alert when they launch', soon); })()}
 
   <section id="competitions"><div class="wrap">
     <h2 class="d win-big sec-big shine"><span class="chrome">ALL</span><span class="rb">COMPETITIONS</span></h2>
