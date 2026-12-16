@@ -418,7 +418,7 @@ function viewHome(scrollTo) {
   const heroSlides = live.filter(c => c.status === 'live').sort((a, b) => (b.featured - a.featured) || (b.price * b.totalTickets - a.price * a.totalTickets));
   const featured = comps.find(c => c.featured && c.status === 'live') || live.filter(c => c.type === 'paid').sort((a, b) => b.price * b.totalTickets - a.price * a.totalTickets)[0] || live[0];
   const cats = ['All', ...new Set([...(site.categories || []), ...live.map(c => c.category)].filter(x => live.some(c => c.category === x || (x === 'Free' && c.type === 'free'))))];
-  $('#view').innerHTML = `<div id="autoWins"></div>${iwThin()}<div id="nextLive"></div>
+  $('#view').innerHTML = `<div id="autoWins"></div>${IS_APP ? dgThin() : ''}${iwThin()}<div id="nextLive"></div>
   <div class="hero2">
     <h1 class="d win-big hero-one"><span class="chrome">WIN BIG WITH</span> <span class="rb">SHEPPEY COMPS</span></h1>
     <div class="carousel" id="carousel">
