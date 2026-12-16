@@ -3352,3 +3352,14 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 @media(min-width:900px){.iwthin.lw{height:40px}.lw-i{font-size:13.5px}}
 .win-big.hero-one{white-space:nowrap;font-size:clamp(16px,5.1vw,54px);padding:0 10px;margin-bottom:12px}.win-big.hero-one span{display:inline}
 .hero2:has(.hero-one){padding-top:14px}
+/* compact homepage hero on phones: headline centred between the strip and the prize card, title/price/enter all on first screen */
+@media(max-width:640px){
+ .hero2:has(.hero-one){padding-top:18px}
+ .win-big.hero-one{margin-bottom:-7px}
+ .hero2 .carousel{height:68vw}
+ .hero2 .c-slide{width:58vw}
+ .c-info .c-title{font-size:clamp(18px,5.6vw,28px);margin:4px 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}
+ .c-info .price-c{margin:2px 0 8px}.c-info .price-c>b{font-size:clamp(26px,7vw,34px)}
+ .c-info .pbar{margin-bottom:10px}
+ .c-info .c-draw{margin-top:2px}
+}
