@@ -2831,10 +2831,18 @@ ${name} ${phone || ''} ${town || ''}
         if (b.on && b.notify !== false) pushTo(db, () => true, { title: '🔴 We\'re live!', body: c ? `Live draw: ${c.title} – join the chat now` : 'Live draw starting now – join the chat', url: c ? '/#comp-' + c.id : '/' });
         log(b.on ? 'went live' : 'ended live draw', c ? c.title : ''); return ok(db.live);
       }
+      if (p === '/api/admin/levels/nudge' && M === 'POST') { const key = monthKey(now()), T = tiers(s); let n = 0;
+        for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 100)) { const u = db.users.find(x => x.id === id); if (!u || u.lvNudge === key) continue; const sp = monthSpend(db, u.id, key), nx = T.find(t => t.min > sp); if (!nx) continue;
+          const need = gbp(nx.min - sp), days = Math.ceil((monthStart(nextMonth(key)) - now()) / DAY); u.lvNudge = key; n++;
+          pushTo(db, x => x.userId === u.id, { title: `So close to ${nx.name}! 🥇`, body: `Just ${need} more this month and you'll get ${nx.pct}% cashback on everything you've spent.`, url: '/#account' });
+          if (u.marketing !== false) queueEmail(db, u.email, `You're ${need} away from ${nx.name} 🥇`, 'levels', wrapEmail(db, `Nearly ${nx.name}!`, `<p>Hi ${esc(u.first)}, you've spent <b>${gbp(sp)}</b> with us this month – just <b>${need}</b> more and you'll reach <b>${esc(nx.name)}</b>, with <b>${nx.pct}% cashback</b> on everything you've spent this month.</p><p>${days} day${days > 1 ? 's' : ''} left – good luck!</p>`)); }
+        audit(db, admin, 'levels.nudge', `${n} customers`); return ok({ sent: n }, { dirty: true }); }
       if (p === '/api/admin/levels' && M === 'GET') {
         const key = monthKey(now()), T = tiers(s);
-        const rows = db.users.map(u => { const sp = monthSpend(db, u.id, key), L = levelOf(s, sp); return { id: u.id, name: `${u.first} ${u.last}`, town: u.address.town, spent: sp, level: L ? L.name : null, cashback: L ? Math.floor(sp * L.pct / 100) : 0 }; }).filter(r => r.spent > 0).sort((a, z) => z.spent - a.spent);
-        return ok({ on: !!s.levelsOn, tiers: T, month: monthName(key), rows: rows.slice(0, 100), counts: T.map(t => ({ name: t.name, n: rows.filter(r => r.level === t.name).length })), owed: rows.reduce((a, r) => a + r.cashback, 0), creditOut: db.users.reduce((a, u) => a + (u.credit || 0), 0),
+        const rows = db.users.map(u => { const sp = monthSpend(db, u.id, key), L = levelOf(s, sp), nx = T.find(t => t.min > sp) || null; return { id: u.id, name: `${u.first} ${u.last}`, town: u.address.town, phone: u.phone || '', spent: sp, level: L ? L.name : null, pct: L ? L.pct : 0, cashback: L ? Math.floor(sp * L.pct / 100) : 0, next: nx ? { name: nx.name, min: nx.min, pct: nx.pct, need: nx.min - sp } : null, nudged: u.lvNudge === key }; }).filter(r => r.spent > 0).sort((a, z) => z.spent - a.spent);
+        // close to the next level: at least 60% of the way there (or within £10)
+        const near = rows.filter(r => r.next && (r.spent >= r.next.min * 0.6 || r.next.need <= 1000)).sort((a, z) => a.next.need - z.next.need).slice(0, 50);
+        return ok({ on: !!s.levelsOn, tiers: T, month: monthName(key), near, daysLeft: Math.ceil((monthStart(nextMonth(key)) - now()) / DAY), rows: rows.slice(0, 100), counts: T.map(t => ({ name: t.name, n: rows.filter(r => r.level === t.name).length })), owed: rows.reduce((a, r) => a + r.cashback, 0), creditOut: db.users.reduce((a, u) => a + (u.credit || 0), 0),
           paid: (db.levelPayouts || []).slice(-100).reverse().map(x => ({ ...x, monthName: monthName(x.month), user: userBrief(db, x.userId) })) });
       }
       if (p === '/api/admin/settings' && M === 'GET') { const { dna, cashflows, ...rest } = s; return ok({ ...rest, cashflowsSaved: !!(cashflows && cashflows.secretEnc), cardProvider: cardProvider(s), dnaConfigured: dnaKeysSet(s), dnaFromEnv: !!h.dnaEnv, cardLive: cardLive(s) }); }
