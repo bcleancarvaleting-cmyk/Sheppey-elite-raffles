@@ -3474,3 +3474,4 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
  .hero2 .c-dots{margin-bottom:4px}
 }
 .dg-fb.dg-grp{display:grid;place-items:center;text-decoration:none;background:#fff;color:#1466d8}
+.dg-msg{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.2);text-align:left;font-size:12px;line-height:1.4;color:#dfe6ff;user-select:text;-webkit-user-select:text}.dg-msg span{flex:1;word-break:break-word}.dg-copy{flex:none;border:0;border-radius:8px;padding:5px 9px;background:#fff;color:#1466d8;font:800 11px Inter,sans-serif;cursor:pointer}

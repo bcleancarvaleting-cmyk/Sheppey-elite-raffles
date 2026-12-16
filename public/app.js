@@ -2343,16 +2343,15 @@ async function viewDaily(force) {
       <li>We may change or end the game at any time. Accounts found playing with more than one account lose their prizes.</li></ul><button class="btn" data-close-dlg style="width:100%;margin-top:10px">Got it</button>`); }; }
   if (!st.on) { $('#dgHost').innerHTML = `<div class="dg"><h2 class="dg-h">DAILY FREE GAME</h2><div class="dg-sub" style="margin-top:20px">Closed right now – check back soon!</div></div>`; return; }
   const host = $('#dgHost'); if (!host) return; $('#dgFeed').innerHTML = DailyGame.feedHTML(st.feed);
-  dailyGame = DailyGame.mount(host, { state: st, me, again: () => viewDaily(force),
+  dailyGame = DailyGame.mount(host, { state: st, me, siteName: site.shortName || 'Sheppey Comps', again: () => viewDaily(force),
     login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
     play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); if (r.state && $('#dgFeed')) setTimeout(() => { const f = $('#dgFeed'); if (f) f.innerHTML = DailyGame.feedHTML(r.state.feed); }, 7000); return r; } catch (e) { toast(e.message, true); throw e; } },
-    share: async res => { const url = location.origin + '/daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : res.k === 'ticket' ? ((res.qty || 1) > 1 ? res.qty + ' free tickets' : 'a free ticket') : '';
-      const text = `${what ? '🎉 I just won ' + what + ' on' : '🎁 I just played'} the ${site.siteName || 'Sheppey Elite Raffles'} FREE daily game – ${st.game === 'wheel' ? 'spin the wheel' : 'crack the vault'} and win cash, credit & free tickets every day 👇`;
-      try { navigator.clipboard && navigator.clipboard.writeText(text + '\n' + url); } catch { }
+    share: async res => { const url = location.origin + '/daily', text = DailyGame.shareText(res, st, site.siteName);
+      try { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => { }); } catch { }
       const fb = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, w = window.open(fb, '_blank');
       if (w) { try { w.opener = null; } catch { } } else location.href = fb;
       await api('/api/daily-game/share', {});
-      setTimeout(() => toast(`In Facebook choose “Share to a group” → ${st.groupName}. Your message is copied – just paste it in!`), 300); } });
+      setTimeout(() => toast(`Message copied ✓ In Facebook choose “Share to a group” → ${st.groupName}, then paste it in`), 300); } });
   setTimeout(() => { const g = $('#dgHost'); if (g && innerWidth < 700) { const h = document.documentElement; h.style.scrollBehavior = 'auto'; window.scrollTo(0, g.getBoundingClientRect().top + scrollY - 70); h.style.scrollBehavior = ''; } }, 250);
 }
 function dailyBanner() { const d = site.dailyGame; if (!d) return ''; const played = me && me.dgDay && me.dgDay === new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), w = d.game === 'wheel';

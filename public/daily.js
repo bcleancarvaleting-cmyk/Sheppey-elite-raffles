@@ -79,7 +79,7 @@
   function resultHTML(st, r, o) {
     const won = r.k !== 'none', dbl = r.k === 'credit' ? `double it to ${money(r.amount * 2)}` : `get ${(r.qty || 1) * 2} tickets`;
     return `<div class="dg-res ${won ? "dgw" : "dgl"}">${won ? `<div class="dg-amt ${r.k === 'ticket' ? 'sm' : ''}">${winText(r)}</div><small>${winSub(r)}</small>` : `<div class="dg-amt sm">SO CLOSE</div><small>NOT TODAY – COME BACK TOMORROW FOR ANOTHER FREE GO</small>`}</div>
-      ${st.share ? `<div class="dg-share ${st.played && st.played.shared ? 'done' : ''}"><b>📣 Share to the group · <i>win cash or credit</i></b><small>${st.played && st.played.shared ? '✓ Shared – you’re in tonight’s draw' : 'Everyone who shares goes into tonight’s draw for a cash or credit prize'}</small>${st.played && st.played.shared ? (st.groupUrl ? `<a class="dg-fb dg-grp" href="${esc(st.groupUrl)}" target="_blank" rel="noopener">Open ${esc(st.groupName)} ›</a>` : '') : `<button class="dg-fb" type="button">f&nbsp;&nbsp;SHARE TO THE GROUP</button>`}</div>` : ''}
+      ${st.share ? `<div class="dg-share ${st.played && st.played.shared ? 'done' : ''}"><b>📣 Share to the group · <i>win cash or credit</i></b><small>${st.played && st.played.shared ? '✓ Shared – you’re in tonight’s draw' : 'Everyone who shares goes into tonight’s draw for a cash or credit prize'}</small>${st.played && st.played.shared ? (st.groupUrl ? `<a class="dg-fb dg-grp" href="${esc(st.groupUrl)}" target="_blank" rel="noopener">Open ${esc(st.groupName)} ›</a>` : '') : `<button class="dg-fb" type="button">f&nbsp;&nbsp;SHARE TO THE GROUP</button>`}<div class="dg-msg"><span>${esc(shareText(r, st, o.siteName)).replace(/\n/g, '<br>')}</span><button type="button" class="dg-copy">Copy</button></div></div>` : ''}
       ${st.tester ? `<div class="dg-test">🧪 TEST PLAY – nothing was added to your account</div><button class="dg-btn" type="button" data-dg-again>PLAY AGAIN</button>` : `<a class="dg-btn ghost" href="#home">${o.tomorrow}</a>`}`;
   }
 
@@ -89,7 +89,7 @@
     const gate = !o.me ? `<button class="dg-btn" data-dg-login>LOG IN TO PLAY</button>` : !st.registered ? `<div class="dg-note">Set up your account on the new site to play – tap “Forgot password” on the log in screen.</div>` : '';
     const wireShare = r => { const b = host.querySelector('.dg-fb'); if (!b) return; b.onclick = async () => { b.disabled = true; try { await o.share(r); if (st.played) st.played.shared = true; } catch (e) { b.disabled = false; return; }
       const box = host.querySelector('.dg-share'); box.classList.add('done'); box.querySelector('small').textContent = '✓ Shared – you’re in tonight’s draw'; b.remove(); if (st.groupUrl) box.insertAdjacentHTML('beforeend', `<a class="dg-fb dg-grp" href="${esc(st.groupUrl)}" target="_blank" rel="noopener">Open ${esc(st.groupName)} ›</a>`); }; };
-    const showResult = (r, live) => { const bot = host.querySelector('.dg-bot'); bot.innerHTML = resultHTML(st, r, o); wireShare(r); const ag = bot.querySelector('[data-dg-again]'); if (ag) ag.onclick = () => o.again();
+    const showResult = (r, live) => { const bot = host.querySelector('.dg-bot'); bot.innerHTML = resultHTML(st, r, o); wireShare(r); const cp = bot.querySelector('.dg-copy'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(shareText(r, st, o.siteName)); cp.textContent = 'Copied ✓'; } catch { cp.textContent = 'Press & hold to copy'; } }; const ag = bot.querySelector('[data-dg-again]'); if (ag) ag.onclick = () => o.again();
       if (live) { const sb = host.querySelector('.dg-sub'); if (sb) sb.textContent = r.k === 'none' ? 'So close – the last number slipped' : st.game === 'vault' ? 'You cracked the combination!' : 'The wheel has spoken!';
         setTimeout(() => { const b = bot.getBoundingClientRect(), over = b.bottom - (innerHeight - (innerWidth < 700 ? 120 : 20)); if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' }); }, 300); } if (r.k !== 'none') { host.querySelector('.dg').classList.add('won'); host.querySelector('.dg-h').textContent = st.game === 'vault' ? 'VAULT OPEN' : r.k === 'ticket' ? ((r.qty || 1) > 1 ? 'FREE TICKETS' : 'FREE TICKET') : 'WINNER'; } };
 
@@ -153,5 +153,8 @@
   }
   const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 6e4)); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
   const feedHTML = L => !L || !L.length ? '' : `<div class="dg-feed"><h3><i></i>RECENT PLAYERS</h3>${L.map(x => `<div class="dgf ${x.prize ? 'won' : ''}"><span class="dgf-n"><b>${esc(x.name)}</b>${x.town ? `, ${esc(x.town)}` : ''}</span><span class="dgf-p">${x.prize ? '🏆 ' + esc(x.prize) : '<em>no prize this time</em>'}</span><small>${ago(x.at)}</small></div>`).join('')}</div>`;
-  window.DailyGame = { mount, money, feedHTML };
+  // the ready-made post text people paste into the group (Facebook doesn't let websites fill it in for them)
+  const shareText = (r, st, name) => { const g = (st && st.game) === 'wheel' ? 'spun the wheel' : 'cracked the vault', w = r && r.k !== 'none' ? ` and won ${winText(r).toLowerCase().replace('1 free ticket', 'a free ticket')}${r.k === 'credit' ? ' credit' : ''} 🎉` : '';
+    return `I played the free daily game on ${name || 'Sheppey Comps'} today – ${g}${w}! It's free to play every day, give it a go 👇\n${location.origin}/daily`; };
+  window.DailyGame = { mount, money, feedHTML, shareText };
 })();
