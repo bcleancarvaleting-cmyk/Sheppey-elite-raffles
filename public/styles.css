@@ -3488,3 +3488,4 @@ html.is-app .topstrip.dgon{display:none}
 .sc-p canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;transition:opacity .4s}.sc-p.done canvas{opacity:0;pointer-events:none}
 .sc-p.win{box-shadow:0 0 0 2px #fff6c9,0 0 22px rgba(255,210,74,.9)}.sc-p.locked canvas{pointer-events:none}
 .dg-chest{cursor:pointer}
+@media(max-width:640px){.hero2 .c-dots:has(.c-count){display:none}.hero2{padding-bottom:4px}.hb-row{margin-bottom:6px}}
