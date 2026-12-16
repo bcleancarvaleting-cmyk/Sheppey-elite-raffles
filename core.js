@@ -31,7 +31,7 @@
     strikesOn: true, strikeLimit: 5, strikeBanDays: 7, strikeExpiryDays: 90, // unpaid-order strikes
     minSpend: 0, // minimum paid spend per order in pence (0 = off); the basket upsells tickets to reach it
     quickAddTarget: 750, // quick add starts at about this much per prize (pence)
-    birthdayOn: false, birthdayCredit: 100, remindersOn: true, uniquePence: false,
+    birthdayOn: false, birthdayCredit: 100, winbackOn: false, winbackDays: 21, winbackCredit: 100, badLuckOn: false, badLuckSpend: 2000, badLuckCredit: 100, remindersOn: true, uniquePence: false,
     facebookGroupName: 'Sheppey Raffle Group',
     categories: ['Cash', 'Watches', 'Tech', 'Sweets & Treats', 'Free'],
     termsFull: "## About these terms\nThese terms apply to every competition run by Sheppey Elite Raffles (\"we\", \"us\") on this website. By entering, you agree to them. Please read them carefully.\n\n## Who can enter\nYou must be 18 or over and live in the UK. Some competitions are open only to residents of Kent; this is checked against the town on your account. Our staff and their households may not enter. We may ask for proof of age, identity and address before awarding a prize.\n\n## How to enter\nYou can enter online by buying tickets, or for free using our postal route (below). Each ticket gets a number. Paid tickets are reserved when you check out and show as Pending until we have received your bank transfer. Once we have matched your payment to your reference, your tickets are Confirmed. Reservations not paid in time are released.\n\n## Free postal entry\nNo purchase is necessary. For a free entry, send an unenclosed postcard with your full name, address, town, phone number, email address and the competition name to the postal address shown on our website. One entry per postcard. Postal entries must arrive before the competition sells out or closes, and are treated in exactly the same way as online entries.\n\n## Limits\nEach competition shows the maximum number of entries per person. Entries over the limit, and entries made using more than one account, are void. One account per person; accounts are linked to a single email address and mobile number.\n\n## The draw\nEach competition is drawn once every ticket has been confirmed, or on its end date if it has one. Only confirmed tickets are included. Draws are made live using our random wheel (free competitions) or a number from Google's random number generator (paid competitions). Where a competition has several prizes, they are drawn in the order shown, with the top prize drawn last. If a draw is made in error (for example, a number is entered incorrectly), we may void that result and draw again; this is recorded.\n\n## Winners and prizes\nWinners are contacted by email and phone, and shown on our website with their first name, surname initial or full name and town. Prizes are as described. Where a cash alternative is shown, the winner may choose it instead. If we cannot contact a winner within 14 days, we may redraw the prize. Prizes are not transferable.\n\n## Public entry lists\nTo keep our draws transparent, every competition shows a public list of ticket numbers with each entrant's name and town. By entering, you agree to this.\n\n## Charity donations\nWhere a competition shows a charity donation, we will make that donation once the competition has sold out (or closed), and publish it on our Charity page.\n\n## Changes and cancellation\nWe may change or cancel a competition if something outside our control prevents it running fairly. If a paid competition is cancelled, we will refund confirmed entries.\n\n## Contact\nQuestions about these terms: please use the contact email shown on our website.",
@@ -258,6 +258,7 @@
       if (db.settings.holdOn && db.settings.holdAuto && db.settings.holdAt && Date.parse(db.settings.holdAt) <= now() && openSite(db, 'countdown')) dirty = true;
       if (settleWins(db)) dirty = true; // pay live-game / reveal wins once their animation has finished
       if (nudges(db)) dirty = true;
+      try { if (loyalty(db)) dirty = true; } catch (e) { console.error('loyalty', e.message); }
       for (const c of db.comps) if (c.status === 'scheduled' && c.goLiveAt && Date.parse(c.goLiveAt) <= now()) { c.status = 'live'; c.createdAt = iso(now()); dirty = true; refreshComp(db, c);
         for (const u of db.users) if ((u.favs || []).includes(c.id)) pushTo(db, x => x.userId === u.id, { title: '❤️ It’s live!', body: `${c.title} has just launched – get your tickets.`, url: '/#comp-' + c.id });
         if (c.launchPush) pushTo(db, () => true, { title: '🚀 New competition live!', body: `${c.title} – ${c.type === 'free' ? 'FREE to enter' : gbp(c.price) + ' a ticket'}. Get in early!`, url: '/#comp-' + c.id }); }
@@ -2939,6 +2940,8 @@ ${name} ${phone || ''} ${town || ''}
         if ('quickAddTarget' in b) s.quickAddTarget = Math.max(100, Math.min(10000, int(b.quickAddTarget) || 750)); if ('bankDiscount' in b) s.bankDiscount = Math.max(0, Math.min(20, Math.round((Number(b.bankDiscount) || 0) * 100) / 100)); if ('uniquePence' in b) s.uniquePence = !!b.uniquePence;
         if ('birthdayOn' in b) s.birthdayOn = !!b.birthdayOn; if ('remindersOn' in b) s.remindersOn = !!b.remindersOn;
         if ('birthdayCredit' in b) s.birthdayCredit = Math.max(0, Math.min(2000, int(b.birthdayCredit) || 0));
+        if ('winbackOn' in b) { if (b.winbackOn && !s.winbackOn) s.winbackFrom = iso(now()); s.winbackOn = !!b.winbackOn; } if ('winbackDays' in b) s.winbackDays = Math.max(7, Math.min(365, int(b.winbackDays) || 21)); if ('winbackCredit' in b) s.winbackCredit = Math.max(0, Math.min(2000, int(b.winbackCredit) || 0));
+        if ('badLuckOn' in b) { if (b.badLuckOn && !s.badLuckOn) s.badLuckFrom = iso(now()); s.badLuckOn = !!b.badLuckOn; } if ('badLuckSpend' in b) s.badLuckSpend = Math.max(100, Math.min(100000, int(b.badLuckSpend) || 2000)); if ('badLuckCredit' in b) s.badLuckCredit = Math.max(0, Math.min(2000, int(b.badLuckCredit) || 0));
         if ('levelsOn' in b) { s.levelsOn = !!b.levelsOn; if (s.levelsOn && !s.levelsFrom) s.levelsFrom = iso(now()); }
         if (Array.isArray(b.levels)) s.levels = b.levels.slice(0, 6).map(x => ({ name: str(x.name, 20) || 'Level', min: Math.max(0, Math.min(10000000, int(x.min) || 0)), pct: Math.max(0, Math.min(20, Number(x.pct) || 0)) })).filter(x => x.min > 0 && x.pct > 0);
         if ('refRewardMin' in b) s.refRewardMin = Math.max(0, Math.min(100000, int(b.refRewardMin) || 0));
@@ -3163,6 +3166,27 @@ ${name} ${phone || ''} ${town || ''}
       });
     }
     // ---------- reminders, favourites alerts, birthdays ----------
+    // ---------- loyalty: win-back credit for lapsed customers, bad-luck bonus (checked every 10 minutes) ----------
+    function loyalty(db) { const s = db.settings, t = now(); if (!s.winbackOn && !s.badLuckOn) return false; if (db.loyaltyAt && t - db.loyaltyAt < 10 * 60e3) return false; db.loyaltyAt = t; let d = false;
+      const buys = new Map(), lastBuy = new Map(); for (const o of db.orders) { if (o.status !== 'confirmed' || !o.userId) continue; const at = Date.parse(o.confirmedAt || o.createdAt), m = orderIn(o);
+        if (!lastBuy.has(o.userId) || at > lastBuy.get(o.userId)) lastBuy.set(o.userId, at); if (m && m.v > 0) { const L = buys.get(o.userId) || []; L.push([at, m.v]); buys.set(o.userId, L); } }
+      const lastWin = new Map(), win = (uid, iso) => { const at = Date.parse(iso); if (uid && at && !(lastWin.get(uid) >= at)) lastWin.set(uid, at); };
+      for (const c of db.comps) { for (const w of c.winners || []) win(w.userId, w.at); for (const x of c.iwTickets || []) if (x.won) win(x.won.userId, x.won.at); }
+      const hasPush = uid => db.pushSubs.some(x => x.userId === uid);
+      for (const u of db.users) { if (!u.pass || u.blocked || (u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > t)) continue;
+        // win-back: bought before, nothing for X days → credit once per lapse
+        const lb = lastBuy.get(u.id), amt = s.winbackCredit || 0;
+        if (s.winbackOn && amt > 0 && lb && t - lb >= (s.winbackDays || 21) * DAY && !(u.winbackAt && Date.parse(u.winbackAt) > lb) && Date.parse(s.winbackFrom || 0) <= t) {
+          u.winbackAt = iso(t); d = true; addCredit(u, amt, 'winback', 'We’ve missed you – free credit from Sheppey Elite 💙');
+          pushTo(db, x => x.userId === u.id, { title: `We’ve missed you ${u.first}! 💙`, body: `We’ve added ${gbp(amt)} free credit to your account – see what’s live now.`, url: '/#competitions' });
+          if (!hasPush(u.id) || u.marketing) queueEmail(db, u.email, `🎁 ${gbp(amt)} on us, ${u.first}`, 'winback', wrapEmail(db, 'We’ve missed you! 💙', `<p>Hi ${esc(u.first)}, it’s been a little while – so we’ve added <b>${gbp(amt)} free credit</b> to your account to spend on any competition.</p><p>There are new prizes and instant wins live right now. Good luck!</p>`)); }
+        // bad-luck bonus: spent £X of real money since their last win (or last bonus) without winning anything
+        const need = s.badLuckSpend || 0, give = s.badLuckCredit || 0; if (!s.badLuckOn || need <= 0 || give <= 0) continue;
+        const from = Math.max(Date.parse(s.badLuckFrom || 0) || 0, lastWin.get(u.id) || 0, u.badLuckAt ? Date.parse(u.badLuckAt) : 0), spent = (buys.get(u.id) || []).reduce((a, [at, v]) => a + (at > from ? v : 0), 0);
+        if (spent >= need) { u.badLuckAt = iso(t); d = true; addCredit(u, give, 'badluck', 'Bad luck bonus – here’s some credit on us 🍀');
+          pushTo(db, x => x.userId === u.id, { title: '🍀 Unlucky – here’s a bonus!', body: `No win yet? We’ve added ${gbp(give)} credit to your account. Good luck next time!`, url: '/#account-withdraw' });
+          if (!hasPush(u.id)) queueEmail(db, u.email, `🍀 A bad luck bonus for you, ${u.first}`, 'badluck', wrapEmail(db, 'Unlucky this time 🍀', `<p>Hi ${esc(u.first)}, you haven’t had a win lately, so we’ve added <b>${gbp(give)} credit</b> to your account as a thank-you for playing.</p><p>Fingers crossed for next time!</p>`)); } }
+      return d; }
     function nudges(db) {
       const s = db.settings, t = now(); let d = false; if (s.remindersOn === false) return false;
       const hasPush = uid => db.pushSubs.some(x => x.userId === uid);
