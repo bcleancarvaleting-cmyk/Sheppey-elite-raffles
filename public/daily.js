@@ -24,8 +24,8 @@
 <radialGradient id="dgRuby" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3bd"/><stop offset=".4" stop-color="#e8102e"/><stop offset="1" stop-color="#5a0010"/></radialGradient>
 <filter id="dgSh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".8"/></filter></defs>`;
   const money = p => p < 100 ? p + 'p' : '£' + (p / 100).toFixed(p % 100 ? 2 : 0);
-  const winText = r => r.k === 'credit' ? money(r.amount) : r.k === 'ticket' ? '1 FREE TICKET' : '';
-  const winSub = r => r.test ? 'TEST WIN – NOTHING ADDED' : r.k === 'credit' ? 'CREDIT ADDED TO YOUR ACCOUNT' : r.k === 'ticket' ? `${esc(r.title || '')} · TICKET #${r.ticket}` : '';
+  const winText = r => r.k === 'credit' ? money(r.amount) : r.k === 'ticket' ? ((r.qty || 1) > 1 ? `${r.qty} FREE TICKETS` : '1 FREE TICKET') : '';
+  const winSub = r => r.test ? 'TEST WIN – NOTHING ADDED' : r.k === 'credit' ? 'CREDIT ADDED TO YOUR ACCOUNT' : r.k === 'ticket' ? `${esc(r.title || '')} · ${(r.qty || 1) > 1 ? 'TICKETS FROM' : 'TICKET'} #${r.ticket}` : '';
 
   // ---------- The Vault ----------
   function vaultSVG(svg) {
@@ -77,7 +77,7 @@
   const potHTML = () => '';
 
   function resultHTML(st, r, o) {
-    const won = r.k !== 'none', dbl = r.k === 'credit' ? `double it to ${money(r.amount * 2)}` : 'get 2 tickets';
+    const won = r.k !== 'none', dbl = r.k === 'credit' ? `double it to ${money(r.amount * 2)}` : `get ${(r.qty || 1) * 2} tickets`;
     return `<div class="dg-res ${won ? "dgw" : "dgl"}">${won ? `<div class="dg-amt ${r.k === 'ticket' ? 'sm' : ''}">${winText(r)}</div><small>${winSub(r)}</small>` : `<div class="dg-amt sm">SO CLOSE</div><small>NOT TODAY – COME BACK TOMORROW FOR ANOTHER FREE GO</small>`}</div>
       ${won && st.share ? `<div class="dg-share ${st.played && st.played.shared ? 'done' : ''}"><b>Share to the group · <i>${dbl}</i></b><small>${st.played && st.played.shared ? '✓ Shared – you’re in tonight’s draw to double it' : 'One person who shares is doubled every night'}</small>${st.played && st.played.shared ? '' : `<button class="dg-fb" type="button">f&nbsp;&nbsp;SHARE TO THE GROUP</button>`}</div>` : ''}
       ${st.tester ? `<div class="dg-test">🧪 TEST PLAY – nothing was added to your account</div><button class="dg-btn" type="button" data-dg-again>PLAY AGAIN</button>` : `<a class="dg-btn ghost" href="#home">${o.tomorrow}</a>`}`;
@@ -91,7 +91,7 @@
       const box = host.querySelector('.dg-share'); box.classList.add('done'); box.querySelector('small').textContent = '✓ Shared – you’re in tonight’s draw to double it'; b.remove(); }; };
     const showResult = (r, live) => { const bot = host.querySelector('.dg-bot'); bot.innerHTML = resultHTML(st, r, o); wireShare(); const ag = bot.querySelector('[data-dg-again]'); if (ag) ag.onclick = () => o.again();
       if (live) { const sb = host.querySelector('.dg-sub'); if (sb) sb.textContent = r.k === 'none' ? 'So close – the last number slipped' : st.game === 'vault' ? 'You cracked the combination!' : 'The wheel has spoken!';
-        setTimeout(() => { const b = bot.getBoundingClientRect(), over = b.bottom - (innerHeight - (innerWidth < 700 ? 120 : 20)); if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' }); }, 300); } if (r.k !== 'none') { host.querySelector('.dg').classList.add('won'); host.querySelector('.dg-h').textContent = st.game === 'vault' ? 'VAULT OPEN' : r.k === 'ticket' ? 'FREE TICKET' : 'WINNER'; } };
+        setTimeout(() => { const b = bot.getBoundingClientRect(), over = b.bottom - (innerHeight - (innerWidth < 700 ? 120 : 20)); if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' }); }, 300); } if (r.k !== 'none') { host.querySelector('.dg').classList.add('won'); host.querySelector('.dg-h').textContent = st.game === 'vault' ? 'VAULT OPEN' : r.k === 'ticket' ? ((r.qty || 1) > 1 ? 'FREE TICKETS' : 'FREE TICKET') : 'WINNER'; } };
 
     if (st.game === 'vault') {
       host.innerHTML = shell(st, 'THE VAULT', st.played ? (st.played.res.k !== 'none' ? 'You cracked it today' : 'Locked tight today') : 'Tap LOCK IN to stop the dial on each number',

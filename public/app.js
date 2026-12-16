@@ -2325,7 +2325,7 @@ async function viewDaily(force) {
     $('[data-dg-rules]').onclick = e => { e.preventDefault(); openDlg(`<h2 class="d">Daily free game – rules</h2><ul class="dg-rules">
       <li>Free to play – no purchase needed to play. One go per day (UK time) per registered customer.</li>
       ${st.rule ? `<li>Prizes are for active players: to win a prize you must have spent at least ${money(st.rule.spend)} on paid competitions in the ${st.rule.days} days before you play. Anyone else can still play for fun.</li>` : ''}
-      <li>Prizes are picked at random when you play, from a daily prize pot of up to ${money(st.pot.max)}. When the day’s pot is used up, results are “try again tomorrow”.</li>
+      <li>Prizes are picked at random when you play, from a daily prize pot of up to ${money(st.pot.max)} (credit and free tickets, valued at the ticket price). When the day’s pot is used up, results are “try again tomorrow”.</li>
       <li>Credit prizes are added to your account straight away and can be spent on any competition. Credit can’t be withdrawn as cash.</li>
       <li>Free ticket prizes go into the competition shown.</li>
       ${st.share ? '<li>Share to double: if you win and tap Share, you go into that night’s draw – one sharer each night has their win doubled.</li>' : ''}
@@ -2336,7 +2336,7 @@ async function viewDaily(force) {
     login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
     play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); return r; } catch (e) { toast(e.message, true); throw e; } },
     share: async res => { await api('/api/daily-game/share', {});
-      const url = location.origin + '/#daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : 'a free ticket', text = `I just won ${what} on the ${site.siteName || 'Sheppey Elite Raffles'} daily free game 🎁 Free to play every day 👇`;
+      const url = location.origin + '/#daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : (res.qty || 1) > 1 ? res.qty + ' free tickets' : 'a free ticket', text = `I just won ${what} on the ${site.siteName || 'Sheppey Elite Raffles'} daily free game 🎁 Free to play every day 👇`;
       if (navigator.share) { try { await navigator.share({ title: 'Daily free game', text, url }); } catch { } }
       else window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`, '_blank', 'noopener,width=600,height=560');
       if (st.groupUrl) setTimeout(() => toast(`Now post it in ${st.groupName} to be in tonight’s double-up draw!`), 400); } });

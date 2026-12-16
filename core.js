@@ -2959,7 +2959,7 @@ ${name} ${phone || ''} ${town || ''}
         if ('birthdayCredit' in b) s.birthdayCredit = Math.max(0, Math.min(2000, int(b.birthdayCredit) || 0));
         if ('dgOn' in b) s.dgOn = !!b.dgOn; if ('dgGame' in b) s.dgGame = ['vault', 'wheel', 'alternate'].includes(b.dgGame) ? b.dgGame : 'vault'; if ('dgShare' in b) s.dgShare = !!b.dgShare;
         if ('dgTesters' in b) s.dgTesters = str(b.dgTesters, 500); if ('dgMinSpend' in b) s.dgMinSpend = Math.max(0, Math.min(100000, int(b.dgMinSpend) || 0)); if ('dgSpendDays' in b) s.dgSpendDays = Math.max(1, Math.min(90, int(b.dgSpendDays) || 7)); if ('dgMax' in b) s.dgMax = Math.max(0, Math.min(100000, int(b.dgMax) || 0)); if ('dgMaxTickets' in b) s.dgMaxTickets = Math.max(0, Math.min(1000, int(b.dgMaxTickets) || 0));
-        if (Array.isArray(b.dgPrizes)) s.dgPrizes = b.dgPrizes.slice(0, 10).map(x => ({ k: ['credit', 'ticket', 'none'].includes(x.k) ? x.k : 'none', amount: x.k === 'credit' ? Math.max(1, Math.min(10000, int(x.amount) || 0)) : undefined, compId: x.k === 'ticket' ? str(x.compId, 20) : undefined, w: Math.max(0, Math.min(1000, Number(x.w) || 0)) })).filter(x => x.w > 0);
+        if (Array.isArray(b.dgPrizes)) s.dgPrizes = b.dgPrizes.slice(0, 10).map(x => ({ k: ['credit', 'ticket', 'none'].includes(x.k) ? x.k : 'none', amount: x.k === 'credit' ? Math.max(1, Math.min(10000, int(x.amount) || 0)) : undefined, compId: x.k === 'ticket' ? str(x.compId, 20) : undefined, qty: x.k === 'ticket' ? Math.max(1, Math.min(1000, int(x.qty) || 1)) : undefined, w: Math.max(0, Math.min(1000, Number(x.w) || 0)) })).filter(x => x.w > 0);
         if ('winbackOn' in b) { if (b.winbackOn && !s.winbackOn) s.winbackFrom = iso(now()); s.winbackOn = !!b.winbackOn; } if ('winbackDays' in b) s.winbackDays = Math.max(7, Math.min(365, int(b.winbackDays) || 21)); if ('winbackCredit' in b) s.winbackCredit = Math.max(0, Math.min(2000, int(b.winbackCredit) || 0));
         if ('badLuckOn' in b) { if (b.badLuckOn && !s.badLuckOn) s.badLuckFrom = iso(now()); s.badLuckOn = !!b.badLuckOn; } if ('badLuckSpend' in b) s.badLuckSpend = Math.max(100, Math.min(100000, int(b.badLuckSpend) || 2000)); if ('badLuckCredit' in b) s.badLuckCredit = Math.max(0, Math.min(2000, int(b.badLuckCredit) || 0));
         if ('levelsOn' in b) { s.levelsOn = !!b.levelsOn; if (s.levelsOn && !s.levelsFrom) s.levelsFrom = iso(now()); }
@@ -3210,7 +3210,7 @@ ${name} ${phone || ''} ${town || ''}
     // ---------- 🎁 daily free game (The Vault / Grand Wheel) – result picked on the server, capped by a daily £ pot ----------
     const dgDayNo = t => Math.floor(Date.parse(ukDay(t) + 'T12:00:00Z') / DAY);
     const dgGameOf = (s, t) => s.dgGame === 'alternate' ? (dgDayNo(t) % 2 ? 'wheel' : 'vault') : s.dgGame === 'wheel' ? 'wheel' : 'vault';
-    const dgLabel = (db, P) => P.k === 'credit' ? (P.amount < 100 ? P.amount + 'p' : gbp(P.amount).replace('.00', '')) : P.k === 'ticket' ? 'FREE\nTICKET' : 'TRY\nAGAIN';
+    const dgLabel = (db, P) => P.k === 'credit' ? (P.amount < 100 ? P.amount + 'p' : gbp(P.amount).replace('.00', '')) : P.k === 'ticket' ? ((P.qty || 1) > 1 ? `${P.qty}\nTICKETS` : 'FREE\nTICKET') : 'TRY\nAGAIN';
     function dgPrizes(db) { return (db.settings.dgPrizes || []).filter(P => P.w > 0 && (P.k !== 'ticket' || db.comps.some(c => c.id === P.compId && c.status === 'live'))); }
     function dgSegs(db) { // wheel segments: each prize gets slots by its chance (2–4), then shuffled in a fixed order so the wheel looks the same all day
       const P = dgPrizes(db); if (!P.length) return []; const tot = P.reduce((a, x) => a + x.w, 0), out = [];
@@ -3220,9 +3220,10 @@ ${name} ${phone || ''} ${town || ''}
       for (let i = 1; i < out.length; i++) if (out[i] === out[i - 1]) { const j = out.findIndex((v, k) => k > i && v !== out[i] && v !== out[i - 1]); if (j > 0) [out[i], out[j]] = [out[j], out[i]]; }
       return out.map(i => { const x = i >= 0 ? P[i] : { k: 'none' }; return { i, k: x.k, label: dgLabel(db, x), big: x.k === 'credit' && x.amount === Math.max(...P.filter(y => y.k === 'credit').map(y => y.amount)) }; }); }
     function dgDay(db, day) { db.dg = db.dg || {}; return db.dg[day] = db.dg[day] || { paid: 0, tickets: 0, plays: 0, wins: [], shares: [] }; }
-    function dgGiveTicket(db, u, compId, why) { const tc = db.comps.find(x => x.id === compId && x.status === 'live'); if (!tc) return null; const av = stats(db, tc).available; if (av === 0) return null;
-      const tickets = allocate(db, tc, 1); const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'prize', status: 'confirmed', total: 0, createdAt: iso(now()), confirmedAt: iso(now()), confirmedBy: why, items: [{ compId: tc.id, title: tc.title, qty: 1, unit: 0, amount: 0, tickets }] };
-      db.orders.push(o); refreshComp(db, tc); return { title: tc.title, ticket: tickets[0] }; }
+    const dgTicketValue = (db, P) => { const tc = db.comps.find(x => x.id === P.compId); return (P.qty || 1) * (tc ? tc.price || 0 : 0); };
+    function dgGiveTicket(db, u, compId, why, want = 1) { const tc = db.comps.find(x => x.id === compId && x.status === 'live'); if (!tc) return null; const av = stats(db, tc).available, qty = av === null ? want : Math.min(want, av); if (!qty) return null;
+      const tickets = allocate(db, tc, qty); const o = { id: newId(), ref: newRef(db), userId: u.id, source: 'prize', status: 'confirmed', total: 0, createdAt: iso(now()), confirmedAt: iso(now()), confirmedBy: why, items: [{ compId: tc.id, title: tc.title, qty, unit: 0, amount: 0, tickets }] };
+      db.orders.push(o); refreshComp(db, tc); return { title: tc.title, ticket: tickets[0], qty, value: qty * (tc.price || 0) }; }
     const dgTester = (db, u) => !!(u && u.pass && String(db.settings.dgTesters || '').toLowerCase().split(/[\s,;]+/).filter(Boolean).includes(String(u.email).toLowerCase()));
     function dgState(db, u, force) { const s = db.settings, t = now(), day = ukDay(t), tester = dgTester(db, u), game = tester && ['vault', 'wheel'].includes(force) ? force : dgGameOf(s, t), D = (db.dg || {})[day] || { paid: 0, tickets: 0 }, mine = !tester && u && u.dg && u.dg.day === day ? u.dg : null;
       return { on: !!s.dgOn || tester, tester, rule: s.dgMinSpend > 0 ? { spend: s.dgMinSpend, days: s.dgSpendDays || 7 } : null, game, tomorrow: dgGameOf(s, t + DAY), day, segs: dgSegs(db), pot: { max: s.dgMax || 0, left: Math.max(0, (s.dgMax || 0) - D.paid) }, played: mine, share: !!s.dgShare, groupName: s.facebookGroupName || 'our Facebook group', groupUrl: s.facebookUrl || '', registered: !!(u && u.pass) }; }
@@ -3232,11 +3233,11 @@ ${name} ${phone || ''} ${town || ''}
       // prizes only for players who've spent the minimum (real money) recently – shown in the game's rules
       const need = s.dgMinSpend || 0, since = t - (s.dgSpendDays || 7) * DAY;
       if (need > 0 && !test) { let spent = 0; for (const o of db.orders) { if (o.userId !== u.id || o.status !== 'confirmed' || Date.parse(o.confirmedAt || o.createdAt) < since) continue; const m = orderIn(o); if (m) spent += m.v; } if (spent < need) pick = { k: 'none' }; }
-      if (test) { if (pick.k === 'credit') res = { k: 'credit', amount: pick.amount }; else if (pick.k === 'ticket') { const tc = db.comps.find(c => c.id === pick.compId); res = { k: 'ticket', compId: pick.compId, title: tc ? tc.title : '', ticket: 'TEST' }; } }
+      if (test) { if (pick.k === 'credit') res = { k: 'credit', amount: pick.amount }; else if (pick.k === 'ticket') { const tc = db.comps.find(c => c.id === pick.compId); res = { k: 'ticket', compId: pick.compId, title: tc ? tc.title : '', ticket: 'TEST', qty: pick.qty || 1 }; } }
       else if (pick.k === 'credit' && pick.amount > 0 && D.paid + pick.amount <= (s.dgMax || 0)) { addCredit(u, pick.amount, 'daily', `🎁 Daily free game – ${gbp(pick.amount)} credit`); D.paid += pick.amount; res = { k: 'credit', amount: pick.amount }; }
-      else if (pick.k === 'ticket' && D.tickets < (s.dgMaxTickets ?? 10)) { const g = dgGiveTicket(db, u, pick.compId, 'Daily free game'); if (g) { D.tickets++; res = { k: 'ticket', compId: pick.compId, title: g.title, ticket: g.ticket }; } }
-      res.label = res.k === 'none' ? 'TRY\nAGAIN' : dgLabel(db, res.k === 'credit' ? res : { k: 'ticket' });
-      const segs = dgSegs(db), idx = segs.map((x, i) => [x, i]).filter(([x]) => x.k === res.k && (res.k !== 'credit' || x.label === res.label)).map(([, i]) => i);
+      else if (pick.k === 'ticket' && D.paid + dgTicketValue(db, pick) <= (s.dgMax || 0)) { const g = dgGiveTicket(db, u, pick.compId, 'Daily free game', pick.qty || 1); if (g) { D.tickets += g.qty; D.paid += g.value; res = { k: 'ticket', compId: pick.compId, title: g.title, ticket: g.ticket, qty: g.qty, value: g.value }; } }
+      res.label = res.k === 'none' ? 'TRY\nAGAIN' : dgLabel(db, res);
+      const segs = dgSegs(db), idx = segs.map((x, i) => [x, i]).filter(([x]) => x.k === res.k && x.label === res.label).map(([, i]) => i);
       res.seg = idx.length ? idx[Math.floor(Math.random() * idx.length)] : segs.findIndex(x => x.k === 'none');
       if (test) { res.test = true; return res; }
       D.plays++; if (res.k !== 'none') D.wins.push({ userId: u.id, name: fullName(u), res, at: iso(t) });
@@ -3244,10 +3245,10 @@ ${name} ${phone || ''} ${town || ''}
     function dgNightly(db) { const s = db.settings, today = ukDay(now()); if (!db.dg) return false; let d = false;
       for (const [day, D] of Object.entries(db.dg)) { if (day >= today) continue;
         if (!D.done) { D.done = true; d = true; if (s.dgShare) { const sharers = new Set(D.shares), left = Math.max(0, (s.dgMax || 0) - D.paid);
-            const C = D.wins.filter(w => sharers.has(w.userId) && (w.res.k === 'ticket' || (w.res.k === 'credit' && w.res.amount <= left)));
+            const C = D.wins.filter(w => sharers.has(w.userId) && ((w.res.k === 'ticket' && (w.res.value || 0) <= left) || (w.res.k === 'credit' && w.res.amount <= left)));
             const w = C[Math.floor(Math.random() * C.length)], u = w && db.users.find(x => x.id === w.userId);
             if (u) { let what = ''; if (w.res.k === 'credit') { addCredit(u, w.res.amount, 'daily', `🎁 Daily game – shared and DOUBLED (+${gbp(w.res.amount)})`); D.paid += w.res.amount; what = `another ${gbp(w.res.amount)} credit`; }
-              else { const g = dgGiveTicket(db, u, w.res.compId, 'Daily free game – doubled'); what = g ? `another free ticket in ${g.title}` : ''; }
+              else { const g = dgGiveTicket(db, u, w.res.compId, 'Daily free game – doubled', w.res.qty || 1); if (g) { D.paid += g.value; D.tickets += g.qty; } what = g ? `another ${g.qty > 1 ? g.qty + ' free tickets' : 'free ticket'} in ${g.title}` : ''; }
               if (what) { D.doubled = { userId: u.id, name: fullName(u), what };
                 pushTo(db, x => x.userId === u.id, { title: '🎉 Your daily win was DOUBLED!', body: `Thanks for sharing – we’ve added ${what} to your account.`, url: '/#account' });
                 queueEmail(db, u.email, '🎉 Your daily win was doubled!', 'daily', wrapEmail(db, 'Doubled! 🎉', `<p>Hi ${esc(u.first)}, thanks for sharing your daily game win – you were picked, so we’ve added <b>${esc(what)}</b> to your account.</p><p>Come back today for another free go!</p>`)); } } } }
