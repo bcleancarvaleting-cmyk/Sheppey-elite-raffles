@@ -385,7 +385,8 @@ function renderTopStrip() {
 }
 function iwThin() {
   if (!winInstant.length) return '';
-  const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</b><span>${esc(w.name)}${w.town ? ' · ' + esc(w.town) : ''} · ${timeAgo(w.at)}</span></span><em>WON</em></a>`;
+  // "Name – prize" (and the cash they took instead, if they chose the cash alternative), then town · when
+  const card = w => `<a class="iws" href="#comp-${w.compId}"><span class="iws-ic" style="${img(w.image)}"></span><span class="iws-t"><b><i class="iwn">${esc(w.name)}</i> – ${esc(String(w.prize).replace(/^⚡\s*/, ''))}${w.cashAlt ? ` <i class="iwc">· took ${gbp(w.cashAlt)} cash</i>` : ''}</b><span>${w.town ? esc(w.town) + ' · ' : ''}${timeAgo(w.at)}</span></span><em>WON</em></a>`;
   const base = Array.from({ length: Math.max(1, Math.ceil(5 / winInstant.length)) }, () => winInstant).flat(), list = [...base, ...base];
   // the "Recent instant winners" banner leads in from the right with the winners following it; once it's gone the winners keep looping slowly
   setTimeout(iwThinGo, 0);

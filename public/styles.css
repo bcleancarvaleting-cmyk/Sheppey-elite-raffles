@@ -3261,3 +3261,5 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .iwthin .iws-row{overflow:hidden}
 .iwthin .iws.iwt-lbl{flex:none;min-width:0;padding:0 16px 0 12px;gap:8px;white-space:nowrap}.iwthin .iwt-lbl b{font:400 13px "Russo One",Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff}.iwthin .iwt-lbl .iws-dot{width:9px;height:9px;flex:none}
 .iwthin .iws-row{scroll-snap-type:none!important;overflow:hidden!important}
+.iwthin .iws-t b{white-space:nowrap}.iwthin .iws-t .iwn{font-style:normal;color:#fff}.iwthin .iws-t .iwc{font-style:normal;color:#22d36b;-webkit-text-fill-color:#22d36b}
+.iwthin .iws-t b .iwn{-webkit-text-fill-color:#fff}
