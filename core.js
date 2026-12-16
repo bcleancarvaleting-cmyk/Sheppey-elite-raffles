@@ -1448,7 +1448,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/daily-game/share' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
         if (dgTester(db, u)) return ok({ ok: true, test: true });
         const day = ukDay(now()); if (!u.dg || u.dg.day !== day) return err(400, 'Play today’s game first.'); const D = dgDay(db, day);
-        if (!u.dg.shared) { u.dg.shared = true; if (u.dg.res.k !== 'none' && !D.shares.includes(u.id)) D.shares.push(u.id); }
+        if (!u.dg.shared) { u.dg.shared = true; if (!D.shares.includes(u.id)) D.shares.push(u.id); }
         return ok({ ok: true }, { dirty: true }); }
       if (p === '/api/me/choose-all' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.');
@@ -1934,7 +1934,9 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/admin/dashboard' && M === 'GET') return ok(dashboard(db));
       if (p === '/api/admin/analytics' && M === 'GET') return ok(analytics(db, req.query && req.query.get ? req.query.get('days') : 30));
       if (p === '/api/admin/insights' && M === 'GET') return ok(insights(db));
-      if (p === '/api/admin/daily-game' && M === 'GET') { const D = db.dg || {}; return ok({ today: ukDay(now()), game: dgGameOf(db.settings, now()), segs: dgSegs(db), days: Object.entries(D).sort((a, z) => z[0].localeCompare(a[0])).slice(0, 14).map(([day, x]) => ({ day, paid: x.paid, tickets: x.tickets, plays: x.plays, wins: x.wins.length, shares: x.shares.length, doubled: x.doubled || null })) }); }
+      if (p === '/api/admin/daily-game/draw' && M === 'POST') { const amount = Math.round(Number(b.amount) || 0); if (!(amount >= 1 && amount <= 100000)) return err(400, 'Enter an amount.'); if (!['cash', 'credit'].includes(b.kind)) return err(400, 'Choose cash or credit.');
+        try { const w = dgShareDraw(db, str(b.day, 10), b.kind, amount, admin.email); audit(db, admin, 'dailygame.sharedraw', `${b.day}: ${w.name} won ${gbp(amount)} ${b.kind}`); return ok(w, { dirty: true }); } catch (e) { return err(400, e.message); } }
+      if (p === '/api/admin/daily-game' && M === 'GET') { const D = db.dg || {}; return ok({ today: ukDay(now()), game: dgGameOf(db.settings, now()), segs: dgSegs(db), days: Object.entries(D).sort((a, z) => z[0].localeCompare(a[0])).slice(0, 14).map(([day, x]) => ({ day, paid: x.paid, tickets: x.tickets, plays: x.plays, wins: x.wins.length, shares: new Set(x.shares).size, doubled: x.doubled || null, drawn: x.drawn || null })) }); }
 
       // ---- orders ----
       if (p === '/api/admin/orders/remind-info' && M === 'GET') return ok({ siteName: s.siteName, siteUrl: s.siteUrl || '', bank: bankOf(s), hours: s.reservationHours || 12 });
@@ -3245,18 +3247,16 @@ ${name} ${phone || ''} ${town || ''}
       D.plays++; D.feed = D.feed || []; D.feed.unshift({ name: fullName(u), town: u.address?.town || '', prize: res.k === 'none' ? '' : dgWinLabel(res), at: iso(t) }); if (D.feed.length > 40) D.feed.length = 40;
       if (res.k !== 'none') D.wins.push({ userId: u.id, name: fullName(u), res, at: iso(t) });
       u.dg = { day, game: dgGameOf(s, t), res, at: iso(t), shared: false }; return res; }
-    function dgNightly(db) { const s = db.settings, today = ukDay(now()); if (!db.dg) return false; let d = false;
-      for (const [day, D] of Object.entries(db.dg)) { if (day >= today) continue;
-        if (!D.done) { D.done = true; d = true; if (s.dgShare) { const sharers = new Set(D.shares), left = Math.max(0, (s.dgMax || 0) - D.paid);
-            const C = D.wins.filter(w => sharers.has(w.userId) && ((w.res.k === 'ticket' && (w.res.value || 0) <= left) || (w.res.k === 'credit' && w.res.amount <= left)));
-            const w = C[Math.floor(Math.random() * C.length)], u = w && db.users.find(x => x.id === w.userId);
-            if (u) { let what = ''; if (w.res.k === 'credit') { addCredit(u, w.res.amount, 'daily', `🎁 Daily game – shared and DOUBLED (+${gbp(w.res.amount)})`); D.paid += w.res.amount; what = `another ${gbp(w.res.amount)} credit`; }
-              else { const g = dgGiveTicket(db, u, w.res.compId, 'Daily free game – doubled', w.res.qty || 1); if (g) { D.paid += g.value; D.tickets += g.qty; } what = g ? `another ${g.qty > 1 ? g.qty + ' free tickets' : 'free ticket'} in ${g.title}` : ''; }
-              if (what) { D.doubled = { userId: u.id, name: fullName(u), what };
-                pushTo(db, x => x.userId === u.id, { title: '🎉 Your daily win was DOUBLED!', body: `Thanks for sharing – we’ve added ${what} to your account.`, url: '/#account' });
-                queueEmail(db, u.email, '🎉 Your daily win was doubled!', 'daily', wrapEmail(db, 'Doubled! 🎉', `<p>Hi ${esc(u.first)}, thanks for sharing your daily game win – you were picked, so we’ve added <b>${esc(what)}</b> to your account.</p><p>Come back today for another free go!</p>`)); } } } }
-        if (Date.parse(day) < now() - 21 * DAY) { delete db.dg[day]; d = true; } }
-      return d; }
+    // old days are tidied away after 3 weeks; the share draw is now picked by staff each evening (any cash or credit amount)
+    function dgNightly(db) { if (!db.dg) return false; let d = false; for (const day of Object.keys(db.dg)) if (Date.parse(day) < now() - 21 * DAY) { delete db.dg[day]; d = true; } return d; }
+    function dgShareDraw(db, day, kind, amount, by) { const D = (db.dg || {})[day]; if (!D) throw new Error('No plays that day.'); if (D.drawn) throw new Error('That day has already been drawn.');
+      const ids = [...new Set(D.shares || [])].filter(id => db.users.some(u => u.id === id && !u.blocked)); if (!ids.length) throw new Error('Nobody shared that day.');
+      const u = db.users.find(x => x.id === ids[h.randInt(ids.length)]), what = `${gbp(amount)} ${kind === 'cash' ? 'cash' : 'credit'}`;
+      if (kind === 'cash') credit(u, amount, 'sharedraw', `📣 Daily game share draw – ${gbp(amount)} cash`); else addCredit(u, amount, 'sharedraw', `📣 Daily game share draw – ${gbp(amount)} credit`);
+      D.drawn = { userId: u.id, name: fullName(u), town: u.address?.town || '', kind, amount, of: ids.length, at: iso(now()), by };
+      pushTo(db, x => x.userId === u.id, { title: '🎉 You won the share draw!', body: `Thanks for sharing the daily game – we’ve added ${what} to your account.`, url: '/#account' });
+      queueEmail(db, u.email, `🎉 You won ${what}!`, 'daily', wrapEmail(db, 'You won the share draw! 🎉', `<p>Hi ${esc(u.first)}, thanks for sharing our daily free game – you were picked in tonight’s share draw and we’ve added <b>${esc(what)}</b> to your account.</p><p>Come back tomorrow for another free go!</p>`));
+      return D.drawn; }
     function nudges(db) {
       const s = db.settings, t = now(); let d = false; if (s.remindersOn === false) return false;
       const hasPush = uid => db.pushSubs.some(x => x.userId === uid);
