@@ -253,6 +253,7 @@
       if (queueRefRewards(db)) dirty = true;
       if (payLevels(db)) dirty = true;
       if (settleInstant(db)) dirty = true;
+      if (dailySummary(db)) dirty = true;
       if (jackpotSweep(db)) dirty = true;
       if (db.settings.holdOn && db.settings.holdAuto && db.settings.holdAt && Date.parse(db.settings.holdAt) <= now() && openSite(db, 'countdown')) dirty = true;
       if (settleWins(db)) dirty = true; // pay live-game / reveal wins once their animation has finished
@@ -859,6 +860,37 @@ ${name} ${phone || ''} ${town || ''}
     function moneyIn(db, since) { const out = { all: 0, card: 0, bank: 0 }, add = x => { if (!x || !x.v) return; out.all += x.v; out[x.k] += x.v; };
       for (const o of db.orders) if (o.status === 'confirmed' && Date.parse(o.confirmedAt || o.createdAt) >= since) add(orderIn(o));
       for (const t of db.topups || []) if (Date.parse(t.closedAt || t.at) >= since) add(topupIn(t)); return out; }
+    // ---------- admin helpers: big win alert, daily summary, insights ----------
+    function bigWinAlert(db, c, w, P, o) { const s = db.settings, to = String(s.notifyEmail || '').trim(), min = s.bigWinMin ?? 10000; if (!to || !min) return;
+      const v = (P.cash || 0) || (P.value || 0); if (v < min) return; const u = o.userId && db.users.find(x => x.id === o.userId), n = (o.items || []).reduce((a, i) => a + (i.qty || 0) + (i.bonus || 0), 0);
+      queueEmail(db, to, `🚨 Big instant win: ${P.prize} – ${c.title}`, 'admin', wrapEmail(db, '🚨 Big instant win', `<p><b>${esc(w.won.name)}</b>${w.won.town ? ' from ' + esc(w.won.town) : ''} just won <b>${esc(P.prize)}</b> (${gbp(v)}) in <b>${esc(c.title)}</b> with ticket <b>#${w.ticket}</b>.</p><p>Order ${esc(o.ref)} · ${n} ticket${n === 1 ? '' : 's'} · paid ${gbp(o.due ?? o.total)}${o.card && o.card.verified ? ' by card' : ''}${u ? ` · customer since ${String(u.createdAt || '').slice(0, 10)}` : ''}</p><p>Check it in Admin → Instant winners before paying out.</p>`)); }
+    function dailySummary(db) { const s = db.settings, to = String(s.notifyEmail || '').trim(); if (!to || s.dailySummary === false) return false;
+      const t = now(), today = ukDay(t); if (ukHour(t) < 9 || db.dailySent === today) return false; db.dailySent = today;
+      const y0 = t - DAY, inY = iso => { const x = Date.parse(iso); return x && ukDay(x) === ukDay(y0); }, conf = db.orders.filter(o => o.status === 'confirmed' && inY(o.confirmedAt || o.createdAt));
+      const total = conf.reduce((a, o) => a + (o.total || 0), 0), card = conf.reduce((a, o) => a + (payKind(o) === 'card' ? Math.max(0, o.due ?? 0) : 0), 0) + (db.topups || []).filter(x => x.status === 'confirmed' && x.method === 'card' && inY(x.closedAt || x.at)).reduce((a, x) => a + (x.amount || 0), 0);
+      const tix = conf.reduce((a, o) => a + o.items.reduce((b, i) => b + i.qty + (i.bonus || 0), 0), 0), signups = db.users.filter(u => inY(u.createdAt)).length;
+      let iwN = 0, iwV = 0, toSend = 0, choosing = 0, pend = 0; for (const c of db.comps) for (const x of c.iwTickets || []) { if (!x.won) continue; const P = wonP(c, x); if (inY(x.won.at)) { iwN++; iwV += P.cash || P.value || 0; } if (x.won.pending) pend++; else if (x.won.choice === 'pending') choosing++; else if (!x.won.paidOut && (x.won.choice === 'prize' || (!P.cash && !P.choose) || (P.cash && !x.won.userId))) toSend++; }
+      const wd = db.withdrawals.filter(w => w.status === 'pending'), row = (k, v) => `<tr><td style="padding:6px 10px;color:#9aa3c7">${k}</td><td style="padding:6px 10px;text-align:right"><b>${v}</b></td></tr>`;
+      queueEmail(db, to, `📊 Yesterday: ${gbp(total)} · ${conf.length} orders · ${iwN} instant wins`, 'admin', wrapEmail(db, '📊 Your daily summary', `<p>Here’s how yesterday went (${ukDay(y0)}):</p><table style="width:100%;border-collapse:collapse">${row('Total revenue', gbp(total))}${row('💳 Cashflows (real £)', gbp(card))}${row('Orders', conf.length)}${row('Tickets', tix.toLocaleString('en-GB'))}${row('New sign-ups', signups)}${row('⚡ Instant wins', `${iwN} (${gbp(iwV)})`)}</table>
+        <p style="margin-top:14px"><b>To do now</b></p><table style="width:100%;border-collapse:collapse">${row('🚚 Prizes to send', toSend)}${row('🟠 Winners still choosing', choosing)}${row('⏳ Not revealed yet', pend)}${row('💷 Withdrawals to pay', `${wd.length}${wd.length ? ' (' + gbp(wd.reduce((a, w) => a + w.amount, 0)) + ')' : ''}`)}</table>`)); return true; }
+    // chance of seeing k or more wins when lam are expected (Poisson)
+    function pAtLeast(k, lam) { if (k <= 0) return 1; let p = Math.exp(-lam), c = p; for (let i = 1; i < k; i++) { p *= lam / i; c += p; } return Math.max(0, 1 - c); }
+    function insights(db) { const t = now(), m0 = new Date(t); m0.setUTCDate(1); m0.setUTCHours(0, 0, 0, 0); const monthStart = m0.getTime();
+      const comps = db.comps.filter(c => (c.iwTickets || []).length && ['live', 'soldout', 'ended', 'drawing', 'drawn', 'scheduled'].includes(c.status)).map(c => {
+        const L = c.iwTickets, won = L.filter(x => x.won), rate = L.length / (c.totalTickets || 1); const byU = new Map(); let sold = 0, taken = 0;
+        for (const o of db.orders) { if (o.status !== 'confirmed') continue; for (const it of o.items) { if (it.compId !== c.id) continue; const n = it.tickets.length; sold += n; taken += it.amount || 0; const k = o.userId || 'p:' + o.ref; const e = byU.get(k) || { userId: o.userId || null, name: entrantOf(db, o).name, tickets: 0, wins: 0, value: 0 }; e.tickets += n; byU.set(k, e); } }
+        let paid = 0, owed = 0, fund = 0; for (const x of L) { const P = wonP(c, x), v = P.cash || P.value || 0; fund += v; if (!x.won) continue; const k = x.won.userId || 'p:' + x.won.orderRef; const e = byU.get(k); if (e) { e.wins++; e.value += v; }
+          if (x.won.choice === 'cash' && x.won.altCash) paid += x.won.altCash; else if (x.won.paidOut) paid += v; else if (P.cash && x.won.userId && !P.choose && !x.won.pending) paid += P.cash; else owed += x.won.choice === 'pending' && altOf(P) ? altOf(P) : v; }
+        const expected = sold * rate, flagged = [...byU.values()].filter(e => e.wins >= 2).map(e => ({ ...e, expected: +(e.tickets * rate).toFixed(2), chance: pAtLeast(e.wins, e.tickets * rate) })).filter(e => e.chance < 0.01).sort((a, z) => a.chance - z.chance);
+        return { id: c.id, title: c.title, status: c.status, totalTickets: c.totalTickets, sold, taken, pct: c.totalTickets ? sold / c.totalTickets * 100 : 0, iwTotal: L.length, won: won.length, expected: +expected.toFixed(2), chance: pAtLeast(won.length, expected), fund, paid, owed, left: fund - paid - owed, flagged }; });
+      // vouchers / items by partner (e.g. "£25 Screwfix Voucher" → Screwfix)
+      const partner = n => String(n).replace(/^£\s?[\d,.]+\s*/i, '').replace(/\b(voucher|gift card|bar tab|tab)\b/ig, '').replace(/\s{2,}/g, ' ').trim() || n, V = new Map();
+      for (const c of db.comps) { if (!['live', 'soldout', 'ended', 'drawing', 'drawn', 'scheduled'].includes(c.status)) continue; for (const x of c.iwTickets || []) { const P = wonP(c, x); if (P.cash || P.choose) continue; const k = partner(P.prize); const e = V.get(k) || { partner: k, donated: 0, value: 0, won: 0, tookCash: 0, sent: 0, toSend: 0 }; e.donated++; e.value += P.value || 0;
+        if (x.won) { e.won++; if (x.won.choice === 'cash') e.tookCash++; else if (x.won.paidOut) e.sent++; else if (!x.won.pending && x.won.choice !== 'pending') e.toSend++; } V.set(k, e); } }
+      // top players this month
+      const T = new Map(); for (const o of db.orders) { if (o.status !== 'confirmed' || !o.userId || Date.parse(o.confirmedAt || o.createdAt) < monthStart) continue; const e = T.get(o.userId) || { spent: 0, orders: 0, tickets: 0 }; e.spent += o.total || 0; e.orders++; e.tickets += o.items.reduce((a, i) => a + i.qty + (i.bonus || 0), 0); T.set(o.userId, e); }
+      const top = [...T].sort((a, z) => z[1].spent - a[1].spent).slice(0, 20).map(([id, e]) => { const u = db.users.find(x => x.id === id) || {}; return { userId: id, name: fullName(u), town: u.address?.town || '', email: u.email, phone: u.phone || '', tags: u.flags?.tags || [], ...e }; });
+      return { comps, vouchers: [...V.values()].sort((a, z) => z.donated - a.donated), top, month: new Date(monthStart).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) }; }
     function analytics(db, nDays) {
       nDays = Math.max(1, Math.min(365, int(nDays) || 30)); const t = now(), st = db.stats || { days: {} };
       const all = []; for (let i = nDays * 2 + 1; i >= 0; i--) { const k = ukDay(t - i * DAY); if (all[all.length - 1] !== k) all.push(k); }
@@ -1884,6 +1916,7 @@ ${name} ${phone || ''} ${town || ''}
 
       if (p === '/api/admin/dashboard' && M === 'GET') return ok(dashboard(db));
       if (p === '/api/admin/analytics' && M === 'GET') return ok(analytics(db, req.query && req.query.get ? req.query.get('days') : 30));
+      if (p === '/api/admin/insights' && M === 'GET') return ok(insights(db));
 
       // ---- orders ----
       if (p === '/api/admin/orders/remind-info' && M === 'GET') return ok({ siteName: s.siteName, siteUrl: s.siteUrl || '', bank: bankOf(s), hours: s.reservationHours || 12 });
@@ -1988,7 +2021,7 @@ ${name} ${phone || ''} ${town || ''}
         return ok(db.users.map(u => {
           const os = db.orders.filter(o => o.userId === u.id);
           const q = st => os.filter(o => o.status === st).reduce((a, o) => a + o.items.reduce((x, i) => x + i.qty, 0), 0);
-          return { ...publicUser(u), blocked: u.blocked ? { at: u.blocked.at, reason: u.blocked.reason || '' } : null, lastLogin: u.lastLogin || null, imported: u.imported ? { from: u.imported.from, at: u.imported.at, claimedAt: u.imported.claimedAt || null } : null, marketing: !!u.marketing, confirmedTickets: q('confirmed'), pendingTickets: q('pending'), balance: u.balance || 0, credit: u.credit || 0, idStatus: u.idStatus || 'none',
+          return { ...publicUser(u), tags: (u.flags && u.flags.tags) || [], blocked: u.blocked ? { at: u.blocked.at, reason: u.blocked.reason || '' } : null, lastLogin: u.lastLogin || null, imported: u.imported ? { from: u.imported.from, at: u.imported.at, claimedAt: u.imported.claimedAt || null } : null, marketing: !!u.marketing, confirmedTickets: q('confirmed'), pendingTickets: q('pending'), balance: u.balance || 0, credit: u.credit || 0, idStatus: u.idStatus || 'none',
             excluded: !!(u.safe?.excludedUntil && Date.parse(u.safe.excludedUntil) > now()), strikes: liveStrikes(s, u).length, strikeBan: strikeBan(u), app: db.installs.some(i => i.userId === u.id), push: db.pushSubs.some(x => x.userId === u.id),
             spent: os.filter(o => o.status === 'confirmed').reduce((a, o) => a + o.total, 0), owed: os.filter(o => o.status === 'pending').reduce((a, o) => a + o.total, 0), orders: os.length };
         }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -2000,6 +2033,11 @@ ${name} ${phone || ''} ${town || ''}
         const t = await makeToken(u, 'reset', 24 * HOUR), link = linkFor(req, db, 'reset-' + t);
         emailReset(db, u, link); log('sent password reset', `${u.first} ${u.last}`);
         return ok({ link, email: u.email, phone: u.phone });
+      }
+      if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})\/flags$/.exec(p)) && M === 'POST') {
+        const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
+        const tags = (Array.isArray(b.tags) ? b.tags : []).map(x => str(x, 30)).filter(Boolean).slice(0, 8); u.flags = { tags, note: str(b.note || '', 500), by: admin.email, at: iso(now()) };
+        log('updated customer flags', `${fullName(u)}: ${tags.join(', ') || '(none)'}`); return ok({ flags: u.flags });
       }
       if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})\/member$/.exec(p)) && M === 'POST') {
         const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
@@ -2101,7 +2139,7 @@ ${name} ${phone || ''} ${town || ''}
       if ((m = /^\/api\/admin\/users\/([a-f0-9]{16})$/.exec(p)) && M === 'GET') {
         const u = db.users.find(x => x.id === m[1]); if (!u) return err(404, 'Customer not found.');
         const wins = []; for (const c of db.comps) for (const w of c.winners || []) if (w.userId === u.id) wins.push({ title: c.title, prize: w.prize, ticket: w.ticket, at: w.at });
-        return ok({ user: { ...publicUser(u), blocked: u.blocked ? { at: u.blocked.at, by: u.blocked.by, reason: u.blocked.reason || '' } : null, lastLogin: u.lastLogin || null, imported: u.imported ? { from: u.imported.from, at: u.imported.at, claimedAt: u.imported.claimedAt || null } : null, marketing: !!u.marketing, consentAt: u.consentAt || null, balance: u.balance || 0, credit: u.credit || 0, ledger: (u.ledger || []).slice(0, 30),
+        return ok({ user: { ...publicUser(u), flags: u.flags || null, blocked: u.blocked ? { at: u.blocked.at, by: u.blocked.by, reason: u.blocked.reason || '' } : null, lastLogin: u.lastLogin || null, imported: u.imported ? { from: u.imported.from, at: u.imported.at, claimedAt: u.imported.claimedAt || null } : null, marketing: !!u.marketing, consentAt: u.consentAt || null, balance: u.balance || 0, credit: u.credit || 0, ledger: (u.ledger || []).slice(0, 30),
           idStatus: u.idStatus || 'none', idNote: u.idNote || '', idDocs: (u.idDocs || []).map((d, i) => ({ i, kind: d.kind, at: d.at })), payout: u.payout ? { name: u.payout.name, last4: u.payout.last4, sortMask: u.payout.sortMask } : null,
           safe: u.safe || null, strikes: liveStrikes(s, u), strikeBan: strikeBan(u), strikeBans: u.strikeBans || 0, referredBy: u.referredBy ? userBrief(db, u.referredBy) : null, invited: invitedBy(db, u), refCode: ensureRef(db, u), app: db.installs.some(i => i.userId === u.id), push: db.pushSubs.some(x => x.userId === u.id), withdrawals: db.withdrawals.filter(w => w.userId === u.id) }, orders: db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(o => orderView(o)), wins });
       }
@@ -2215,7 +2253,7 @@ ${name} ${phone || ''} ${town || ''}
           else { state = paid ? 'paid' : 'topay'; how = !u && P.cash > 0 ? 'No account – nothing was credited, pay them directly' : 'Prize to send / pay'; }
           if (paid) state = 'paid';
           const wd = u ? db.withdrawals.filter(w => w.userId === u.id && w.status === 'pending').reduce((a, w) => a + w.amount, 0) : 0;
-          out.push({ compId: c.id, comp: c.title, ticket: x.ticket, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit, value: P.value || 0, alt: altOf(P), choice: ch, altCash: x.won.altCash || 0, at: x.won.at, revealedAt: x.won.revealedAt || null, state, how,
+          out.push({ compId: c.id, comp: c.title, ticket: x.ticket, prize: P.prize, icon: P.icon || '', cash: P.cash || 0, credit: !!P.credit, value: P.value || 0, alt: altOf(P), choice: ch, altCash: x.won.altCash || 0, tags: (u && u.flags && u.flags.tags) || [], at: x.won.at, revealedAt: x.won.revealedAt || null, state, how,
             paid: paid ? { at: paid.at, by: paid.by, note: paid.note || '' } : null, userId: u ? u.id : null, name: u ? fullName(u) : x.won.name, email: u ? u.email : '', phone: u ? u.phone || '' : '', town: x.won.town || '', withdrawPending: wd }); }
         out.sort((a, z) => String(z.at).localeCompare(String(a.at)));
         return ok(out.slice(0, 1000));
@@ -2872,6 +2910,7 @@ ${name} ${phone || ''} ${town || ''}
         if ('clubName' in b) s.clubName = str(b.clubName, 40) || 'Elite Club';
         if ('clubPrice' in b) s.clubPrice = Math.max(0, Math.min(100000, int(b.clubPrice) || 0));
         if ('clubPerks' in b) s.clubPerks = text(b.clubPerks, 600);
+        if ('bigWinMin' in b) s.bigWinMin = Math.max(0, Math.min(10000000, int(b.bigWinMin) || 0)); if ('dailySummary' in b) s.dailySummary = !!b.dailySummary;
         if ('notifyEmail' in b) { const v = str(b.notifyEmail, 200).trim(); if (v && !v.split(/[,; ]+/).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return err(400, 'Notification email doesn’t look right.'); s.notifyEmail = v.split(/[,; ]+/).filter(Boolean).join(', '); }
         for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn', 'offerOn', 'urgentAlerts', 'notifyClaims']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
@@ -3281,7 +3320,7 @@ ${name} ${phone || ''} ${town || ''}
           const who = entrantOf(db, o), u = o.userId && db.users.find(x => x.id === o.userId);
           const game = iwGameOf(c) !== 'none' && u; let plays = 0;
           for (const t of it.tickets) { if (game) plays++; const w = c.iwTickets.find(x => x.ticket === t && !x.won); if (!w) continue; const P = effX(c, w);
-            w.won = { userId: o.userId || null, name: who.name, town: who.town, at: iso(now()), orderRef: o.ref };
+            w.won = { userId: o.userId || null, name: who.name, town: who.town, at: iso(now()), orderRef: o.ref }; try { bigWinAlert(db, c, w, P, o); } catch (e) { console.error("bigWinAlert", e.message); }
             if (game) { w.won.pending = true; w.won.revealBy = iso(now() + HOUR); continue; } // revealed by playing the game (or automatically after 1 hour)
             snapIf(c, w);
             if ((P.choose || altOf(P)) && u) w.won.choice = 'pending';
