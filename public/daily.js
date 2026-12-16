@@ -151,5 +151,7 @@
       go.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) down(e); }); go.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') up(e); }); }
     return { destroy() { dead = true; } };
   }
-  window.DailyGame = { mount, money };
+  const ago = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 6e4)); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+  const feedHTML = L => !L || !L.length ? '' : `<div class="dg-feed"><h3><i></i>RECENT PLAYERS</h3>${L.map(x => `<div class="dgf ${x.prize ? 'won' : ''}"><span class="dgf-n"><b>${esc(x.name)}</b>${x.town ? `, ${esc(x.town)}` : ''}</span><span class="dgf-p">${x.prize ? '🏆 ' + esc(x.prize) : '<em>no prize this time</em>'}</span><small>${ago(x.at)}</small></div>`).join('')}</div>`;
+  window.DailyGame = { mount, money, feedHTML };
 })();

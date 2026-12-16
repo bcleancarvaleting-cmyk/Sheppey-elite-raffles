@@ -390,7 +390,7 @@ function dgThin() { const d = site.dailyGame; if (!d) return ''; const w = d.gam
 function iwThin() {
   if (!winInstant.length) return '';
   // "LIVE WINS" tab stays put on the left; winners glide past beside it: Name · prize (· took £x cash) · when
-  const item = w => `<a class="lw-i" href="#comp-${w.compId}"><b>${esc(w.name)}</b><i>·</i><em>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</em>${w.cashAlt ? `<span class="lw-c">took ${gbp(w.cashAlt)} cash</span>` : ''}<small>${esc(timeAgo(w.at).replace(' ago', ''))}</small></a>`;
+  const item = w => `<a class="lw-i" href="#comp-${w.compId}"><b>${esc(w.name)}</b>${w.town ? `<span class="lw-t">, ${esc(w.town)}</span>` : ''}<i>·</i><em>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</em>${w.cashAlt ? `<span class="lw-c">took ${gbp(w.cashAlt)} cash</span>` : ''}<small>${esc(timeAgo(w.at).replace(' ago', ''))}</small></a>`;
   const base = Array.from({ length: Math.max(1, Math.ceil(6 / winInstant.length)) }, () => winInstant).flat();
   setTimeout(iwThinGo, 0);
   return `<div class="iwthin lw"><a class="lw-tab" href="#winners"><i class="lw-dot"></i><span class="d">LIVE WINS</span></a><div class="lw-feed"><div class="lw-track"><div>${base.map(item).join('')}</div><div aria-hidden="true">${base.map(item).join('')}</div></div></div></div>`;
@@ -2312,7 +2312,7 @@ async function route() {
 async function viewDaily(force) {
   clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Daily free game', '#daily']]);
   if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
-  $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
+  $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><div id="dgFeed"></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
   let st; try { st = await api('/api/daily-game' + (force ? '?game=' + force : '')); } catch (e) { $('#dgHost').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   { const money = p => p % 100 ? '£' + (p / 100).toFixed(2) : '£' + p / 100;
     $('.dg-terms').innerHTML = `Free to play · one go a day · <a href="#" data-dg-rules>Game rules</a>`;
@@ -2325,10 +2325,10 @@ async function viewDaily(force) {
       ${st.share ? '<li>Share to double: if you win and tap Share, you go into that night’s draw – one sharer each night has their win doubled.</li>' : ''}
       <li>We may change or end the game at any time. Accounts found playing with more than one account lose their prizes.</li></ul><button class="btn" data-close-dlg style="width:100%;margin-top:10px">Got it</button>`); }; }
   if (!st.on) { $('#dgHost').innerHTML = `<div class="dg"><h2 class="dg-h">DAILY FREE GAME</h2><div class="dg-sub" style="margin-top:20px">Closed right now – check back soon!</div></div>`; return; }
-  const host = $('#dgHost'); if (!host) return;
+  const host = $('#dgHost'); if (!host) return; $('#dgFeed').innerHTML = DailyGame.feedHTML(st.feed);
   dailyGame = DailyGame.mount(host, { state: st, me, again: () => viewDaily(force),
     login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
-    play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); return r; } catch (e) { toast(e.message, true); throw e; } },
+    play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); if (r.state && $('#dgFeed')) setTimeout(() => { const f = $('#dgFeed'); if (f) f.innerHTML = DailyGame.feedHTML(r.state.feed); }, 7000); return r; } catch (e) { toast(e.message, true); throw e; } },
     share: async res => { await api('/api/daily-game/share', {});
       const url = location.origin + '/#daily', what = res.k === 'credit' ? DailyGame.money(res.amount) + ' credit' : (res.qty || 1) > 1 ? res.qty + ' free tickets' : 'a free ticket', text = `I just won ${what} on the ${site.siteName || 'Sheppey Elite Raffles'} daily free game 🎁 Free to play every day 👇`;
       if (navigator.share) { try { await navigator.share({ title: 'Daily free game', text, url }); } catch { } }
