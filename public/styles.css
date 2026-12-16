@@ -3370,3 +3370,4 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .dgf-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dgf-n b{color:#fff}
 .dgf-p{grid-column:1;font-size:12.5px}.dgf.won .dgf-p{color:#ffd24a;font-weight:700}.dgf-p em{font-style:normal;color:#7d7358}
 .dgf small{grid-column:2;grid-row:1/3;align-self:center;color:#7d7358;font-size:11px}
+.lw-tab .d{font-size:12px}@media(max-width:380px){.lw-tab .d{font-size:11px;letter-spacing:.04em}.lw-tab{padding:0 20px 0 10px}}
