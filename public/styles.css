@@ -3371,3 +3371,6 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .dgf-p{grid-column:1;font-size:12.5px}.dgf.won .dgf-p{color:#ffd24a;font-weight:700}.dgf-p em{font-style:normal;color:#7d7358}
 .dgf small{grid-column:2;grid-row:1/3;align-self:center;color:#7d7358;font-size:11px}
 .lw-tab .d{font-size:12px}@media(max-width:380px){.lw-tab .d{font-size:11px;letter-spacing:.04em}.lw-tab{padding:0 20px 0 10px}}
+.iwthin.lw .lw-feed{margin-left:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 94%,transparent)}
+.lw-track>.lw-tab{height:36px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);padding:0 24px 0 22px;margin-right:6px}
+@media(min-width:900px){.lw-track>.lw-tab{height:40px}}

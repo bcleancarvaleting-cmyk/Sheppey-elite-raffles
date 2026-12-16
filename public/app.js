@@ -393,17 +393,18 @@ function iwThin() {
   const item = w => `<a class="lw-i" href="#comp-${w.compId}"><b>${esc(w.name)}</b>${w.town ? `<span class="lw-t">, ${esc(w.town)}</span>` : ''}<i>·</i><em>${esc(String(w.prize).replace(/^⚡\s*/, ''))}</em>${w.cashAlt ? `<span class="lw-c">took ${gbp(w.cashAlt)} cash</span>` : ''}<small>${esc(timeAgo(w.at).replace(' ago', ''))}</small></a>`;
   const base = Array.from({ length: Math.max(1, Math.ceil(6 / winInstant.length)) }, () => winInstant).flat();
   setTimeout(iwThinGo, 0);
-  return `<div class="iwthin lw"><a class="lw-tab" href="#winners"><i class="lw-dot"></i><span class="d">INSTANT WINNERS</span></a><div class="lw-feed"><div class="lw-track"><div>${base.map(item).join('')}</div><div aria-hidden="true">${base.map(item).join('')}</div></div></div></div>`;
+  return `<div class="iwthin lw"><div class="lw-feed"><div class="lw-track"><a class="lw-tab" href="#winners"><i class="lw-dot"></i><span class="d">INSTANT WINNERS</span></a><div>${base.map(item).join('')}</div><div aria-hidden="true">${base.map(item).join('')}</div></div></div></div>`;
 }
 function iwThinGo() {
   const feed = document.querySelector('.iwthin .lw-feed'), tr = feed && feed.querySelector('.lw-track'); if (!tr || tr._go) return;
   if (!feed.clientWidth) { iwThinGo._n = (iwThinGo._n || 0) + 1; if (iwThinGo._n < 100) requestAnimationFrame(iwThinGo); return; } iwThinGo._n = 0; tr._go = true;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !tr.animate) { feed.style.overflowX = 'auto'; return; }
-  const SPEED = 38, half = tr.firstElementChild.offsetWidth; // pixels per second – slow enough to read each name
-  // winners start a quarter of the way across, glide left out of view, then keep looping
-  const X0 = Math.round(feed.clientWidth * 0.25), loop = () => tr.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-half}px)` }], { duration: half / SPEED * 1000, iterations: Infinity, easing: 'linear' });
-  let anim = tr.animate([{ transform: `translateX(${X0}px)` }, { transform: 'translateX(0)' }], { duration: X0 / SPEED * 1000, easing: 'linear', fill: 'forwards' });
-  anim.onfinish = () => { if (!tr.isConnected) return; const first = anim; anim = loop(); first.cancel(); };
+  const tab = tr.querySelector('.lw-tab');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !tr.animate) { tab.remove(); feed.style.overflowX = 'auto'; return; }
+  // the "Instant winners" tab starts a quarter of the way across, the winners push it left off the screen, then the winners loop on their own
+  const SPEED = 38, X0 = Math.round(feed.clientWidth * 0.25), tw = tab.offsetWidth;
+  let anim = tr.animate([{ transform: `translateX(${X0}px)` }, { transform: `translateX(${-tw}px)` }], { duration: (X0 + tw) / SPEED * 1000, easing: 'linear', fill: 'forwards' });
+  anim.onfinish = () => { if (!tr.isConnected) return; tab.remove(); const half = tr.firstElementChild.offsetWidth, first = anim;
+    anim = tr.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-half}px)` }], { duration: half / SPEED * 1000, iterations: Infinity, easing: 'linear' }); first.cancel(); };
   const hold = () => anim.pause(), go = () => anim.play();
   feed.addEventListener('pointerenter', hold); feed.addEventListener('pointerleave', go); feed.addEventListener('touchstart', hold, { passive: true }); feed.addEventListener('touchend', () => setTimeout(go, 1500));
 }
