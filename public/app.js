@@ -78,9 +78,12 @@ window.addEventListener('hashchange', () => track('PageView'));
       fetch('/api/hit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'SER' }, body, keepalive: true }).catch(() => { }); } catch { } };
   setTimeout(send, 800); let t = 0; window.addEventListener('hashchange', () => { clearTimeout(t); t = setTimeout(send, 600); }); })();
 
-function addToBasket(compId, qty, tickets) {
+// ✨ golden tickets: a basket row is either all golden or all standard; bUnit is the price of one ticket in that row
+const bUnit = (b, c) => b && b.golden && c && c.golden ? c.golden.price : c.price;
+function addToBasket(compId, qty, tickets, golden) {
   const it = basket.find(x => x.compId === compId);
   const row = tickets && tickets.length ? { compId, qty: tickets.length, tickets: tickets.slice().sort((a, b) => a - b) } : { compId, qty };
+  if (golden !== undefined) row.golden = !!golden;
   if (it) Object.assign(it, row, tickets && tickets.length ? {} : { tickets: undefined }); else basket.push(row);
   saveBasket();
   const c = (typeof comps !== 'undefined' && comps || []).find(x => x.id === compId);
@@ -317,7 +320,7 @@ function card(c) {
         sty = (c.autoDrawStyles || []).length === 1 ? ({ plinko: 'Plinko', slots: 'Slots', lms: 'Last Man' }[c.autoDrawStyles[0]] || '') : '',
         draw = game ? chip('ty ty-game', '🎮 Live game', '🎮 Game') : c.autoDraw ? chip('ty ty-auto', '🤖 Auto draw', '🤖 Auto') : chip('ty ty-draw', '🎥 Live draw', '🎥 Live'),
         rest = [[free, chip('ty ty-free', '🎁 Free', '🎁 Free'), ''], [c.appOnly, chip('app', '📱 App only', '📱 App'), 'App only'], [c.eligibility === 'kent', chip('kent', '📍 Kent only', '📍 Kent'), 'Kent only'], [c.membersOnly, chip('club', '👑 Members only', '👑 Club'), 'Members only']].filter(x => x[0]),
-        prim = [hasIw ? (((c.instant || []).some(P => P.was && P.count > (P.won || 0)) || (c.tboost || []).length) ? chip('ty ty-instant ty-boost', '🔥 Boosted', '🔥 Boosted') : chip('ty ty-instant', '⚡ Instant', '⚡ Instant')) : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
+        prim = [hasIw ? (((c.instant || []).some(P => P.was && P.count > (P.won || 0)) || (c.tboost || []).length) ? chip('ty ty-instant ty-boost', '🔥 Boosted', '🔥 Boosted') : chip('ty ty-instant', '⚡ Instant', '⚡ Instant')) : '', c.golden ? chip('ty ty-gold', '✨ Golden tickets', '✨ Golden') : '', draw].filter(Boolean), room = 3 - prim.length, chips = prim.concat(rest.slice(0, room).map(x => x[1])),
         sub = [hasIw ? (GN[c.iwGame] ? `${n.toLocaleString()} instant · ${GN[c.iwGame]}` : `${n.toLocaleString()} instant win${n > 1 ? 's' : ''}`) : sty ? sty + ' draw' : '', ...rest.slice(room).map(x => x[2]).filter(Boolean),
           (c.prizes || []).length > 1 && c.status !== 'drawn' ? `${c.prizes.length} winners` : '', c.refundCount && !c.refunds?.length && c.status !== 'drawn' ? `🍀 ${c.refundCount} money back` : ''].filter(Boolean);
         return `<div class="ctags"><div class="cmr n${chips.length}">${chips.join('')}</div></div>`; })()}
@@ -1116,7 +1119,8 @@ function drawShow(box) {
       else if (k === 'lms') await G.lmsAnim(host, p.show.number || p.ticket, dv.pool.total, p.show.seed || 1, remain, p.show.field);
       else if (k === 'scratch') await G.scratchReveal(host, p, remain);
     }
-    rev.innerHTML = `<div class="sd-card"><small>🏆 ${esc(p.prize)}</small><div class="sd-tk">Winning ticket #${p.ticket}</div><b>${esc(p.name)}</b><span>📍 ${esc(p.town || '')}</span></div>`;
+    if (p.golden) await goldenReveal(rev.parentElement || box, p);
+    rev.innerHTML = `<div class="sd-card ${p.golden ? 'gold' : ''}"><small>${p.golden ? '✨ GOLDEN TICKET · ' : '🏆 '}${esc(p.prize)}</small><div class="sd-tk">Winning ticket #${p.ticket}</div><b>${esc(p.name)}</b><span>📍 ${esc(p.town || '')}</span></div>`;
     rev.classList.add('on'); G.Sound.fanfare(); G.confetti(box, 220);
     await sleep(8000);
     rev.classList.remove('on'); num.classList.add('hidden'); busy = false;
@@ -1474,7 +1478,7 @@ function buyPanel(c, d, maxQ, qty, inBasket) {
     ${d.mine ? `<p class="notice">You already have ${d.mine} entr${d.mine > 1 ? 'ies' : 'y'} in this competition.</p>` : ''}
     ${free ? '<p class="notice">Free entries are added to your account straight away.</p>' : ''}`;
 }
-const buyLabel = (c, n, bonus) => `${basket.some(x => x.compId === c.id) ? 'Update · ' : ''}${n} ticket${n > 1 ? 's' : ''}${bonus ? ' +' + bonus + ' free' : ''} | ${gbp2(n * c.price)}`;
+const buyLabel = (c, n, bonus, gold) => `${basket.some(x => x.compId === c.id) ? 'Update · ' : ''}${gold ? '✨ ' : ''}${n} ${gold ? 'golden ' : ''}ticket${n > 1 ? 's' : ''}${bonus ? ' +' + bonus + ' free' : ''} | ${gbp2(n * (gold && c.golden ? c.golden.price : c.price))}`;
 function wirePick(c, d, maxQ) {
   const taken = new Set(d.entries.map(e => e.t));
   const prev = basket.find(x => x.compId === c.id);
@@ -1545,18 +1549,38 @@ function oddsLine(c, m, adding, closed, have) {
     <div class="od-bar"><i style="width:${Math.max(1.5, Math.min(100, p * 100))}%"></i></div>
     <small>${pct}% chance of winning${k > 1 ? ` one of the ${k} prizes` : ''}${c.unlimited ? ' if the draw was now (more entries lower the odds)' : closed ? '' : ' once it sells out'}${pb ? ` · up from 1 in ${Math.round(1 / pb).toLocaleString()}` : ''}</small></div>`;
 }
+function goldBurst(el) { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const r = el.getBoundingClientRect();
+  for (let i = 0; i < 14; i++) { const s = document.createElement('i'); s.className = 'gold-spark'; s.style.left = (r.left + r.width * (.5 + (Math.random() - .5) * .6)) + 'px'; s.style.top = (r.top + r.height / 2) + 'px'; s.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); s.style.setProperty('--dy', (-Math.random() * 120 - 20) + 'px'); document.body.appendChild(s); setTimeout(() => s.remove(), 900); } }
+// ✨ golden ticket reveal: a big golden ticket flips in over the draw, then the prize upgrades
+function goldenReveal(host, p) { return new Promise(res => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, el = document.createElement('div'); el.className = 'gt-reveal';
+  el.innerHTML = `<div class="gt-rays"></div><div class="gt-ticket"><small>SHEPPEY ELITE</small><b>GOLDEN TICKET</b><span>#${esc(p.ticket)}</span></div>
+    <div class="gt-prize"><s>${esc(p.basePrize || '')}</s><em>➜</em><b>${esc(p.prize)}</b></div>`;
+  host.appendChild(el); try { G.Sound && G.Sound.fanfare(); } catch { }
+  requestAnimationFrame(() => el.classList.add('on')); setTimeout(() => el.classList.add('up'), calm ? 0 : 1600);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 400); }, calm ? 3000 : 4800); }); }
 function wireBuy(c, d, maxQ, qty) {
   if (c.ticketMode === 'pick') return $('#pickGrid') && wirePick(c, d, maxQ);
   const r = $('#qRange'); if (!r) return;
+  // ✨ golden ticket switch (only on competitions with golden tickets)
+  let gold = !!(c.golden && basket.find(x => x.compId === c.id)?.golden);
+  if (c.golden && $('#buyBtn') && !$('#goldPick')) {
+    const g = document.createElement('div'); g.id = 'goldPick'; g.className = 'gold-pick';
+    g.innerHTML = `<button type="button" data-g="0"><b>Standard</b><span>${gbp2(c.price)} · wins ${esc((c.prizes || [])[(c.prizes || []).length - 1] || c.title)}</span></button><button type="button" data-g="1"><b>✨ Golden ticket</b><span>${gbp2(c.golden.price)} · wins <em>${esc(c.golden.prize)}</em></span></button><small>Golden tickets win the bigger prize if they win the main draw. Instant wins stay the same.</small>`;
+    $('#buyBtn').insertAdjacentElement('beforebegin', g);
+    g.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; gold = b.dataset.g === '1'; paintGold(); set(qty); if (gold) goldBurst(g); };
+  }
+  const paintGold = () => { $$('#goldPick [data-g]').forEach(b => b.classList.toggle('on', (b.dataset.g === '1') === gold)); const bb = $('#buyBtn'); if (bb) bb.classList.toggle('gold-buy', gold); };
+  paintGold();
   const set = v => {
     qty = Math.max(1, Math.min(maxQ, v | 0)); r.value = qty;
     r.style.setProperty('--fill', (maxQ > 1 ? (qty - 1) / (maxQ - 1) * 100 : 100) + '%');
     $('#qVal').textContent = qty; $('#qVal').nextElementSibling.textContent = qty > 1 ? 'tickets' : 'ticket';
-    $('#qTot').textContent = c.type === 'free' ? 'FREE' : gbp2(qty * c.price);
+    $('#qTot').textContent = c.type === 'free' ? 'FREE' : gbp2(qty * (gold && c.golden ? c.golden.price : c.price));
     const bn = bonusFor(c, qty, d.mine); const bx = $('#qBonus'); if (bx) { bx.innerHTML = bn ? `🎁 +${bn} FREE ticket${bn > 1 ? 's' : ''} – you get <b>${qty + bn}</b>` : ''; bx.classList.toggle('hidden', !bn); }
     const nb = (c.bundles || []).find(x => qty < x.buy); const nx = $('#qNext'); if (nx) nx.innerHTML = nb && nb.buy - qty <= Math.max(3, nb.buy / 2) && nb.buy <= maxQ ? `Add <b>${nb.buy - qty}</b> more to get <b>${nb.free} free</b>` : '';
     const od = $('#odds'); if (od) od.innerHTML = oddsHTML(c, d.mine, qty + bn);
-    if (c.type !== 'free') $('#buyBtn').textContent = buyLabel(c, qty, bn);
+    if (c.type !== 'free') $('#buyBtn').textContent = buyLabel(c, qty, bn, gold);
     $$('.quick button').forEach(b => b.classList.toggle('on', +b.dataset.q === qty)); $$('.offer').forEach(b => b.classList.toggle('on', +b.dataset.q === qty));
   };
   set(qty);
@@ -1572,8 +1596,8 @@ function wireBuy(c, d, maxQ, qty) {
       if (!me) { pendingAction = go; return authDialog('register', 'Register to claim your free entries'); }
       return go();
     }
-    addToBasket(c.id, qty); toast(`${qty} ticket${qty > 1 ? 's' : ''} in your basket`); openDrawer('basket');
-    $('#buyBtn').textContent = buyLabel(c, qty, bonusFor(c, qty, d.mine));
+    addToBasket(c.id, qty, undefined, c.golden ? gold : undefined); toast(`${gold ? '✨ ' : ''}${qty} ${gold ? 'golden ' : ''}ticket${qty > 1 ? 's' : ''} in your basket`); openDrawer('basket');
+    $('#buyBtn').textContent = buyLabel(c, qty, bonusFor(c, qty, d.mine), gold);
   };
 }
 function openEntries(entries, c) {
@@ -1620,13 +1644,13 @@ let useCash = (() => { try { return localStorage.getItem('ser_usecash') !== '0';
 let promoCode = (() => { try { return localStorage.getItem('ser_promo') || ''; } catch { return ''; } })(), promoQ = null, promoErr = '';
 async function quotePromo(rows) {
   promoErr = ''; promoQ = null; if (!promoCode || !me || !rows.length) return;
-  try { promoQ = await api('/api/checkout', { items: rows.map(({ b }) => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), promo: promoCode, quote: true }); }
+  try { promoQ = await api('/api/checkout', { items: rows.map(({ b }) => ({ compId: b.compId, qty: b.qty, tickets: b.tickets, golden: !!b.golden })), promo: promoCode, quote: true }); }
   catch (e) { promoErr = e.message; }
 }
 async function renderBasket(requote = true) {
   const rows = basket.map(b => ({ b, c: comps.find(x => x.id === b.compId) })).filter(x => x.c);
   if (requote && promoCode) { await quotePromo(rows.filter(r => r.c.type === 'paid')); }
-  const total = rows.reduce((a, x) => a + x.b.qty * x.c.price, 0), crd = me?.wallet?.credit || 0;
+  const total = rows.reduce((a, x) => a + x.b.qty * bUnit(x.b, x.c), 0), crd = me?.wallet?.credit || 0;
   const bonusOf = ({ b, c }) => c.type === 'paid' ? bonusFor(c, b.qty, 0) : 0;
   const count = rows.reduce((a, x) => a + x.b.qty + bonusOf(x), 0);
   const csh = me?.wallet?.balance || 0, disc = promoQ ? promoQ.discount : 0, afterDisc = total - disc, crUse = useCredit ? Math.min(crd, afterDisc) : 0, cashUse = useCash ? Math.min(csh, afterDisc - crUse) : 0, due0 = afterDisc - crUse - cashUse, iwB = rows.some(r => (r.c.instant || []).length), bPct = iwB || !site.bankPayments ? 0 : Math.max(0, Number(site.bankDiscount) || 0), bankOff = bPct && due0 > 0 ? Math.round(due0 * bPct / 100) : 0, due = due0 - bankOff;
@@ -1638,7 +1662,7 @@ async function renderBasket(requote = true) {
   }
   for (const r of rows) { const nb = (r.c.bundles || []).find(x => r.b.qty < x.buy); if (nb && !r.b.tickets && nb.buy - r.b.qty <= 3) ups.push(`<div class="up">🎁 Add <b>${nb.buy - r.b.qty}</b> more to ${esc(r.c.title)} to get <b>${nb.free} free</b> <button class="pill-btn sm" data-bqset="${r.c.id}" data-n="${nb.buy}">Add</button></div>`); }
   const inB = new Set(rows.map(r => r.c.id));
-  const minS = Number(site.minSpend) || 0, paidSub = rows.filter(r => r.c.type === 'paid').reduce((a, x) => a + x.b.qty * x.c.price, 0), short = minS && paidSub > 0 && paidSub < minS ? minS - paidSub : 0;
+  const minS = Number(site.minSpend) || 0, paidSub = rows.filter(r => r.c.type === 'paid').reduce((a, x) => a + x.b.qty * bUnit(x.b, x.c), 0), short = minS && paidSub > 0 && paidSub < minS ? minS - paidSub : 0;
   // quick-add row: up to 10 live prizes not in the basket – almost sold out and ending soon first
   const score = c => (!c.unlimited && c.pct >= 75 ? 3000 + c.pct : 0) + (c.endsAt && Date.parse(c.endsAt) > Date.now() ? 2000 - Math.min(1999, (Date.parse(c.endsAt) - Date.now()) / 36e5) : 0) + (c.featured ? 500 : 0) + (c.pct || 0);
   const sugg = comps.filter(c => c.status === 'live' && c.type === 'paid' && !c.auto && !c.iwFrozen && !inB.has(c.id) && !(c.appOnly && !IS_APP) && !(c.ticketMode === 'pick'))
@@ -1660,11 +1684,12 @@ async function renderBasket(requote = true) {
       ${promoErr ? `<div class="promo-err">${esc(promoErr)} <button class="linklike" data-promo-clear>Remove</button></div>` : ''}${promoCode && !me ? '<div class="promo-err">Log in to use your code.</div>' : ''}${promoOn ? `<div class="promo-ok">✓ ${esc(promoQ.promo.label)} – saving ${gbp2(disc)} <button class="linklike" data-promo-clear>Remove</button></div>` : ''}</div>` : ''}
     <div class="inner">${rows.length ? rows.map(r => { const { b, c } = r, bn = bonusOf(r); return `<div class="bx">
       <a class="bx-img" href="#comp-${c.id}" style="${img(c.image)}"></a>
-      <div class="bx-body"><a class="bx-title" href="#comp-${c.id}">${esc(c.title)}</a><div class="bx-sub">${gbp2(c.price)} per entry${c.status !== 'live' ? ' · <b style="color:var(--red2)">no longer available</b>' : ''}</div>
+      <div class="bx-body"><a class="bx-title" href="#comp-${c.id}">${esc(c.title)}</a><div class="bx-sub">${gbp2(bUnit(b, c))} per ${b.golden && c.golden ? '✨ golden ticket' : 'entry'}${c.status !== 'live' ? ' · <b style="color:var(--red2)">no longer available</b>' : ''}</div>
+        ${c.golden && !b.tickets ? `<button class="gold-sw ${b.golden ? 'on' : ''}" data-bgold="${c.id}" type="button"><i></i><span>${b.golden ? `✨ Golden – wins <b>${esc(c.golden.prize)}</b>` : `Go golden ✨ win <b>${esc(c.golden.prize)}</b> for ${gbp2(c.golden.price)} each`}</span></button>` : ''}
         ${bn ? `<div class="bx-bonus">🎁 +${bn} FREE ticket${bn > 1 ? 's' : ''}</div>` : ''}
         ${b.tickets ? `<div class="tix confirmed bx-tix">${b.tickets.map(t => `<span>#${t}</span>`).join('')}</div>` : ''}
         <div class="bx-row">${b.tickets ? `<a class="pill-btn" href="#comp-${c.id}">Change numbers</a>` : `<div class="qpill"><button data-bq="${c.id}" data-d="-1" aria-label="One less">−</button><b>${b.qty}</b><button data-bq="${c.id}" data-d="1" aria-label="One more">+</button></div>`}
-          <b class="bx-amt">${gbp2(b.qty * c.price)}</b></div>
+          <b class="bx-amt">${gbp2(b.qty * bUnit(b, c))}</b></div>
         <button class="bx-rm" data-brm="${c.id}" aria-label="Remove">Remove</button></div></div>`; }).join('')
       + (ups.length ? `<div class="ups">${ups.join('')}</div>` : '')
 
@@ -1683,6 +1708,7 @@ async function renderBasket(requote = true) {
   const pf = $('#promoF'); if (pf) pf.onsubmit = e => { e.preventDefault(); promoCode = $('#promoIn').value.trim().toUpperCase(); try { localStorage.setItem('ser_promo', promoCode); } catch { } if (!me && promoCode) { closeDrawers(); pendingAction = () => openDrawer('basket'); return authDialog('login', 'Log in to use your promo code'); } renderBasket(); };
   $$('[data-promo-clear]').forEach(x => x.onclick = () => { promoCode = ''; promoQ = null; promoErr = ''; try { localStorage.removeItem('ser_promo'); } catch { } renderBasket(false); });
   $$('[data-addone]').forEach(x => x.onclick = () => { const sc = $('.qa-row') ? $('.qa-row').scrollLeft : 0; const cur = basket.find(y => y.compId === x.dataset.addone); addToBasket(x.dataset.addone, (cur && !cur.tickets ? cur.qty : 0) + (+x.dataset.n || 1)); renderBasket().then(() => { const r = $('.qa-row'); if (r) r.scrollLeft = sc; }); toast(`+${x.dataset.n || 1} added ✓`); });
+  $$('[data-bgold]').forEach(x => x.onclick = () => { const it = basket.find(y => y.compId === x.dataset.bgold); if (it) { it.golden = !it.golden; saveBasket(); toast(it.golden ? '✨ Golden tickets on' : 'Back to standard tickets'); } renderBasket(); });
   $$('[data-bqset]').forEach(x => x.onclick = () => { const it = basket.find(y => y.compId === x.dataset.bqset); if (it) { it.qty = +x.dataset.n; saveBasket(); } renderBasket(); });
   const cb = $('#checkoutBtn'); if (cb) cb.onclick = () => checkout();
   const cc = $('#checkoutCard'); if (cc) cc.onclick = () => checkout('card');
@@ -1693,7 +1719,7 @@ async function checkout(method) {
   if (!me) { closeDrawers(); pendingAction = checkout; return authDialog('register', 'Register or log in to check out'); }
   const btn = $('#checkoutBtn'), btn2 = $('#checkoutCard'); if (btn) btn.disabled = true; if (btn2) btn2.disabled = true;
   try {
-    const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets })), useCredit, useCash, promo: promoCode || undefined, method: method === 'card' ? 'card' : undefined }); trackOrder(r);
+    const r = await api('/api/checkout', { items: basket.map(b => ({ compId: b.compId, qty: b.qty, tickets: b.tickets, golden: !!b.golden })), useCredit, useCash, promo: promoCode || undefined, method: method === 'card' ? 'card' : undefined }); trackOrder(r);
     basket = []; saveBasket(); promoCode = ''; promoQ = null; try { localStorage.removeItem('ser_promo'); } catch { } if (method === 'card' || (r.pending && r.pending.cardIntent)) r.payMode = 'card'; lastCheckout = r; closeDrawers(); await loadMe(); location.hash = 'checkout'; if (r.payMode === 'card' && r.pending && !(r.offer && !r.pending.cardOnly)) payByCard(r.pending.id);
   } catch (e) {
     toast(e.message, true); if (btn) btn.disabled = false; if (btn2) btn2.disabled = false;
@@ -1705,7 +1731,7 @@ async function checkout(method) {
   }
 }
 function itemCards(items, status) {
-  return items.map(i => `<div class="oc ${status}"><a class="oc-img" href="#comp-${i.compId}" style="${img(compImg(i.compId))}"></a><div class="oc-body"><a class="oc-title" href="#comp-${i.compId}">${esc(i.title)}</a><div class="oc-sub">${i.qty} ticket${i.qty > 1 ? 's' : ''}${i.unit ? ' · ' + gbp2(i.amount) : ' · free'}</div>${i.hiddenTickets ? `<div class="muted" style="font-size:13px;margin-top:6px">🔒 Ticket numbers revealed once payment is confirmed</div>` : `<div class="tix ${status}">${i.tickets.map(t => `<span>#${t}</span>`).join('')}</div>`}</div></div>`).join('');
+  return items.map(i => `<div class="oc ${status}"><a class="oc-img" href="#comp-${i.compId}" style="${img(compImg(i.compId))}"></a><div class="oc-body"><a class="oc-title" href="#comp-${i.compId}">${esc(i.title)}</a><div class="oc-sub">${i.golden ? '✨ ' : ''}${i.qty} ${i.golden ? 'golden ' : ''}ticket${i.qty > 1 ? 's' : ''}${i.unit ? ' · ' + gbp2(i.amount) : ' · free'}</div>${i.hiddenTickets ? `<div class="muted" style="font-size:13px;margin-top:6px">🔒 Ticket numbers revealed once payment is confirmed</div>` : `<div class="tix ${status}${i.golden ? ' gold' : ''}">${i.tickets.map(t => `<span>#${t}</span>`).join('')}</div>`}</div></div>`).join('');
 }
 let tuMethod = null;
 async function topupStart(amount) {

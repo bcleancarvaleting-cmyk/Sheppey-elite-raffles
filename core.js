@@ -91,6 +91,10 @@
       return map;
     }
     const unl = c => c.type === 'free' && !c.totalTickets;
+    // ✨ golden tickets
+    const goldOn = c => !!(c && c.golden && c.golden.on && c.golden.price > 0 && c.type === 'paid');
+    const unitOf = x => x.golden && goldOn(x.c) ? x.c.golden.price : x.c.price;
+    const isGoldenTicket = (db, c, t) => db.orders.some(o => o.status === 'confirmed' && o.items.some(i => i.compId === c.id && i.golden && (i.tickets || []).includes(t)));
     function stats(db, c) {
       let confirmed = 0, pending = 0;
       for (const o of db.orders) {
@@ -217,7 +221,7 @@
       return { discount: disc, promo: { code, label: P.type === 'percent' ? `${P.value}% off${P.cap ? ` (up to ${gbp(P.cap)})` : ''}` : `${gbp(P.value)} off` } };
     }
     function priceLines(db, u, paid, promoCode) {
-      const lines = paid.map(x => { const F = activeFlash(db, x.c), gross = x.c.price * x.qty; return { ...x, gross, disc: F && F.kind === 'percent' ? Math.floor(gross * F.value / 100) : 0, flash: F ? F.id : null }; });
+      const lines = paid.map(x => { const F = activeFlash(db, x.c), gross = unitOf(x) * x.qty; return { ...x, gross, disc: F && F.kind === 'percent' ? Math.floor(gross * F.value / 100) : 0, flash: F ? F.id : null }; });
       const pr = applyPromo(db, u, promoCode, lines);
       const subtotal = lines.reduce((a, l) => a + l.gross, 0), fd = lines.reduce((a, l) => a + (l.flash ? l.disc : 0), 0);
       return { lines, subtotal, discount: (pr.discount || 0) + fd, flashDisc: fd, total: subtotal - (pr.discount || 0) - fd, promo: pr.promo || null, promoError: pr.error || null };
@@ -294,7 +298,7 @@
     function publicComp(db, c) {
       const s = stats(db, c);
       return { id: c.id, title: c.title, description: c.description, image: c.image, category: c.category, type: c.type,
-        price: c.price, cashAlt: c.cashAlt, totalTickets: c.totalTickets, maxPerPerson: c.maxPerPerson, quickAdd: c.quickAdd,
+        price: c.price, cashAlt: c.cashAlt, totalTickets: c.totalTickets, maxPerPerson: c.maxPerPerson, quickAdd: c.quickAdd, golden: goldOn(c) ? { price: c.golden.price, prize: c.golden.prize } : null,
         endsAt: c.endsAt, autoDrawMin: c.autoDrawMin ?? 15, autoDrawStyles: c.autoDrawStyles || ['plinko'], autoDraw: autoOn(c) && !(c.gameMode && c.gameMode !== 'standard') ? { min: c.autoDrawMin ?? 15, paused: !!c.autoDrawPaused, note: c.autoDrawNote || '', at: ['soldout', 'ended', 'drawing'].includes(c.status) && !c.autoDrawPaused ? (c.autoDrawAt || (autoWhen(c) ? iso(autoWhen(c)) : null)) : null } : null, goLiveAt: c.status === 'scheduled' ? c.goLiveAt : null, featured: !!c.featured, status: c.status, prizes: c.prizes, createdAt: c.createdAt,
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwClaw: c.iwClaw || 'mix', iwFrozen: c.type !== 'free' && hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((B, i) => { const P = effP(B); return { prize: P.prize, icon: P.icon || '', credit: !!P.credit, ...boostInfo(B), count: P.count, cash: P.cash || 0, value: P.value || 0, alt: altOf(P), choose: B.choose || null, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length }; }), tboost: (c.iwTickets || []).filter(x => !x.won && tOn(x)).slice(0, 40).map(x => ({ t: x.ticket, prize: x.boost.prize, was: c.instant[x.i].prize, until: x.boost.until || undefined })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, prizeCost: c.prizeCost || 0, otherCost: c.otherCost || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
@@ -465,7 +469,7 @@
     const bankOn = s => s.bankPayments === true;
     function orderView(o, db) {
       return { id: o.id, ref: o.ref, source: o.source, status: o.status, total: o.total, credit: o.credit || 0, cash: o.cash || 0, due: o.due ?? o.total, card: o.card ? { reported: o.card.reported, verified: !!o.card.verified, at: o.card.at, problem: o.card.problem || '' } : null, createdAt: o.createdAt, confirmedAt: o.confirmedAt || null, expiresAt: o.expiresAt || null,
-        discount: o.discount || 0, cardOnly: !!o.cardOnly, cardIntent: !!o.cardIntent, viaCashflows: !!o.cf, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => { const sh = showTix(db, o, i); return { compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: sh ? i.tickets : [], hiddenTickets: !sh }; }) };
+        discount: o.discount || 0, cardOnly: !!o.cardOnly, cardIntent: !!o.cardIntent, viaCashflows: !!o.cf, bankDisc: o.bankDisc || 0, pennyOff: o.pennyOff || 0, promo: o.promo || null, items: o.items.map(i => { const sh = showTix(db, o, i); return { compId: i.compId, title: i.title, qty: i.qty, bonus: i.bonus || 0, unit: i.unit, amount: i.amount, tickets: sh ? i.tickets : [], hiddenTickets: !sh, golden: !!i.golden }; }) };
     }
     const bankChangedRecently = s => s.bankChangedAt && now() - Date.parse(s.bankChangedAt) < 21 * DAY;
     const bankOf = s => ({ bankName: s.bankName, accountName: s.accountName, sortCode: s.sortCode, accountNumber: s.accountNumber, note: s.bankNoteOn ? (s.bankNote || '') : '', changedAt: bankChangedRecently(s) ? s.bankChangedAt : null });
@@ -509,7 +513,7 @@ ${im ? `<tr><td><img src="${esc(im)}" width="600" alt="${esc(i.title)}" style="d
 <div style="font-size:11px;font-weight:800;letter-spacing:2px;color:${bg};margin-bottom:6px">YOUR TICKET NUMBER${i.tickets.length === 1 ? '' : 'S'}</div>${chips}</td></tr></table>`; }).join('');
     }
     function itemsTable(items, colour) {
-      return `<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;margin:12px 0;font-size:14px">${items.map(i => `<tr style="border-bottom:1px solid #23305e"><td style="color:#fff"><b>${esc(i.title)}</b><br>${i.tickets.map(t => `<span style="display:inline-block;margin:4px 4px 0 0;padding:4px 8px;border-radius:7px;background:${colour};color:${colour === '#22d36b' ? '#fff' : '#1a1000'};font-weight:800">#${t}</span>`).join('')}</td><td align="right" style="color:#fff;white-space:nowrap">${i.qty} × ${i.unit ? gbp(i.unit) : 'FREE'}</td></tr>`).join('')}</table>`;
+      return `<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;margin:12px 0;font-size:14px">${items.map(i => `<tr style="border-bottom:1px solid #23305e"><td style="color:#fff"><b>${esc(i.title)}${i.golden ? " · ✨ Golden tickets" : ""}</b><br>${i.tickets.map(t => `<span style="display:inline-block;margin:4px 4px 0 0;padding:4px 8px;border-radius:7px;background:${colour};color:${colour === '#22d36b' ? '#fff' : '#1a1000'};font-weight:800">#${t}</span>`).join('')}</td><td align="right" style="color:#fff;white-space:nowrap">${i.qty} × ${i.unit ? gbp(i.unit) : 'FREE'}</td></tr>`).join('')}</table>`;
     }
     function bankHtml(db, ref, total) {
       const s = db.settings;
@@ -693,7 +697,7 @@ ${name} ${phone || ''} ${town || ''}
     function makeOffer(db, o, u) {
       const s = db.settings; if (s.offerOn === false || o.cardOnly || o.status !== 'pending') return null;
       const pct = Math.max(5, Math.min(80, int(s.offerPct) || 30)), qty = Math.max(1, Math.min(20, int(s.offerQty) || 3)), mins = Math.max(2, Math.min(60, int(s.offerMins) || 10));
-      const it = o.items.find(i => { const c = db.comps.find(x => x.id === i.compId); if (!c || c.status !== 'live' || c.type !== 'paid' || c.auto || c.membersOnly || hasIW(c)) return false; const st = stats(db, c); return (unl(c) || st.available >= qty) && (!c.maxPerPerson || userHeld(db, u.id, c.id) + qty <= c.maxPerPerson); });
+      const it = o.items.find(i => { const c = db.comps.find(x => x.id === i.compId); if (i.golden || !c || c.status !== 'live' || c.type !== 'paid' || c.auto || c.membersOnly || hasIW(c)) return false; const st = stats(db, c); return (unl(c) || st.available >= qty) && (!c.maxPerPerson || userHeld(db, u.id, c.id) + qty <= c.maxPerPerson); });
       if (!it) return null; const c = db.comps.find(x => x.id === it.compId), price = Math.max(1, Math.round(c.price * qty * (100 - pct) / 100));
       o.offer = { compId: c.id, qty, price, was: c.price * qty, until: iso(now() + mins * 60e3) };
       return { ...o.offer, title: c.title, image: c.image, pct, orderId: o.id };
@@ -792,7 +796,8 @@ ${name} ${phone || ''} ${town || ''}
         prizePay: ['cash', 'credit', 'none', 'tickets'].includes(b.prizePay) ? b.prizePay : (b.cashPrize ? 'cash' : 'none'), cashPrize: false,
         prizeTicketsComp: str(b.prizeTicketsComp, 20), prizeTicketsQty: Math.min(1000, Math.max(0, int(b.prizeTicketsQty) || 0)), prizeWorth: Math.max(0, int(b.prizeWorth) || 0), prizeCost: Math.max(0, int(b.prizeCost) || 0), otherCost: Math.max(0, int(b.otherCost) || 0),
         bankerPlayers: Math.min(10, Math.max(1, int(b.bankerPlayers) || 1)), bankerMax: Math.max(0, int(b.bankerMax) || 0),
-        races: Math.min(20, Math.max(1, int(b.races) || 1)), raceLaps: Math.min(5, Math.max(1, int(b.raceLaps) || 1))
+        races: Math.min(20, Math.max(1, int(b.races) || 1)), raceLaps: Math.min(5, Math.max(1, int(b.raceLaps) || 1)),
+        golden: b.goldenOn && type === 'paid' ? { on: true, price: Math.max(0, int(b.goldenPrice) || 0), prize: str(b.goldenPrize, 80) } : null
       };
       if (!f.title) return { error: 'Give the competition a name.' };
       if (f.charityAmount && !f.charityName) return { error: 'Add the charity name for the donation.' };
@@ -822,6 +827,12 @@ ${name} ${phone || ''} ${town || ''}
       }
       if (f.image && !/^(\/uploads\/[a-f0-9]+\.(jpg|png|webp)|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|[a-z0-9_-]+\.(jpg|jpeg|png|webp|svg))$/i.test(f.image)) return { error: 'Image is not valid – upload it again.' };
       if (type === 'paid' && !(f.price >= 1)) return { error: 'Entry cost must be at least 1p.' };
+      if (f.golden) { // ✨ golden tickets: a pricier ticket that wins a bigger main prize
+        if (!(f.golden.price > f.price)) return { error: 'The golden ticket price must be more than the normal ticket price.' };
+        if (!f.golden.prize) return { error: 'Add the golden prize – what the main prize becomes if a golden ticket wins (e.g. £50 Cash).' };
+        if (f.ticketMode === 'pick') return { error: 'Golden tickets work with randomly allocated numbers – switch ticket numbers to random.' };
+        if (f.gameMode === 'banker' || f.gameMode === 'hilo') return { error: 'Golden tickets aren’t available on Elite Banker or Higher or Lower.' };
+      }
       if (type === 'free' && b.unlimited) {
         f.totalTickets = 0; f.ticketMode = 'random';
         if (!f.endsAt) return { error: 'Open-ended free draws need an end date – that\u2019s when they\u2019re drawn.' };
@@ -1264,8 +1275,8 @@ ${name} ${phone || ''} ${town || ''}
         let mine = [];
         if (bingo) { const u = await currentUser(db, req.userToken); if (u) for (const o of db.orders) if (o.userId === u.id && o.status === 'confirmed') for (const it of o.items) if (it.compId === c.id) mine.push(...it.tickets); }
         return ok({ bingo, mine, serverNow: now(), comp: publicComp(db, c), method: c.gameMode && c.gameMode !== 'standard' ? 'game' : (c.drawMethod || (c.type === 'free' ? 'wheel' : 'number')), prizes, lms: lmsPublic(c),
-          winners: shown.map(w => ({ prizeIndex: w.prizeIndex, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town })),
-          pending: hidden.filter(w => w.show || w.race).map(w => ({ prizeIndex: w.prizeIndex, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, method: w.method, show: w.show || { kind: 'race', startAt: w.race.startAt, dur: w.race.dur + 6000 }, race: w.race || null })),
+          winners: shown.map(w => ({ prizeIndex: w.prizeIndex, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, golden: !!w.golden, basePrize: w.basePrize || '' })),
+          pending: hidden.filter(w => w.show || w.race).map(w => ({ prizeIndex: w.prizeIndex, prize: w.prize, ticket: w.ticket, name: w.name, town: w.town, golden: !!w.golden, basePrize: w.basePrize || '', method: w.method, show: w.show || { kind: 'race', startAt: w.race.startAt, dur: w.race.dur + 6000 }, race: w.race || null })),
           pool: { tickets, groups, total: unl(c) ? Math.max(1, ...tickets.map(t => t[0])) : c.totalTickets } });
       }
       if (p === '/api/games' && M === 'GET') {
@@ -1456,7 +1467,7 @@ ${name} ${phone || ''} ${town || ''}
         const c = db.comps.find(x => x.id === o.offer.compId); if (!c || c.status !== 'live') return err(400, 'That competition has closed.');
         const qty = o.offer.qty, st = stats(db, c); if (!unl(c) && st.available < qty) return err(409, 'Not enough tickets left for this offer.');
         if (c.maxPerPerson && userHeld(db, u.id, c.id) + qty > c.maxPerPerson) return err(400, `You’ve reached the limit for ${c.title}.`);
-        const tickets = allocate(db, c, qty); let it = o.items.find(i => i.compId === c.id);
+        const tickets = allocate(db, c, qty); let it = o.items.find(i => i.compId === c.id && !i.golden);
         if (!it) { it = { compId: c.id, title: c.title, qty: 0, paidQty: 0, bonus: 0, unit: c.price, gross: 0, amount: 0, tickets: [] }; o.items.push(it); }
         it.qty += qty; it.paidQty = (it.paidQty || 0) + qty; it.gross = (it.gross || 0) + c.price * qty; it.amount += o.offer.price; it.tickets.push(...tickets);
         o.total += o.offer.price; o.due = (o.due ?? o.total - o.offer.price) + o.offer.price; o.offer.taken = iso(now());
@@ -1756,10 +1767,10 @@ ${name} ${phone || ''} ${town || ''}
         if (strikeBan(u)) return err(403, `${Math.max(1, Number(s.strikeLimit) || 5)} orders weren’t paid in time, so new entries are paused until ${new Date(u.strikeBanUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}.`, { strikeBan: u.strikeBanUntil });
         if (sf.excludedUntil && Date.parse(sf.excludedUntil) > now()) return err(403, `You've taken a break from playing until ${new Date(sf.excludedUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. You can't enter until then.`, { excluded: true });
         const raw = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
-        const merged = new Map(), pickMap = new Map();
+        const merged = new Map(), pickMap = new Map(), goldQ = new Map();
         for (const it of raw) {
           const q = int(it.qty); if (!(q >= 1)) return err(400, 'Basket quantities must be at least 1.');
-          const id = String(it.compId); merged.set(id, (merged.get(id) || 0) + q);
+          const id = String(it.compId); merged.set(id, (merged.get(id) || 0) + q); if (it.golden) goldQ.set(id, (goldQ.get(id) || 0) + q);
           if (Array.isArray(it.tickets) && it.tickets.length) pickMap.set(id, (pickMap.get(id) || []).concat(it.tickets.slice(0, 1000).map(int)));
         }
         if (!merged.size) return err(400, 'Your basket is empty.');
@@ -1786,22 +1797,30 @@ ${name} ${phone || ''} ${town || ''}
           let bonus = c.type === 'paid' ? bundleBonus(c, qty) : 0;
           { const F = activeFlash(db, c); if (F && F.kind === 'bogo') bonus += Math.floor(qty / F.buy) * F.free; }
           if (bonus) { if (c.maxPerPerson) bonus = Math.min(bonus, c.maxPerPerson - have - qty); if (st.available !== null) bonus = Math.min(bonus, st.available - qty); bonus = Math.max(0, bonus); }
-          (c.type === 'free' ? free : paid).push({ c, qty, picks, bonus });
+          const gq = Math.min(qty, goldQ.get(compId) || 0);
+          if (gq && !goldOn(c)) return err(400, `${c.title} doesn’t have golden tickets any more – please re-add your tickets.`, { compId });
+          if (c.type === 'free') free.push({ c, qty, picks, bonus });
+          else if (!gq) paid.push({ c, qty, picks, bonus });
+          else { // split into a standard line and a ✨ golden line (bonus tickets follow the standard line, or the golden one if it's all golden)
+            if (qty - gq) paid.push({ c, qty: qty - gq, picks, bonus });
+            paid.push({ c, qty: gq, picks: null, bonus: qty - gq ? 0 : bonus, golden: true });
+          }
         }
         const PR = priceLines(db, u, paid, b.promo);
         if (b.promo && PR.promoError) return err(400, PR.promoError, { promo: true });
-        if (b.quote) return ok({ lines: PR.lines.map(l => ({ compId: l.c.id, qty: l.qty, bonus: l.bonus, gross: l.gross, disc: l.disc })), subtotal: PR.subtotal, flashDisc: PR.flashDisc || 0, discount: PR.discount, total: PR.total, promo: PR.promo, credit: Math.min(ensureWallet(u).credit, PR.total), cash: u.balance || 0, bankPct: Math.max(0, Number(s.bankDiscount) || 0) });
-        { const grossPaid = paid.reduce((a, x) => a + x.c.price * x.qty, 0); if (s.minSpend > 0 && paid.length && grossPaid < s.minSpend) return err(400, `The minimum spend is ${gbp(s.minSpend)} per order – add ${gbp(s.minSpend - grossPaid)} more to check out.`, { minSpend: s.minSpend, short: s.minSpend - grossPaid }); }
+        if (b.quote) return ok({ lines: PR.lines.map(l => ({ compId: l.c.id, qty: l.qty, bonus: l.bonus, gross: l.gross, disc: l.disc, golden: !!l.golden })), subtotal: PR.subtotal, flashDisc: PR.flashDisc || 0, discount: PR.discount, total: PR.total, promo: PR.promo, credit: Math.min(ensureWallet(u).credit, PR.total), cash: u.balance || 0, bankPct: Math.max(0, Number(s.bankDiscount) || 0) });
+        { const grossPaid = paid.reduce((a, x) => a + unitOf(x) * x.qty, 0); if (s.minSpend > 0 && paid.length && grossPaid < s.minSpend) return err(400, `The minimum spend is ${gbp(s.minSpend)} per order – add ${gbp(s.minSpend - grossPaid)} more to check out.`, { minSpend: s.minSpend, short: s.minSpend - grossPaid }); }
         const spend = PR.total;
         if (spend) for (const [k, ms, label] of [['day', DAY, 'daily'], ['week', 7 * DAY, 'weekly'], ['month', 30 * DAY, 'monthly']]) {
           const lim = sf.limits[k]; if (!lim) continue;
           const used = spentSince(db, u, ms);
           if (used + spend > lim) return err(403, `This would take you over your ${label} spend limit of ${gbp(lim)} (you've spent ${gbp(used)}). You can change limits in Safe Play.`, { limit: true });
         }
-        const mk = list => list.map(({ c, qty, picks, bonus, disc }) => {
+        const mk = list => list.map(({ c, qty, picks, bonus, disc, golden }) => {
           let tickets = allocate(db, c, qty, picks);
           if (bonus && tickets) { const tmp = { status: 'pending', items: [{ compId: c.id, qty, tickets }] }; db.orders.push(tmp); const extra = allocate(db, c, bonus, null); db.orders.pop(); if (extra) tickets = tickets.concat(extra).sort((a, z) => a - z); else bonus = 0; }
-          return { compId: c.id, title: c.title, qty: qty + (bonus || 0), paidQty: qty, bonus: bonus || 0, unit: c.price, gross: c.price * qty, amount: c.price * qty - (disc || 0), tickets };
+          const unit = unitOf({ c, golden });
+          return { compId: c.id, title: c.title, qty: qty + (bonus || 0), paidQty: qty, bonus: bonus || 0, unit, gross: unit * qty, amount: unit * qty - (disc || 0), tickets, ...(golden && goldOn(c) ? { golden: true } : {}) };
         });
         const out = {};
         const iwLines = PR.lines.filter(x => hasIW(x.c) && x.c.type !== 'free');
@@ -3114,6 +3133,8 @@ ${name} ${phone || ''} ${town || ''}
       const prizes = c.prizes.length ? c.prizes : [c.title];
       const idx = c.winners.length;
       const w = Object.assign({ prize: prizes[idx], prizeIndex: idx, ticket, userId: g.userId, orderRef: g.ref, name: g.name, town: g.town, at: iso(now()), by: admin.email }, extra);
+      // ✨ a golden ticket that wins the main prize (the last one drawn) wins the golden prize instead
+      if (goldOn(c) && idx === prizes.length - 1 && isGoldenTicket(db, c, ticket)) { w.golden = true; w.basePrize = w.prize; w.prize = c.golden.prize; }
       if (!w.amount && (payOf(c) === 'cash' || payOf(c) === 'credit')) w.amount = parsePence(w.prize);
       c.winners.push(w);
       c.status = c.winners.length >= prizes.length ? 'drawn' : 'drawing';
