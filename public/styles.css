@@ -2218,10 +2218,34 @@ body.holding{padding-bottom:0!important}
 .ob-no{display:block;margin:10px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline;font:600 13px Inter;cursor:pointer}
 @keyframes obIn{from{transform:scale(.9);opacity:0}}
 
-#flashBar{position:sticky;top:var(--topbar-h,64px);z-index:40;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;padding:9px 14px;text-decoration:none;color:#fff;font:700 13px Inter;background:linear-gradient(90deg,#b3001e,#ff1f3d,#ff7a1a,#ff1f3d,#b3001e);background-size:300% 100%;animation:fbSlide 6s linear infinite;box-shadow:0 6px 18px rgba(255,31,61,.35)}
-#flashBar.soon{background:linear-gradient(90deg,#14205a,#1f5bff,#14205a);background-size:300% 100%}
-#flashBar b{font-weight:900;letter-spacing:.06em}.fb-deal{padding:3px 10px;border-radius:99px;background:#ffd84d;color:#1a1000;font:900 13px Inter;letter-spacing:.04em}
-.fb-cd b{font-family:'Russo One',Inter;font-size:15px;letter-spacing:.04em}#flashBar em{font-style:normal;text-decoration:underline}
+/* ---- Happy Hour card ---- */
+#flashBar{position:relative;z-index:5;padding:12px 14px 2px}
+#flashBar .fb-card{display:block;max-width:720px;margin:0 auto;padding:2px;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#ffd84d,#ff9f1a 40%,#ff1f3d)}
+#flashBar.on .fb-card{background:linear-gradient(135deg,#ffd84d,#ff1f3d 50%,#ff5a1f);box-shadow:0 0 26px rgba(255,31,61,.5)}
+.fb-card>div{background:#0f1650}.fb-card>.fb-top{border-radius:16px 16px 0 0;padding:14px 16px 6px}.fb-card>.fb-row{padding:6px 16px 10px}.fb-card>.fb-prog{border-radius:0 0 16px 16px;padding:0 16px 14px}
+#flashBar.on .fb-card>div{background:#3a0710}
+.fb-top{display:flex;align-items:center;gap:10px}
+.fb-ic{flex:none;width:40px;height:40px;border-radius:12px;background:#ffd84d;display:grid;place-items:center}.fb-ic svg{width:22px;height:22px;fill:#0f1650}#flashBar.on .fb-ic svg{fill:#3a0710}
+.fb-tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.fb-tt b{font:400 18px 'Russo One',Inter;letter-spacing:.04em}
+.fb-when{font:600 12px Inter;color:#b9c0ff}#flashBar.on .fb-when{color:#ffb3bd}
+.fb-live{display:flex;align-items:center;gap:6px;font:900 11px Inter;letter-spacing:.12em;color:#ffd84d}
+.fb-dot{position:relative;width:8px;height:8px;border-radius:50%;background:#39ff7a}.fb-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:#39ff7a;animation:fbPing 1.2s ease-out infinite}
+@keyframes fbPing{to{transform:scale(2.4);opacity:0}}
+.fb-pill{flex:none;text-align:center;line-height:1;padding:7px 10px;border-radius:10px;background:#ff1f3d;color:#fff}
+#flashBar.on .fb-pill{background:#ffd84d;color:#3a0710}
+.fb-pill b{display:block;font:900 22px Inter}.fb-pill b.sm{font-size:15px}.fb-pill small{display:block;margin-top:3px;font:800 10px Inter;letter-spacing:.1em}
+.fb-row{display:flex;align-items:center;gap:10px}
+.fb-lbl{flex:none;width:64px;font:700 12px Inter;color:#b9c0ff}#flashBar.on .fb-lbl{color:#ffb3bd}
+.fb-boxes{flex:1;display:flex;gap:6px}
+.fb-boxes span{flex:1;text-align:center;padding:6px 0;border-radius:10px;background:#1c2266}#flashBar.on .fb-boxes span{background:#5a0d18}
+.fb-boxes b{display:block;font:400 24px/1 'Russo One',Inter}.fb-boxes b.hot{color:#ffd84d}
+.fb-boxes small{display:block;margin-top:2px;font:700 9px Inter;letter-spacing:.1em;color:#b9c0ff}#flashBar.on .fb-boxes small{color:#ffb3bd}
+.fb-go{flex:none;font:800 13px Inter;font-style:normal;color:#ffd84d}
+.fb-prog span{display:block;height:6px;border-radius:99px;background:#1c2266;overflow:hidden}#flashBar.on .fb-prog span{background:#5a0d18}
+.fb-prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd84d,#ff1f3d);transition:width 1s linear}
+@media (max-width:380px){.fb-go{display:none}}
+@media (prefers-reduced-motion:reduce){.fb-dot::after{animation:none}.fb-prog i{transition:none}}
 @keyframes fbSlide{to{background-position:300% 0}}
 .flash-rib{position:absolute;z-index:3;right:-34px;top:16px;transform:rotate(35deg);padding:5px 40px;background:linear-gradient(90deg,#ff1f3d,#ff7a1a);color:#fff;font:900 11px Inter;letter-spacing:.06em;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap}
 .ccard .img{overflow:hidden}
@@ -3535,3 +3559,33 @@ img.ig-ic{border-radius:10px}
 .igc-go:not(:disabled){animation:igcPulse 1.1s ease-in-out infinite}@keyframes igcPulse{50%{box-shadow:0 0 0 5px #2a2d33,0 0 0 8px #c9ced6,0 7px 0 8px #2a2d33,0 0 60px rgba(255,40,60,1),inset 0 -6px 12px rgba(0,0,0,.35)}}
 .igc-go:active:not(:disabled){transform:translateY(5px);box-shadow:0 0 0 5px #2a2d33,0 0 0 8px #c9ced6,0 2px 0 8px #2a2d33}
 .igc-go:disabled,.igc-mv:disabled{filter:grayscale(.75) brightness(.6);cursor:default;animation:none}
+
+/* ---------- site themes ---------- */
+/* Festive Frost – 1 Dec to 6 Jan (or ?theme=frost) */
+body.theme-frost{--bg:#123f66;--bg2:#103a5f;--panel:#15466f;--panel2:#1b5383;--line:#2b6496;--line2:#3f80b8;--blue:#2f9be8;--blue2:#9fdcff;--red:#e0233f;--muted:#bcd9f0;--grad:linear-gradient(90deg,#2f9be8,#e0233f)}
+body.theme-frost::before{background:radial-gradient(1000px 560px at 50% -12%,rgba(214,240,255,.45),transparent 65%),linear-gradient(180deg,#2c74ab 0%,#1a5283 38%,#103a5f 100%)}
+body.theme-frost::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.7;background-image:radial-gradient(2px 2px at 20px 30px,#fff 50%,transparent 51%),radial-gradient(2px 2px at 140px 80px,#fff 50%,transparent 51%),radial-gradient(3px 3px at 90px 150px,rgba(255,255,255,.9) 50%,transparent 51%),radial-gradient(1.5px 1.5px at 180px 190px,#fff 50%,transparent 51%),radial-gradient(2px 2px at 50px 220px,rgba(255,255,255,.8) 50%,transparent 51%);background-size:220px 240px;animation:snowFall 14s linear infinite}
+@keyframes snowFall{to{background-position:30px 480px}}
+body.theme-frost .topbar{background:rgba(21,70,111,.84)}
+body.theme-frost .topbar::after{background:linear-gradient(90deg,#bfe8ff,#2f9be8,#e0233f)}
+body.theme-frost #flashBar .fb-card>div{background:rgba(240,249,255,.96);color:#0b2545}
+body.theme-frost #flashBar .fb-card{background:linear-gradient(135deg,#ffffff,#8fd0f5 50%,#e0233f)}
+body.theme-frost #flashBar .fb-ic{background:#e0233f}body.theme-frost #flashBar .fb-ic svg{fill:#fff}
+body.theme-frost #flashBar .fb-when,body.theme-frost #flashBar .fb-lbl,body.theme-frost #flashBar .fb-boxes small{color:#3d6a8f}
+body.theme-frost #flashBar .fb-boxes span,body.theme-frost #flashBar .fb-prog span{background:#dff1fc}
+body.theme-frost #flashBar .fb-boxes b.hot{color:#e0233f}body.theme-frost #flashBar .fb-pill{background:#e0233f;color:#fff}
+body.theme-frost #flashBar .fb-prog i{background:linear-gradient(90deg,#5fb8ea,#e0233f)}
+/* Power Hour – the whole site goes red while a Happy Hour is live (wins over Frost) */
+body.power-hour{--bg:#2a050b;--bg2:#320710;--panel:#3a0a12;--panel2:#4a0d18;--line:#5a1420;--line2:#7a1c2c;--blue:#ff5a1f;--blue2:#ffb3a0;--red:#ff1f3d;--muted:#f0a9b3;--grad:linear-gradient(90deg,#ff5a1f,#ff1f3d)}
+body.power-hour::before{background:radial-gradient(1000px 520px at 50% -8%,rgba(255,31,61,.38),transparent 62%),linear-gradient(180deg,#3d0611 0%,#1a0207 100%)}
+body.power-hour::after{display:none}
+body.power-hour .topbar{background:rgba(42,5,11,.88)}
+body.power-hour .topbar::after{background:linear-gradient(90deg,#ffd84d,#ff1f3d,#ff5a1f)}
+body.power-hour.theme-frost #flashBar .fb-card>div{background:#3a0710;color:#fff}
+body.power-hour.theme-frost #flashBar .fb-card{background:linear-gradient(135deg,#ffd84d,#ff1f3d 50%,#ff5a1f)}
+body.power-hour.theme-frost #flashBar .fb-ic{background:#ffd84d}body.power-hour.theme-frost #flashBar .fb-ic svg{fill:#3a0710}
+body.power-hour.theme-frost #flashBar .fb-when,body.power-hour.theme-frost #flashBar .fb-lbl,body.power-hour.theme-frost #flashBar .fb-boxes small{color:#ffb3bd}
+body.power-hour.theme-frost #flashBar .fb-boxes span,body.power-hour.theme-frost #flashBar .fb-prog span{background:#5a0d18}
+body.power-hour.theme-frost #flashBar .fb-boxes b.hot{color:#ffd84d}body.power-hour.theme-frost #flashBar .fb-pill{background:#ffd84d;color:#3a0710}
+body.power-hour.theme-frost #flashBar .fb-prog i{background:linear-gradient(90deg,#ffd84d,#ff1f3d)}
+@media (prefers-reduced-motion:reduce){body.theme-frost::after{animation:none}}

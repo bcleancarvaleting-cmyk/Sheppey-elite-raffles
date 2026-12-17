@@ -361,16 +361,41 @@ const saleP = c => c.flash && c.flash.kind === 'percent' ? Math.round(c.price * 
 const priceHTML = (c, fmt = gbp) => { const sp = saleP(c); return sp != null ? `<s class="was">${fmt(c.price)}</s> <span class="sale">${fmt(sp)}</span>` : fmt(c.price); };
 const flashRibbon = c => c.flash && c.status === 'live' ? `<span class="flash-rib">⚡ ${esc(c.flash.label)}</span>` : '';
 let flashT = null;
+// ---- site themes: Festive Frost (1 Dec – 6 Jan) and Power Hour (whole site turns red while a Happy Hour is live) ----
+// preview any time with ?theme=frost, ?theme=power or ?theme=normal (remembered for this tab)
+const themePreview = (() => { try { const q = new URLSearchParams(location.search).get('theme'); if (q) sessionStorage.setItem('themePreview', q); return sessionStorage.getItem('themePreview') || ''; } catch (e) { return ''; } })();
+function isFrostSeason() { const P = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const m = +P.month, d = +P.day; return m === 12 || (m === 1 && d <= 6); }
+function setPower(on) { if (themePreview === 'power') on = true; if (themePreview === 'normal') on = false;
+  document.body.classList.toggle('power-hour', !!on); const mc = document.querySelector('meta[name="theme-color"]');
+  if (mc) mc.content = on ? '#2a050b' : document.body.classList.contains('theme-frost') ? '#174a76' : '#050a1c'; }
+function applyTheme() { const frost = themePreview === 'frost' || (themePreview !== 'normal' && isFrostSeason());
+  document.body.classList.toggle('theme-frost', frost); setPower(document.body.classList.contains('power-hour')); }
+applyTheme();
+const fbTime = ms => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '').replace(/\s/g, '').toLowerCase();
+const FB_BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function flashBar() {
   let bar = $('#flashBar'); const L = (site.flash || []); clearInterval(flashT);
-  if (!L.length) { if (bar) bar.remove(); return; }
-  if (!bar) { bar = document.createElement('a'); bar.id = 'flashBar'; document.querySelector('header.topbar').insertAdjacentElement('afterend', bar); }
-  const tick = () => { const t = Date.now(), f = L.find(x => Date.parse(x.endAt) > t); if (!f) { bar.remove(); clearInterval(flashT); return; }
-    const live = Date.parse(f.startAt) <= t, ms = (live ? Date.parse(f.endAt) : Date.parse(f.startAt)) - t, hh = Math.floor(ms / 36e5), mm = Math.floor(ms / 6e4) % 60, ss = Math.floor(ms / 1e3) % 60;
-    const cd = `${hh ? hh + ':' : ''}${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-    bar.href = f.compIds.length === 1 ? '#comp-' + f.compIds[0] : '#competitions'; bar.className = live ? 'on' : 'soon';
-    bar.innerHTML = live ? `<b>⚡ ${esc(f.title).toUpperCase()}</b><span class="fb-deal">${esc(f.label)}</span><span>${f.compIds.length ? 'selected prizes' : 'EVERYTHING'}</span><span class="fb-cd">ends in <b>${cd}</b></span><em>Shop now →</em>` : `<b>⚡ ${esc(f.title).toUpperCase()}</b><span>${esc(f.label)} starts in</span><span class="fb-cd"><b>${cd}</b></span>`;
-    const was = bar.dataset.live; bar.dataset.live = live ? '1' : '0'; if (was === '0' && live) loadComps().then(() => route()).catch(() => { }); };
+  if (!L.length) { if (bar) bar.remove(); setPower(false); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'flashBar'; document.querySelector('header.topbar').insertAdjacentElement('afterend', bar); }
+  const tick = () => { const t = Date.now(), f = L.find(x => Date.parse(x.endAt) > t); if (!f) { bar.remove(); clearInterval(flashT); setPower(false); return; }
+    const st = Date.parse(f.startAt), en = Date.parse(f.endAt), live = st <= t, ms = (live ? en : st) - t, hh = Math.floor(ms / 36e5), mm = Math.floor(ms / 6e4) % 60, ss = Math.floor(ms / 1e3) % 60;
+    const key = f.id + (live ? ':on' : ':soon');
+    if (bar.dataset.key !== key) {
+      const m = /^(\d+%)\s*OFF$/i.exec(f.label || ''), scope = f.compIds.length ? 'SELECTED' : 'ALL';
+      const pill = m ? `<b>${esc(m[1])}</b><small>OFF ${scope}</small>` : `<b class="sm">${esc(f.label)}</b><small>${f.compIds.length ? 'SELECTED' : 'EVERYTHING'}</small>`;
+      bar.className = live ? 'on' : 'soon';
+      bar.innerHTML = `<a class="fb-card" href="${f.compIds.length === 1 ? '#comp-' + f.compIds[0] : '#competitions'}">
+        <div class="fb-top"><span class="fb-ic">${FB_BOLT}</span><div class="fb-tt">${live ? '<small class="fb-live"><i class="fb-dot"></i>LIVE NOW</small>' : ''}<b>${esc(f.title).toUpperCase()}</b><span class="fb-when">${fbTime(st)} – ${fbTime(en)}</span></div><span class="fb-pill">${pill}</span></div>
+        <div class="fb-row"><span class="fb-lbl">${live ? 'Ends in' : 'Starts in'}</span><div class="fb-boxes"><span><b data-u="h">00</b><small>HRS</small></span><span><b data-u="m">00</b><small>MINS</small></span><span><b data-u="s" class="hot">00</b><small>SECS</small></span></div>${live ? '<em class="fb-go">Shop now →</em>' : ''}</div>
+        <div class="fb-prog"><span><i></i></span></div></a>`;
+      const was = bar.dataset.live; bar.dataset.live = live ? '1' : '0'; bar.dataset.key = key; setPower(live);
+      if (was === '0' && live) loadComps().then(() => route()).catch(() => { });
+    }
+    const p2 = n => String(n).padStart(2, '0'), q = u => bar.querySelector(`[data-u="${u}"]`);
+    q('h').textContent = p2(hh); q('m').textContent = p2(mm); q('s').textContent = p2(ss);
+    const pct = live ? (en - t) / Math.max(1, en - st) : Math.max(0, 1 - ms / 36e5);
+    bar.querySelector('.fb-prog i').style.width = Math.max(0, Math.min(100, pct * 100)).toFixed(1) + '%'; };
   tick(); flashT = setInterval(tick, 1000);
 }
 // ---- sharing with the customer's own referral code ----
