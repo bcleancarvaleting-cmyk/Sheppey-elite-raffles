@@ -264,7 +264,7 @@
         for (const u of db.users) if ((u.favs || []).includes(c.id)) pushTo(db, x => x.userId === u.id, { title: '❤️ It’s live!', body: `${c.title} has just launched – get your tickets.`, url: '/#comp-' + c.id });
         if (c.launchPush) pushTo(db, () => true, { title: '🚀 New competition live!', body: `${c.title} – ${c.type === 'free' ? 'FREE to enter' : gbp(c.price) + ' a ticket'}. Get in early!`, url: '/#comp-' + c.id }); }
       for (const c of db.comps) if (c.auto && syncElite(db, c)) dirty = true;
-      for (const o of db.orders) if (o.status === 'pending' && Date.parse(o.expiresAt) < t) { if (o.cardOnly || o.cardIntent) { failOrder(db, o, 'card-timeout'); dirty = true; continue; } o.status = 'expired'; releaseCredit(db, o, 'expired'); dirty = true; if (o.userId && o.source === 'online' && !o.cardOnly && (o.due ?? o.total) > 0) addStrike(db, db.users.find(x => x.id === o.userId), o); }
+      for (const o of db.orders) if (o.status === 'pending' && Date.parse(o.expiresAt) < t) { if (o.cardOnly || o.cardIntent) { if (cfJobsOf(o).length && h.cfRetrieve) continue; failOrder(db, o, 'card-timeout'); dirty = true; continue; } o.status = 'expired'; releaseCredit(db, o, 'expired'); dirty = true; if (o.userId && o.source === 'online' && !o.cardOnly && (o.due ?? o.total) > 0) addStrike(db, db.users.find(x => x.id === o.userId), o); }
       for (const c of db.comps) { const before = c.status; refreshComp(db, c); if (c.status !== before) dirty = true; }
       if (db.pushQueue && db.pushQueue.length) {
         const due = db.pushQueue.filter(q => Date.parse(q.at) <= t);
@@ -971,6 +971,89 @@ ${name} ${phone || ''} ${town || ''}
       };
     }
 
+    // ---- Cashflows: result is always confirmed by a signed lookup with Cashflows itself, never from what the browser or webhook says
+    const CF_FAIL = /^(failed|cancel|declin|reject|expire|error|refus)/i;
+    async function cfApply0(db, o) {
+      const jobs = o ? (o.cfJobs && o.cfJobs.length ? o.cfJobs : o.cf ? [o.cf] : []) : [];
+      if (!jobs.length) return { state: 'unknown' };
+      if (o.status === 'confirmed' && o.card && o.card.verified) return { state: 'paid' };
+      const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
+      // every payment attempt is checked – a customer who retried may have paid on an earlier attempt
+      let paid = null, paidN = 0, anyPending = false, anyFail = false, unknown = false, last = null;
+      for (const j of jobs) {
+        let r; try { r = await h.cfRetrieve(cfg, j.jobRef, j.payRef); } catch (e) { console.warn('Cashflows lookup failed:', e.message); unknown = true; continue; }
+        j.status = r.status; j.checkedAt = iso(now()); last = r;
+        if (/^paid$/i.test(r.status)) { paidN++; if (!paid) paid = r; } else if (CF_FAIL.test(r.status)) anyFail = true; else anyPending = true;
+      }
+      const r = paid || last; if (!r) return { state: 'unknown' };
+      const mark = extra => { o.card = { ...(o.card || {}), at: iso(now()), provider: 'cashflows', status: r.status, ...extra }; };
+      if (paid) {
+        const due = (o.due ?? o.total) / 100; mark({ reported: true });
+        if (Math.abs(Number(r.amount) - due) > 0.001) { o.card.problem = `Cashflows says paid but the amount (${r.amount}) doesn\u2019t match the order (${due.toFixed(2)})`; return { state: 'problem' }; }
+        if (o.status === 'cancelled' && /^card-/.test(o.cancelReason || '')) o.status = 'expired';
+        // confirmed meanwhile (another check got there first, or staff confirmed it by hand) – the card payment is simply that order's payment
+        if (o.status === 'confirmed') { o.card.reported = true; o.card.verified = true; if (!o.confirmedBy || o.confirmedBy === 'Cashflows') o.confirmedBy = 'Cashflows'; if (paidN > 1) o.card.problem = `Paid ${paidN} times through Cashflows – refund the extra payment(s) in the Cashflows portal`; return { state: 'paid' }; }
+        if (!['pending', 'expired'].includes(o.status)) { o.card.problem = `Payment arrived but the order is ${o.status} – check in Cashflows and refund or reopen`; return { state: 'problem' }; }
+        if (o.status === 'expired') { const e = reallocate(db, o); if (e) { o.card.problem = e; return { state: 'problem' }; } }
+        clearStrike(db, o); o.status = 'confirmed'; o.confirmedAt = iso(now()); o.confirmedBy = 'Cashflows'; const cu = db.users.find(x => x.id === o.userId); if (cu) emailConfirmed(db, cu, o); settleInstant(db); jackpotSweep(db);
+        o.card.reported = true; o.card.verified = true; if (paidN > 1) o.card.problem = `Paid ${paidN} times through Cashflows – refund the extra payment(s) in the Cashflows portal`; return { state: 'paid' };
+      }
+      if (anyFail && !anyPending && !unknown) { mark({ reported: false }); if (o.status === 'pending' && o.cardOnly) failOrder(db, o, 'card-declined'); return { state: 'failed' }; }
+      return { state: 'pending' };
+    }
+    // ---- top-ups paid by card: credit exactly once, only after a signed lookup / verified callback
+    function tuCredit(db, t, by) {
+      if (t.status !== 'pending') return false; const u = db.users.find(x => x.id === t.userId); if (!u) return false;
+      addCredit(u, t.amount, 'topup', `Top-up ${t.ref}`); if (t.bonus) addCredit(u, t.bonus, 'bonus', `Top-up bonus (${t.ref})`);
+      t.status = 'confirmed'; t.closedAt = iso(now()); t.by = by;
+      pushTo(db, x => x.userId === u.id, { title: '💷 Funds added!', body: `${gbp(t.amount + t.bonus)} credit is in your account${t.bonus ? ` (includes ${gbp(t.bonus)} bonus)` : ''}. Go play!`, url: '/#competitions' });
+      return true;
+    }
+    async function cfApplyTopup0(db, t) {
+      const jobs = t.cfJobs && t.cfJobs.length ? t.cfJobs : t.cf ? [t.cf] : []; if (!jobs.length) return { state: 'unknown' };
+      if (t.status === 'confirmed') return { state: 'paid' };
+      const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
+      let paid = null, anyPending = false, anyFail = false, unknown = false;
+      for (const j of jobs) { let r; try { r = await h.cfRetrieve(cfg, j.jobRef, j.payRef); } catch (e) { unknown = true; continue; } j.status = r.status; j.checkedAt = iso(now()); if (/^paid$/i.test(r.status)) { if (!paid) paid = r; } else if (CF_FAIL.test(r.status)) anyFail = true; else anyPending = true; }
+      if (paid) { if (Math.abs(Number(paid.amount) - t.amount / 100) > 0.001) { t.problem = `Cashflows says paid but the amount (${paid.amount}) doesn\u2019t match the top-up`; return { state: 'problem' }; } tuCredit(db, t, 'Cashflows'); return { state: 'paid' }; }
+      if (anyFail && !anyPending && !unknown) { if (t.status === 'pending') { t.status = 'cancelled'; t.closedAt = iso(now()); } return { state: 'failed' }; }
+      return { state: 'pending' };
+    }
+    // One Cashflows check per order at a time: the webhook, the customer's "paid" page, staff and the background sweep
+    // can all ask at once – they share the same answer instead of racing each other (which used to flag paid orders as problems)
+    const CF_RUN = new Map();
+    function cfOnce(key, fn) { if (CF_RUN.has(key)) return CF_RUN.get(key); const pr = Promise.resolve().then(fn).finally(() => CF_RUN.delete(key)); CF_RUN.set(key, pr); return pr; }
+    const cfApply = (db, o) => cfOnce('o:' + o.id, () => o.status === 'confirmed' && o.card && o.card.verified ? { state: 'paid' } : cfApply0(db, o));
+    const cfApplyTopup = (db, t) => cfOnce('t:' + t.id, () => t.status === 'confirmed' ? { state: 'paid' } : cfApplyTopup0(db, t));
+    const cfJobsOf = x => x.cfJobs && x.cfJobs.length ? x.cfJobs : x.cf ? [x.cf] : [];
+    const CF_GRACE = 5 * 60 * 1000; // card orders with a Cashflows attempt get this long past their hold before being released
+    // Background check (every ~30s from the server): confirms card payments even if the webhook was early or missed and the
+    // customer closed the page – so nobody has to confirm card orders by hand. Also catches late payments on released orders.
+    let cfSweeping = false;
+    async function cardSweep(db) {
+      if (cfSweeping || !h.cfRetrieve) return false; cfSweeping = true; let dirty = false;
+      try {
+        const live = !!(await cfConfig(db)), t = now(), lastCheck = x => Math.max(0, ...cfJobsOf(x).map(j => Date.parse(j.checkedAt || j.at) || 0));
+        const due = [];
+        if (live) for (const o of db.orders) {
+          if (!cfJobsOf(o).length) continue;
+          const age = t - (Date.parse(o.cf && o.cf.at) || Date.parse(o.createdAt) || 0), since = t - lastCheck(o);
+          if (o.status === 'pending' && age > 20e3 && since > 25e3) due.push(o);
+          else if (o.status === 'cancelled' && /^card-(timeout|abandoned)$/.test(o.cancelReason || '') && !cfJobsOf(o).every(j => CF_FAIL.test(j.status || '')) && t - (Date.parse(o.cancelledAt) || 0) < 6 * HOUR && since > 120e3) due.push(o);
+        }
+        for (const o of due.slice(0, 25)) { const before = o.status; try { const r = await cfApply(db, o); dirty = true; if (r.state === 'paid' && before !== 'pending') console.log('Card sweep: late payment confirmed for', o.ref); } catch (e) { console.warn('Card sweep:', o.ref, e.message); } }
+        if (live) for (const tu of db.topups || []) {
+          if (tu.status !== 'pending' || !cfJobsOf(tu).length) continue;
+          const age = t - (Date.parse(tu.at) || 0); if (age < 20e3 || age > 6 * HOUR || t - lastCheck(tu) < 25e3) continue;
+          try { await cfApplyTopup(db, tu); dirty = true; } catch (e) { console.warn('Card sweep top-up:', tu.ref, e.message); }
+        }
+        // card orders past their hold (plus grace) that Cashflows still hasn't paid: release the tickets
+        for (const o of db.orders) if (o.status === 'pending' && cfJobsOf(o).length && (o.cardOnly || o.cardIntent) && Date.parse(o.expiresAt) + CF_GRACE < now()) { failOrder(db, o, 'card-timeout'); dirty = true; }
+      } finally { cfSweeping = false; }
+      return dirty;
+    }
+
+
     // =================== ROUTER ===================
     // One-at-a-time locks for anything that pauses mid-request (password hashing, the bank, public randomness for draws).
     // Buying tickets never pauses between "is it free?" and "it's yours", so two buyers can't get the same ticket;
@@ -984,7 +1067,7 @@ ${name} ${phone || ''} ${town || ''}
       let m; if ((m = p.match(/^\/api\/admin\/comps\/([a-f0-9]+)\//))) return 'comp:' + m[1];
       if (p.startsWith('/api/admin/')) return 'admin';
       if (p === '/api/auth/register' || p === '/api/auth/reset' || p === '/api/auth/claim') return 'accounts';
-      if (p.startsWith('/api/pay/')) return 'pay';
+      if (p.startsWith('/api/pay/')) return req.userToken ? 'u:' + String(req.userToken).slice(0, 64) : 'pay:' + String((req.body || {}).paymentJobReference || (req.body || {}).invoiceId || '').slice(0, 40);
       return req.userToken ? 'u:' + String(req.userToken).slice(0, 64) : null; };
     async function handle(db, req) {
       const key = lockKey(req); if (key) return locked(key, () => handle1(db, req));
@@ -1621,52 +1704,6 @@ ${name} ${phone || ''} ${town || ''}
         if (o.status === 'confirmed') return ok({ status: 'confirmed' });
         const released = o.cardOnly && !(o.card && o.card.verified) ? (failOrder(db, o, 'card-abandoned') || (o.status === 'cancelled' && /^card-/.test(o.cancelReason || ''))) : false;
         return ok({ status: o.status, released, cardOnly: !!o.cardOnly, items: o.items.map(i => ({ compId: i.compId, qty: i.paidQty || i.qty })) }, { dirty: true });
-      }
-      // ---- Cashflows: result is always confirmed by a signed lookup with Cashflows itself, never from what the browser or webhook says
-      const CF_FAIL = /^(failed|cancel|declin|reject|expire|error|refus)/i;
-      async function cfApply(db, o) {
-        const jobs = o ? (o.cfJobs && o.cfJobs.length ? o.cfJobs : o.cf ? [o.cf] : []) : [];
-        if (!jobs.length) return { state: 'unknown' };
-        if (o.status === 'confirmed' && o.card && o.card.verified) return { state: 'paid' };
-        const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
-        // every payment attempt is checked – a customer who retried may have paid on an earlier attempt
-        let paid = null, paidN = 0, anyPending = false, anyFail = false, unknown = false, last = null;
-        for (const j of jobs) {
-          let r; try { r = await h.cfRetrieve(cfg, j.jobRef, j.payRef); } catch (e) { console.warn('Cashflows lookup failed:', e.message); unknown = true; continue; }
-          j.status = r.status; j.checkedAt = iso(now()); last = r;
-          if (/^paid$/i.test(r.status)) { paidN++; if (!paid) paid = r; } else if (CF_FAIL.test(r.status)) anyFail = true; else anyPending = true;
-        }
-        const r = paid || last; if (!r) return { state: 'unknown' };
-        const mark = extra => { o.card = { ...(o.card || {}), at: iso(now()), provider: 'cashflows', status: r.status, ...extra }; };
-        if (paid) {
-          const due = (o.due ?? o.total) / 100; mark({ reported: true });
-          if (Math.abs(Number(r.amount) - due) > 0.001) { o.card.problem = `Cashflows says paid but the amount (${r.amount}) doesn\u2019t match the order (${due.toFixed(2)})`; return { state: 'problem' }; }
-          if (o.status === 'cancelled' && /^card-/.test(o.cancelReason || '')) o.status = 'expired';
-          if (!['pending', 'expired'].includes(o.status)) { o.card.problem = `Payment arrived but the order is ${o.status} – check in Cashflows and refund or reopen`; return { state: 'problem' }; }
-          if (o.status === 'expired') { const e = reallocate(db, o); if (e) { o.card.problem = e; return { state: 'problem' }; } }
-          clearStrike(db, o); o.status = 'confirmed'; o.confirmedAt = iso(now()); o.confirmedBy = 'Cashflows'; const cu = db.users.find(x => x.id === o.userId); if (cu) emailConfirmed(db, cu, o); settleInstant(db); jackpotSweep(db);
-          o.card.reported = true; o.card.verified = true; if (paidN > 1) o.card.problem = `Paid ${paidN} times through Cashflows – refund the extra payment(s) in the Cashflows portal`; return { state: 'paid' };
-        }
-        if (anyFail && !anyPending && !unknown) { mark({ reported: false }); if (o.status === 'pending' && o.cardOnly) failOrder(db, o, 'card-declined'); return { state: 'failed' }; }
-        return { state: 'pending' };
-      }
-      // ---- top-ups paid by card: credit exactly once, only after a signed lookup / verified callback
-      function tuCredit(db, t, by) {
-        if (t.status !== 'pending') return false; const u = db.users.find(x => x.id === t.userId); if (!u) return false;
-        addCredit(u, t.amount, 'topup', `Top-up ${t.ref}`); if (t.bonus) addCredit(u, t.bonus, 'bonus', `Top-up bonus (${t.ref})`);
-        t.status = 'confirmed'; t.closedAt = iso(now()); t.by = by;
-        pushTo(db, x => x.userId === u.id, { title: '💷 Funds added!', body: `${gbp(t.amount + t.bonus)} credit is in your account${t.bonus ? ` (includes ${gbp(t.bonus)} bonus)` : ''}. Go play!`, url: '/#competitions' });
-        return true;
-      }
-      async function cfApplyTopup(db, t) {
-        const jobs = t.cfJobs && t.cfJobs.length ? t.cfJobs : t.cf ? [t.cf] : []; if (!jobs.length) return { state: 'unknown' };
-        if (t.status === 'confirmed') return { state: 'paid' };
-        const cfg = await cfConfig(db); if (!cfg) return { state: 'unknown' };
-        let paid = null, anyPending = false, anyFail = false, unknown = false;
-        for (const j of jobs) { let r; try { r = await h.cfRetrieve(cfg, j.jobRef, j.payRef); } catch (e) { unknown = true; continue; } j.status = r.status; j.checkedAt = iso(now()); if (/^paid$/i.test(r.status)) { if (!paid) paid = r; } else if (CF_FAIL.test(r.status)) anyFail = true; else anyPending = true; }
-        if (paid) { if (Math.abs(Number(paid.amount) - t.amount / 100) > 0.001) { t.problem = `Cashflows says paid but the amount (${paid.amount}) doesn\u2019t match the top-up`; return { state: 'problem' }; } tuCredit(db, t, 'Cashflows'); return { state: 'paid' }; }
-        if (anyFail && !anyPending && !unknown) { if (t.status === 'pending') { t.status = 'cancelled'; t.closedAt = iso(now()); } return { state: 'failed' }; }
-        return { state: 'pending' };
       }
       if (p === '/api/pay/cashflows/callback' && M === 'POST') {
         const jr0 = str(b.paymentJobReference, 40), tu0 = jr0 && (db.topups || []).find(x => (x.cfJobs || (x.cf ? [x.cf] : [])).some(j => j.jobRef === jr0));
@@ -3583,7 +3620,7 @@ ${name} ${phone || ''} ${town || ''}
       return { groups, tickets, total: c.totalTickets };
     }
 
-    return { handle, housekeeping, autoDraws, dashboard, compLeft: (db, c) => unl(c) ? null : stats(db, c).available };
+    return { handle, housekeeping, autoDraws, cardSweep, dashboard, compLeft: (db, c) => unl(c) ? null : stats(db, c).available };
   }
 
   return { createApp, emptyDb, DEFAULT_SETTINGS };
