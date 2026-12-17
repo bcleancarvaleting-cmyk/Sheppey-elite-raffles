@@ -295,7 +295,7 @@
     const pct = st.pot && st.pot.max ? Math.max(0, Math.min(100, st.pot.left / st.pot.max * 100)) : 0, all = B.every(x => !x.left);
     return `<div class="dg-board"><h3><i></i>TODAY’S PRIZES</h3>
       ${st.pot && st.pot.max ? `<div class="dgb-pot"><div class="dgb-pt"><span>Prize pot left today</span><b>${money(st.pot.left)} <small>of ${money(st.pot.max)}</small></b></div><div class="dgb-bar"><em style="width:${pct}%"></em></div></div>` : ''}
-      ${B.map(x => `<div class="dgb-row ${x.left ? '' : 'gone'}"><span class="dgb-ico">${x.k === 'credit' ? '💷' : '🎟️'}</span><span class="dgb-l"><b>${esc(x.label)}</b>${x.comp ? `<small>${esc(x.comp)}</small>` : ''}</span><span class="dgb-r">${x.left ? `<b data-n="${x.left}">${x.left}</b><small>left</small>` : '<b class="dgb-gone">GONE</b>'}${x.won ? `<em>${x.won} won today</em>` : ''}</span></div>`).join('')}
-      <p class="dgb-note">${all ? 'All of today’s prizes have been won – new prizes from midnight.' : 'Every prize comes from one daily pot, so the numbers go down as prizes are won. New prizes every day at midnight.'}</p></div>`; };
+      ${B.map(x => `<div class="dgb-row ${x.left ? '' : 'gone'}"><span class="dgb-ico">${x.k === 'credit' ? '💷' : '🎟️'}</span><span class="dgb-l"><b>${esc(x.label)}</b>${x.comp ? `<small>${esc(x.comp)}</small>` : ''}</span><span class="dgb-r">${x.left ? `<b data-n="${x.left}">${x.left}<small class="dgb-of"> / ${x.total}</small></b><small>left</small>` : '<b class="dgb-gone">GONE</b>'}${x.won ? `<em>${x.won} won today</em>` : ''}</span></div>`).join('')}
+      <p class="dgb-note">${all ? 'All of today’s prizes have been won – new prizes from midnight.' : 'Numbers go down as prizes are won. New prizes every day at midnight.'}</p></div>`; };
   window.DailyGame = { mount, money, feedHTML, boardHTML, shareText, NAMES };
 })();

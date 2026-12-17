@@ -3373,6 +3373,7 @@ details.play-stat{display:block}details.play-stat summary{display:flex;justify-c
 .dgb-ico{font-size:20px;flex:none}.dgb-l{flex:1;min-width:0}.dgb-l b{display:block;font:400 16px "Russo One",Inter,sans-serif;color:#fff}.dgb-l small{display:block;font:600 12px Inter,sans-serif;color:#b8a77a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dgb-r{text-align:right;flex:none;display:grid;justify-items:end}.dgb-r b{font:400 22px/1 "Russo One",Inter,sans-serif;color:#ffd24a}.dgb-r small{font:700 10px Inter,sans-serif;letter-spacing:.14em;color:#8a7b55;text-transform:uppercase}.dgb-r em{font:700 11px Inter,sans-serif;font-style:normal;color:#22d36b;margin-top:3px}
 .dgb-row.gone{opacity:.45}.dgb-row.gone .dgb-l b{text-decoration:line-through}.dgb-r b.dgb-gone{font-size:14px;color:#ff4a4a;letter-spacing:.1em}
+.dgb-r b .dgb-of{font:600 12px Inter,sans-serif;letter-spacing:0;color:#8a7b55;text-transform:none}
 .dgb-note{margin:8px 0 0;font:500 11.5px/1.4 Inter,sans-serif;color:#8a7b55;text-align:center}
 .dg-feed{margin-top:16px;border-radius:20px;padding:14px 14px 8px;background:linear-gradient(#0b0a12,#07060c);border:1px solid #3a3220;box-shadow:inset 0 0 0 1px rgba(107,90,42,.4)}
 .dg-feed h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:400 13px "Russo One",Inter,sans-serif;letter-spacing:.18em;color:#ffd24a}.dg-feed h3 i{width:8px;height:8px;border-radius:50%;background:#22d36b;box-shadow:0 0 8px #22d36b}

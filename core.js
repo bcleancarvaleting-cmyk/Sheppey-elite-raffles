@@ -3276,18 +3276,31 @@ ${name} ${phone || ''} ${town || ''}
     const dgTester = (db, u) => !!(u && u.pass && String(db.settings.dgTesters || '').toLowerCase().split(/[\s,;]+/).filter(Boolean).includes(String(u.email).toLowerCase()));
     const dgWinLabel = r => r.k === 'credit' ? (r.amount < 100 ? r.amount + 'p' : gbp(r.amount).replace('.00', '')) + ' credit' : r.k === 'ticket' ? ((r.qty || 1) > 1 ? r.qty + ' free tickets' : '1 free ticket') + (r.title ? ' – ' + r.title : '') : '';
     const dgFeed = db => Object.entries(db.dg || {}).sort((a, z) => z[0].localeCompare(a[0])).slice(0, 3).flatMap(([, D]) => D.feed || []).slice(0, 25);
-    // today's prize board: every prize that can be won today, how many have gone, and how many the pot can still pay for
-    function dgBoard(db, D) {
-      const s = db.settings, left = Math.max(0, (s.dgMax || 0) - (D.paid || 0)), seen = new Map();
-      for (const P of dgPrizes(db)) { if (P.k === 'none') continue;
-        const key = P.k === 'credit' ? 'c:' + P.amount : 't:' + P.compId + ':' + (P.qty || 1); if (seen.has(key)) continue;
-        const tc = P.k === 'ticket' ? db.comps.find(c => c.id === P.compId) : null, value = P.k === 'credit' ? P.amount : dgTicketValue(db, P);
-        const won = (D.wins || []).filter(w => w.res && w.res.k === P.k && (P.k === 'credit' ? w.res.amount === P.amount : w.res.compId === P.compId && (w.res.qty || 1) === (P.qty || 1))).length;
-        seen.set(key, { k: P.k, label: P.k === 'credit' ? (P.amount < 100 ? P.amount + 'p' : gbp(P.amount).replace('.00', '')) + ' credit' : ((P.qty || 1) > 1 ? (P.qty || 1) + ' free tickets' : 'Free ticket'), comp: tc ? tc.title : '', value, won, left: value > 0 ? Math.floor(left / value) : 0 }); }
-      return [...seen.values()].sort((a, z) => z.value - a.value);
+    // today's prizes: the daily pot is split into a fixed number of each prize (by its chance), so the prizes listed add up
+    // exactly to the pot total – each one counts down as it's won and can't be won once it's gone
+    const dgKey = P => P.k === 'credit' ? 'c:' + P.amount : 't:' + P.compId + ':' + (P.qty || 1);
+    const dgVal = (db, P) => P.k === 'credit' ? P.amount : dgTicketValue(db, P);
+    function dgStock(db) {
+      const pot = Math.max(0, db.settings.dgMax || 0), seen = new Map();
+      for (const P of dgPrizes(db)) { if (P.k === 'none') continue; const k = dgKey(P), v = dgVal(db, P); if (!(v > 0)) continue; const x = seen.get(k); if (x) x.w += P.w; else seen.set(k, { P, k, v, w: P.w, qty: 0 }); }
+      const L = [...seen.values()], W = L.reduce((a, x) => a + x.w, 0); if (!L.length || !W) return [];
+      let rest = pot; const big = [...L].sort((a, z) => z.v - a.v);
+      for (const x of big) if (rest >= x.v) { x.qty = 1; rest -= x.v; } // every prize gets at least one if the pot allows
+      const share = rest; for (const x of L) { const n = Math.floor(share * x.w / W / x.v); x.qty += n; rest -= n * x.v; } // the rest by chance
+      // what's left over goes on the biggest prizes that still fit
+      for (const x of big) while (rest >= x.v) { x.qty++; rest -= x.v; }
+      return L.filter(x => x.qty > 0);
     }
+    const dgWonOf = (D, x) => (D.wins || []).filter(w => w.res && w.res.k === x.P.k && (x.P.k === 'credit' ? w.res.amount === x.P.amount : w.res.compId === x.P.compId && (w.res.qty || 1) === (x.P.qty || 1))).length;
+    function dgBoard(db, D) {
+      return dgStock(db).map(x => { const tc = x.P.k === 'ticket' ? db.comps.find(c => c.id === x.P.compId) : null, won = dgWonOf(D, x);
+        return { k: x.P.k, label: x.P.k === 'credit' ? (x.P.amount < 100 ? x.P.amount + 'p' : gbp(x.P.amount).replace('.00', '')) + ' credit' : ((x.P.qty || 1) > 1 ? (x.P.qty || 1) + ' free tickets' : 'Free ticket'), comp: tc ? tc.title : '', value: x.v, total: x.qty, won, left: Math.max(0, x.qty - won) }; })
+        .sort((a, z) => z.value - a.value);
+    }
+    function dgPotOf(db, D) { const B = dgBoard(db, D), max = B.reduce((a, x) => a + x.total * x.value, 0); return { max, left: B.reduce((a, x) => a + x.left * x.value, 0), board: B }; }
+    const dgCanWin = (db, D, P) => { const x = dgStock(db).find(y => y.k === dgKey(P)); return !!x && dgWonOf(D, x) < x.qty; };
     function dgState(db, u, force) { const s = db.settings, t = now(), day = ukDay(t), tester = dgTester(db, u), game = tester && DG_GAMES.includes(force) ? force : dgGameOf(s, t), D = (db.dg || {})[day] || { paid: 0, tickets: 0, wins: [] }, mine = !tester && u && u.dg && u.dg.day === day ? u.dg : null;
-      return { on: !!s.dgOn || tester, tester, feed: dgFeed(db), rule: s.dgMinSpend > 0 ? { spend: s.dgMinSpend, days: s.dgSpendDays || 7 } : null, game, tomorrow: dgGameOf(s, t + DAY), day, segs: dgSegs(db), pot: { max: s.dgMax || 0, left: Math.max(0, (s.dgMax || 0) - D.paid) }, board: dgBoard(db, D), played: mine, share: !!s.dgShare, groupName: s.facebookGroupName || 'our Facebook group', groupUrl: s.dgGroupUrl || 'https://www.facebook.com/share/g/1E6pDqYm2k/', registered: !!(u && u.pass) }; }
+      return { on: !!s.dgOn || tester, tester, feed: dgFeed(db), rule: s.dgMinSpend > 0 ? { spend: s.dgMinSpend, days: s.dgSpendDays || 7 } : null, game, tomorrow: dgGameOf(s, t + DAY), day, segs: dgSegs(db), ...(({ board, ...pot }) => ({ pot, board }))(dgPotOf(db, D)), played: mine, share: !!s.dgShare, groupName: s.facebookGroupName || 'our Facebook group', groupUrl: s.dgGroupUrl || 'https://www.facebook.com/share/g/1E6pDqYm2k/', registered: !!(u && u.pass) }; }
     function dgPlay(db, u, test) { const s = db.settings, t = now(), day = ukDay(t), D = test ? { paid: 0, tickets: 0, plays: 0, wins: [] } : dgDay(db, day), P = dgPrizes(db); if (!P.length) throw new Error('No prizes set up yet.');
       const tot = P.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = P[P.length - 1]; for (const x of P) { if ((r -= x.w) < 0) { pick = x; break; } }
       let res = { k: 'none' };
@@ -3295,8 +3308,8 @@ ${name} ${phone || ''} ${town || ''}
       const need = s.dgMinSpend || 0, since = t - (s.dgSpendDays || 7) * DAY;
       if (need > 0 && !test) { let spent = 0; for (const o of db.orders) { if (o.userId !== u.id || o.status !== 'confirmed' || Date.parse(o.confirmedAt || o.createdAt) < since) continue; const m = orderIn(o); if (m) spent += m.v; } if (spent < need) pick = { k: 'none' }; }
       if (test) { if (pick.k === 'credit') res = { k: 'credit', amount: pick.amount }; else if (pick.k === 'ticket') { const tc = db.comps.find(c => c.id === pick.compId); res = { k: 'ticket', compId: pick.compId, title: tc ? tc.title : '', ticket: 'TEST', qty: pick.qty || 1 }; } }
-      else if (pick.k === 'credit' && pick.amount > 0 && D.paid + pick.amount <= (s.dgMax || 0)) { addCredit(u, pick.amount, 'daily', `🎁 Daily free game – ${gbp(pick.amount)} credit`); D.paid += pick.amount; res = { k: 'credit', amount: pick.amount }; }
-      else if (pick.k === 'ticket' && D.paid + dgTicketValue(db, pick) <= (s.dgMax || 0)) { const g = dgGiveTicket(db, u, pick.compId, 'Daily free game', pick.qty || 1); if (g) { D.tickets += g.qty; D.paid += g.value; res = { k: 'ticket', compId: pick.compId, title: g.title, ticket: g.ticket, qty: g.qty, value: g.value }; } }
+      else if (pick.k === 'credit' && pick.amount > 0 && dgCanWin(db, D, pick)) { addCredit(u, pick.amount, 'daily', `🎁 Daily free game – ${gbp(pick.amount)} credit`); D.paid += pick.amount; res = { k: 'credit', amount: pick.amount }; }
+      else if (pick.k === 'ticket' && dgCanWin(db, D, pick)) { const g = dgGiveTicket(db, u, pick.compId, 'Daily free game', pick.qty || 1); if (g) { D.tickets += g.qty; D.paid += g.value; res = { k: 'ticket', compId: pick.compId, title: g.title, ticket: g.ticket, qty: g.qty, value: g.value }; } }
       res.label = res.k === 'none' ? 'TRY\nAGAIN' : dgLabel(db, res);
       const segs = dgSegs(db), idx = segs.map((x, i) => [x, i]).filter(([x]) => x.k === res.k && x.label === res.label).map(([, i]) => i);
       res.seg = idx.length ? idx[Math.floor(Math.random() * idx.length)] : segs.findIndex(x => x.k === 'none');
