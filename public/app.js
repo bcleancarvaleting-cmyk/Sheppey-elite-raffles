@@ -408,23 +408,39 @@ function santaInit() {
   setTimeout(go, (preview ? 2 : S.delay || 25) * 1000);
 }
 function santaShow(S, key, today, preview) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div'); el.id = 'santa'; el.className = 'santa';
-  el.innerHTML = `<div class="santa-bub" role="dialog" aria-label="A present from Santa" aria-hidden="true">
-      <button class="santa-x" type="button" aria-label="Close">×</button>
-      <b class="santa-hi">Ho ho ho – you’re back! 🎅</b>
-      <p>${esc(S.msg || 'Fancy a go? Try any competition with my code for a cheeky reindeer saving 🦌')}</p>
-      <div class="santa-code"><span>${esc(S.off)}</span><b>${esc(S.code)}</b></div>
-      <small>${[S.min ? `Min spend ${gbp(S.min)}` : '', S.newOnly ? 'First go only' : '', 'Taken off at checkout'].filter(Boolean).join(' · ')}</small>
-      <button class="btn block santa-use" type="button" ${S.demo ? 'disabled' : ''}>${S.demo ? 'Preview – no real code set' : 'Add code to my basket 🎁'}</button></div>
-    <button class="santa-peek" type="button" aria-label="Santa has a present for you – tap to open">${SANTA_SVG}<span class="santa-tag">Psst! 🎁</span></button>`;
-  document.body.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('peek')));
-  const done = () => { try { if (!preview) localStorage.setItem(key, today); } catch { } el.classList.remove('open', 'peek'); el.classList.add('gone'); setTimeout(() => el.remove(), 700); };
-  const open = () => { el.classList.add('open'); el.querySelector('.santa-bub').setAttribute('aria-hidden', 'false'); try { if (!preview) localStorage.setItem(key, today); } catch { } };
-  el.querySelector('.santa-peek').onclick = () => el.classList.contains('open') ? done() : open();
-  el.querySelector('.santa-x').onclick = done;
+  const bits = calm ? '' : Array.from({ length: 34 }, (_, i) => `<i class="sb-${i % 3 === 0 ? 'snow' : 'coin'}" style="left:${Math.round(Math.random() * 100)}%;animation-delay:${(Math.random() * 1.2 + .5).toFixed(2)}s;animation-duration:${(Math.random() * 1.6 + 2.2).toFixed(2)}s;--sx:${Math.round(Math.random() * 120 - 60)}px"></i>`).join('');
+  el.innerHTML = `<div class="santa-flash"></div><div class="santa-fx" aria-hidden="true">${bits}</div>
+    <div class="santa-stage" role="dialog" aria-modal="true" aria-label="A present from Santa">
+      <div class="santa-rays" aria-hidden="true"></div>
+      <div class="santa-pop">${SANTA_SVG}</div>
+      <div class="santa-card"><div class="santa-bulbs" aria-hidden="true"></div>
+        <button class="santa-x" type="button" aria-label="Close">×</button>
+        <b class="santa-hi">HO HO HO!</b>
+        <span class="santa-sub">You’re back! 🎅</span>
+        <p>${esc(S.msg || 'Fancy a go? Try any competition with my code for a cheeky reindeer saving 🦌')}</p>
+        <div class="santa-reels" aria-label="Your code: ${esc(S.code)}">${[...S.code].map(() => '<span>?</span>').join('')}</div>
+        <div class="santa-off">${esc(S.off)}</div>
+        <small>${[S.min ? `Min spend ${gbp(S.min)}` : '', S.newOnly ? 'First go only' : '', 'Taken off at checkout'].filter(Boolean).join(' · ')}</small>
+        <button class="santa-use" type="button" ${S.demo ? 'disabled' : ''}>${S.demo ? 'PREVIEW – NO REAL CODE SET' : 'CLAIM MY CODE 🎁'}</button>
+        <button class="santa-later" type="button">Maybe later</button></div></div>`;
+  document.body.appendChild(el);
+  try { if (!preview) localStorage.setItem(key, today); } catch { }
+  if (!calm) { document.documentElement.classList.add('santa-quake'); setTimeout(() => document.documentElement.classList.remove('santa-quake'), 700); }
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  // slot-machine reels spin then land on each letter of the code
+  const reels = [...el.querySelectorAll('.santa-reels span')], AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789★';
+  reels.forEach((r, i) => { if (calm) { r.textContent = S.code[i]; r.classList.add('land'); return; }
+    const t = setInterval(() => { r.textContent = AZ[Math.floor(Math.random() * AZ.length)]; }, 55);
+    setTimeout(() => { clearInterval(t); r.textContent = S.code[i]; r.classList.add('land'); }, 1500 + i * 220); });
+  const done = () => { el.classList.remove('on'); el.classList.add('gone'); document.documentElement.classList.remove('santa-quake'); setTimeout(() => el.remove(), 500); };
+  el.querySelector('.santa-x').onclick = done; el.querySelector('.santa-later').onclick = done;
+  el.addEventListener('click', e => { if (e.target === el || e.target.classList.contains('santa-stage')) done(); });
+  document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { done(); document.removeEventListener('keydown', k); } });
   el.querySelector('.santa-use').onclick = () => { promoCode = S.code; promoQ = null; promoErr = ''; try { localStorage.setItem('ser_promo', S.code); } catch { }
     toast(`🎅 ${S.code} added – it comes off at checkout`); done(); if (location.hash === '' || location.hash === '#home') location.hash = '#competitions'; };
-  setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) done(); }, 45000); // slips away if ignored
+  setTimeout(() => el.querySelector('.santa-use').focus({ preventScroll: true }), 600);
 }
 // ---- sharing with the customer's own referral code ----
 function refBase() { const base = (site.siteUrl || location.origin).replace(/\/+$/, ''), code = me?.referral?.code; return { base, code }; }
