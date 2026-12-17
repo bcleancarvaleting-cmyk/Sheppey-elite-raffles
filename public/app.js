@@ -2331,7 +2331,7 @@ async function route() { setTimeout(heroTop, 0);
 async function viewDaily(force) {
   clearInterval(tickTimer); setCrumbs([['Home', '#home'], ['Daily free game', '#daily']]);
   if (dailyGame) { try { dailyGame.destroy(); } catch { } dailyGame = null; }
-  $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><div id="dgFeed"></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
+  $('#view').innerHTML = `<div class="wrap dg-wrap"><div id="dgHost"><div class="dg dg-loading"><div class="dg-sub">Loading…</div></div></div><div id="dgBoard"></div><div id="dgFeed"></div><p class="dg-terms">Free to play, one go a day for registered customers. Prizes are picked at random from a daily prize pot. Credit can be spent on any competition.</p></div>`;
   let st; try { st = await api('/api/daily-game' + (force ? '?game=' + force : '')); } catch (e) { $('#dgHost').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   { const money = p => p % 100 ? '£' + (p / 100).toFixed(2) : '£' + p / 100;
     $('.dg-terms').innerHTML = `Free to play · one go a day · <a href="#" data-dg-rules>Game rules</a>`;
@@ -2344,10 +2344,10 @@ async function viewDaily(force) {
       ${st.share ? '<li>Share draw: everyone who plays and taps Share goes into that evening’s free draw. One sharer is picked at random each evening to win a cash or credit prize, chosen by us on the night. No purchase needed.</li>' : ''}
       <li>We may change or end the game at any time. Accounts found playing with more than one account lose their prizes.</li></ul><button class="btn" data-close-dlg style="width:100%;margin-top:10px">Got it</button>`); }; }
   if (!st.on) { $('#dgHost').innerHTML = `<div class="dg"><h2 class="dg-h">DAILY FREE GAME</h2><div class="dg-sub" style="margin-top:20px">Closed right now – check back soon!</div></div>`; return; }
-  const host = $('#dgHost'); if (!host) return; $('#dgFeed').innerHTML = DailyGame.feedHTML(st.feed);
+  const host = $('#dgHost'); if (!host) return; $('#dgFeed').innerHTML = DailyGame.feedHTML(st.feed); $('#dgBoard').innerHTML = DailyGame.boardHTML(st);
   dailyGame = DailyGame.mount(host, { state: st, me, siteName: site.shortName || 'Sheppey Comps', again: () => viewDaily(force),
     login: () => { pendingAction = () => { location.hash = 'daily'; route(); }; authDialog('login', 'Log in to play the daily free game'); },
-    play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); if (r.state && $('#dgFeed')) setTimeout(() => { const f = $('#dgFeed'); if (f) f.innerHTML = DailyGame.feedHTML(r.state.feed); }, 7000); return r; } catch (e) { toast(e.message, true); throw e; } },
+    play: async () => { try { const r = await api('/api/daily-game/play', { game: force }); if (r.res && r.res.k !== 'none') loadMe().catch(() => { }); if (r.state && $('#dgFeed')) setTimeout(() => { const f = $('#dgFeed'), bd = $('#dgBoard'); if (f) f.innerHTML = DailyGame.feedHTML(r.state.feed); if (bd) bd.innerHTML = DailyGame.boardHTML(r.state); }, 7000); return r; } catch (e) { toast(e.message, true); throw e; } },
     share: async res => { const url = location.origin + '/daily', text = DailyGame.shareText(res, st, site.siteName);
       try { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => { }); } catch { }
       const fb = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, w = window.open(fb, '_blank');
