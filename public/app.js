@@ -396,18 +396,21 @@ function flashBar() {
 // ---- Santa pop-up: welcomes back people who've visited before but never bought a ticket, with a promo code ----
 // preview any time with ?santa=1
 const SANTA_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M22 52 Q38 8 86 16 Q106 20 110 42 L98 46 Q92 30 78 30 Q58 32 50 52 Z" fill="#e0102a"/><circle cx="106" cy="46" r="8" fill="#fff"/><rect x="16" y="44" width="78" height="15" rx="7.5" fill="#fff"/><circle cx="55" cy="72" r="22" fill="#f6c9a8"/><path d="M28 72 Q28 112 55 116 Q82 112 82 72 Q76 88 55 90 Q34 88 28 72Z" fill="#fff"/><ellipse cx="47" cy="66" rx="2.8" ry="3.4" fill="#2a1a14"/><ellipse cx="63" cy="66" rx="2.8" ry="3.4" fill="#2a1a14"/><path d="M42 60 q5-4 10 0 M58 60 q5-4 10 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="75" r="5" fill="#ff8a8a" opacity=".7"/><circle cx="70" cy="75" r="5" fill="#ff8a8a" opacity=".7"/><ellipse cx="47" cy="82" rx="9" ry="4.5" fill="#fff"/><ellipse cx="63" cy="82" rx="9" ry="4.5" fill="#fff"/><circle cx="55" cy="76" r="4.6" fill="#f29a83"/><ellipse cx="55" cy="91" rx="4" ry="2.6" fill="#b3263a"/><rect x="80" y="86" width="26" height="22" rx="3" fill="#ffd84d"/><rect x="90" y="86" width="6" height="22" fill="#e0102a"/><rect x="80" y="94" width="26" height="6" fill="#e0102a"/><path d="M93 86 q-8-10-12-4 q4 6 12 4 q8-10 12-4 q-4 6-12 4" fill="#e0102a"/></svg>`;
+// visits are counted per browser session; anyone who used the site before visit counting started counts as visit 1
+const santaVisits = (() => { try { let n = +localStorage.getItem('ser_visits') || 0;
+  if (!n) for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (/^ser_|ck|bask/i.test(k)) { n = 1; break; } }
+  if (!sessionStorage.getItem('ser_visit_counted')) { n++; localStorage.setItem('ser_visits', String(n)); sessionStorage.setItem('ser_visit_counted', '1'); }
+  return n; } catch { return 0; } })();
 function santaInit() {
+  // 1st visit: no Santa · 2nd visit (or later, if they left before he appeared): Santa + code · after that: never again
   const preview = /[?&]santa=1/.test(location.search), S = site.santa || (preview ? { code: 'HOHOHO', msg: '', delay: 2, off: '10% OFF', min: 0, newOnly: true, demo: true } : null);
   if (!S) return;
-  const today = new Date().toLocaleDateString('en-GB', { timeZone: 'Europe/London' }), key = 'ser_santa_' + S.code;
-  let first = ''; try { first = localStorage.getItem('ser_first_visit') || ''; if (!first) localStorage.setItem('ser_first_visit', today); if (localStorage.getItem(key) === today && !preview) return; } catch { }
-  if (!preview && (!first || first === today)) return; // only people who've been here on an earlier day
-  const go = () => { if (document.body.classList.contains('fs-lock') || $('#santa')) return setTimeout(go, 20000);
-    if (!preview && me && (me.orders || []).some(o => o.status === 'confirmed' && o.total > 0)) return; // already a player
-    santaShow(S, key, today, preview); };
+  let seen = false; try { seen = !!localStorage.getItem('ser_santa_done'); } catch { }
+  if (!preview && (seen || santaVisits < 2)) return;
+  const go = () => { if (document.body.classList.contains('fs-lock') || $('#santa')) return setTimeout(go, 20000); santaShow(S, preview); };
   setTimeout(go, (preview ? 2 : S.delay || 25) * 1000);
 }
-function santaShow(S, key, today, preview) {
+function santaShow(S, preview) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div'); el.id = 'santa'; el.className = 'santa';
   const bits = calm ? '' : Array.from({ length: 34 }, (_, i) => `<i class="sb-${i % 3 === 0 ? 'snow' : 'coin'}" style="left:${Math.round(Math.random() * 100)}%;animation-delay:${(Math.random() * 1.2 + .5).toFixed(2)}s;animation-duration:${(Math.random() * 1.6 + 2.2).toFixed(2)}s;--sx:${Math.round(Math.random() * 120 - 60)}px"></i>`).join('');
@@ -423,10 +426,11 @@ function santaShow(S, key, today, preview) {
         <div class="santa-reels" aria-label="Your code: ${esc(S.code)}">${[...S.code].map(() => '<span>?</span>').join('')}</div>
         <div class="santa-off">${esc(S.off)}</div>
         <small>${[S.min ? `Min spend ${gbp(S.min)}` : '', S.newOnly ? 'First go only' : '', 'Taken off at checkout'].filter(Boolean).join(' · ')}</small>
-        <button class="santa-use" type="button" ${S.demo ? 'disabled' : ''}>${S.demo ? 'PREVIEW – NO REAL CODE SET' : 'CLAIM MY CODE 🎁'}</button>
-        <button class="santa-later" type="button">Maybe later</button></div></div>`;
+        <button class="santa-use" type="button" ${S.demo ? 'disabled' : ''}>${S.demo ? 'PREVIEW – NO REAL CODE SET' : 'COPY CODE 🎁'}</button>
+        <span class="santa-note">Copies it and pops it in your basket</span>
+        <button class="santa-later" type="button">I don’t want the code</button></div></div>`;
   document.body.appendChild(el);
-  try { if (!preview) localStorage.setItem(key, today); } catch { }
+  try { if (!preview) localStorage.setItem('ser_santa_done', new Date().toISOString()); } catch { }
   if (!calm) { document.documentElement.classList.add('santa-quake'); setTimeout(() => document.documentElement.classList.remove('santa-quake'), 700); }
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   // slot-machine reels spin then land on each letter of the code
@@ -439,7 +443,8 @@ function santaShow(S, key, today, preview) {
   el.addEventListener('click', e => { if (e.target === el || e.target.classList.contains('santa-stage')) done(); });
   document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { done(); document.removeEventListener('keydown', k); } });
   el.querySelector('.santa-use').onclick = () => { promoCode = S.code; promoQ = null; promoErr = ''; try { localStorage.setItem('ser_promo', S.code); } catch { }
-    toast(`🎅 ${S.code} added – it comes off at checkout`); done(); if (location.hash === '' || location.hash === '#home') location.hash = '#competitions'; };
+    try { navigator.clipboard && navigator.clipboard.writeText(S.code).catch(() => { }); } catch { }
+    toast(`🎅 ${S.code} copied & added to your basket – it comes off at checkout`); done(); if (location.hash === '' || location.hash === '#home') location.hash = '#competitions'; };
   setTimeout(() => el.querySelector('.santa-use').focus({ preventScroll: true }), 600);
 }
 // ---- sharing with the customer's own referral code ----

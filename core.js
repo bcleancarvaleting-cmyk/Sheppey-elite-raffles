@@ -190,6 +190,7 @@
     const promoUses = (db, code, uid) => db.orders.filter(o => o.promo === code && (o.status === 'pending' || o.status === 'confirmed') && (!uid || o.userId === uid)).length;
     // ---- Santa pop-up: shows a live promo code on the site (only while that code can actually be used) ----
     const santaPublic = (db, s) => { if (!s.santaOn || !s.santaCode) return null; const P = (db.promos || []).find(x => x.code === s.santaCode);
+      if (s.santaFrom && Date.parse(s.santaFrom) > now()) return null; if (s.santaTo && Date.parse(s.santaTo) <= now()) return null;
       if (!P || !P.active || (P.startsAt && Date.parse(P.startsAt) > now()) || (P.endsAt && Date.parse(P.endsAt) <= now()) || (P.maxUses && promoUses(db, P.code) >= P.maxUses)) return null;
       return { code: P.code, msg: s.santaMsg || '', delay: s.santaDelay || 25, off: P.type === 'percent' ? P.value + '% OFF' : gbp(P.value) + ' OFF', min: P.minSpend || 0, newOnly: !!P.newOnly }; };
     // returns { discount, promo } or { error }
@@ -2982,7 +2983,7 @@ ${name} ${phone || ''} ${town || ''}
         if ('bigWinMin' in b) s.bigWinMin = Math.max(0, Math.min(10000000, int(b.bigWinMin) || 0)); if ('dailySummary' in b) s.dailySummary = !!b.dailySummary;
         if ('notifyEmail' in b) { const v = str(b.notifyEmail, 200).trim(); if (v && !v.split(/[,; ]+/).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return err(400, 'Notification email doesn’t look right.'); s.notifyEmail = v.split(/[,; ]+/).filter(Boolean).join(', '); }
         for (const k of ['notifyNew', 'notifyPaid', 'notifyFree', 'notifyManual', 'drawAlerts', 'basketEmails', 'clubOn', 'offerOn', 'urgentAlerts', 'notifyClaims']) if (k in b) s[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
-        if ('santaOn' in b) s.santaOn = !!b.santaOn; if ('santaCode' in b) s.santaCode = str(b.santaCode, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''); if ('santaMsg' in b) s.santaMsg = str(b.santaMsg, 120); if ('santaDelay' in b) s.santaDelay = Math.max(3, Math.min(600, int(b.santaDelay) || 25));
+        if ('santaOn' in b) s.santaOn = !!b.santaOn; if ('santaCode' in b) s.santaCode = str(b.santaCode, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''); if ('santaMsg' in b) s.santaMsg = str(b.santaMsg, 120); if ('santaDelay' in b) s.santaDelay = Math.max(3, Math.min(600, int(b.santaDelay) || 25)); if ('santaFrom' in b) s.santaFrom = b.santaFrom && Number.isFinite(Date.parse(b.santaFrom)) ? iso(Date.parse(b.santaFrom)) : null; if ('santaTo' in b) s.santaTo = b.santaTo && Number.isFinite(Date.parse(b.santaTo)) ? iso(Date.parse(b.santaTo)) : null;
         if ('eliteWeeklyPrize' in b) s.eliteWeeklyPrize = str(b.eliteWeeklyPrize, 60) || '£50 Cash';
         if ('eliteWeeklyMin' in b) s.eliteWeeklyMin = Math.max(0, int(b.eliteWeeklyMin) || 0);
         if ('refReward' in b || 'refFriendReward' in b) { const was = s.refReward > 0 || s.refFriendReward > 0; if ('refReward' in b) s.refReward = Math.max(0, Math.min(10000, int(b.refReward) || 0)); if ('refFriendReward' in b) s.refFriendReward = Math.max(0, Math.min(10000, int(b.refFriendReward) || 0)); if (!was && (s.refReward > 0 || s.refFriendReward > 0)) s.refRewardFrom = iso(now()); }
