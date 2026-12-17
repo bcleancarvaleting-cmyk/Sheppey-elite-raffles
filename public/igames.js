@@ -575,7 +575,7 @@
   const decoyPool = (t, o) => [...(o.prizes || []).map(p => p.icon).filter(Boolean), ...String(t.fill || '🍒,🍋,🔔,⭐').split(',').map(s => s.trim()).filter(Boolean)];
   // casino cabinet shared by the new games: marquee header, gold-bezel velvet playfield with sweeping spotlights, LED readouts, prize table
   // one branded header for every instant-win game: logo + wordmark + game name (same as the homepage header)
-  const GAME_ICON = { plinko: '🔴', wheel: '🎡', scratch: '🃏', slots: '🎰', pinata: '🪅', penalty: '⚽', bingo: '🎱', boxes: '🎁', balloons: '🎈', cards: '🃏', dice: '🎲', coin: '🪙', battle: '⚓', dropper: '🎰' };
+  const GAME_ICON = { plinko: '🔴', wheel: '🎡', scratch: '🃏', slots: '🎰', pinata: '🪅', penalty: '⚽', bingo: '🎱', boxes: '🎁', balloons: '🎈', cards: '🃏', dice: '🎲', coin: '🪙', battle: '⚓', dropper: '🎰', claw: '🧸' };
   const boostBar = prizes => { const B = (prizes || []).filter(p => p.was); if (!B.length) return ''; const P = B.slice().sort((a, b) => (Date.parse(a.until) || 9e15) - (Date.parse(b.until) || 9e15))[0],
       seg = `<span class="bb-s"><b>BOOSTED</b><s>${esc(P.was)}</s><i>→</i><em>${esc(P.prize)}</em></span>`;
     return `<div class="sl-boost"><span class="bb-fl">🔥</span><span class="bb-win"><span class="bb-track">${seg.repeat(4)}</span></span>${P.until ? `<span class="bst-cd" data-until="${esc(P.until)}">⏱ …</span>` : ''}</div>`; };
@@ -1058,9 +1058,200 @@
     return { mode: 'batch', labels: { one: '🪙 Drop 1', all: '🪙 Drop all' }, play: (R, auto) => (R.length > 1 && !auto) ? dropAll(R) : finishAll(R, t, o, root, one, auto), get rep() { return rep; }, destroy() { dead = true; cancelAnimationFrame(raf); } };
   }
 
-  const CAB = new Set(['slots', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper']);
-  const KINDS = { plinko: Plinko, wheel: Wheel, scratch: Scratch, slots: Slots, pinata: Pinata, penalty: Penalty, bingo: Bingo, boxes: Boxes, balloons: Balloons, cards: Cards, dice: Dice, coin: Coin, battle: Battle, dropper: Dropper };
-  const NAMES = { plinko: 'Plinko', wheel: 'Spin the Wheel', scratch: 'Scratchcards', slots: 'Slots', pinata: 'Smash the Piñata', penalty: 'Penalty Shoot-out', bingo: 'Bingo', boxes: 'Mystery Boxes', balloons: 'Balloon Pop', cards: 'Match 3 Cards', dice: 'Dice Roll', coin: 'Coin Flip', battle: 'Battleships', dropper: 'Coin Dropper' };
+  // =====================================================================================
+  // CLAW GRABBER – steer the claw with ◀ ▶ (or tap/drag in the machine), hit GRAB and watch it carry a prize to the chute.
+  // The result is already decided by the ticket; the claw just shows it. Filled with teddies, gift boxes, prize capsules
+  // (each prize's own photo or icon inside) or a mix – set per competition.
+  const CLAW_FILLS = ['mix', 'bears', 'boxes', 'capsules'];
+  const BEAR_COLS = ['#b07a4a', '#e6cba2', '#f0a6c1', '#8db6e6', '#c8c0b6', '#7a5232', '#f4e1c1', '#a7d8b8'];
+  const spriteCanvas = S => { const cv = document.createElement('canvas'), d = DPR(); cv.width = cv.height = Math.ceil(S * d); const c = cv.getContext('2d'); c.scale(d, d); return { cv, c }; };
+  function bearSprite(r, col) {
+    const S = r * 2.8, { cv, c } = spriteCanvas(S), x = S / 2, y = S / 2 + r * 0.1, lt = mix(col, 0.5), ink = '#1b120c';
+    const blob = (cx, cy, rx, ry, f, rot = 0) => { const g = c.createRadialGradient(cx - rx * 0.4, cy - ry * 0.45, Math.max(1, rx * 0.1), cx, cy, Math.max(rx, ry) * 1.15);
+      g.addColorStop(0, mix(f, 0.32)); g.addColorStop(0.65, f); g.addColorStop(1, mix(f, -0.38)); c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, rx, ry, rot, 0, TAU); c.fill(); };
+    c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = r * 0.25; c.shadowOffsetY = r * 0.12;
+    blob(x, y + r * 0.62, r * 0.78, r * 0.68, col); c.shadowColor = 'transparent';
+    blob(x, y + r * 0.7, r * 0.42, r * 0.4, lt); // tummy
+    blob(x - r * 0.72, y + r * 0.45, r * 0.24, r * 0.4, col, 0.5); blob(x + r * 0.72, y + r * 0.45, r * 0.24, r * 0.4, col, -0.5); // arms
+    blob(x - r * 0.42, y + r * 1.18, r * 0.3, r * 0.22, col); blob(x + r * 0.42, y + r * 1.18, r * 0.3, r * 0.22, col); // feet
+    blob(x - r * 0.42, y + r * 1.2, r * 0.16, r * 0.12, lt); blob(x + r * 0.42, y + r * 1.2, r * 0.16, r * 0.12, lt);
+    blob(x - r * 0.52, y - r * 0.78, r * 0.25, r * 0.25, col); blob(x + r * 0.52, y - r * 0.78, r * 0.25, r * 0.25, col); // ears
+    blob(x - r * 0.52, y - r * 0.76, r * 0.13, r * 0.13, lt); blob(x + r * 0.52, y - r * 0.76, r * 0.13, r * 0.13, lt);
+    blob(x, y - r * 0.25, r * 0.64, r * 0.58, col); // head
+    blob(x, y - r * 0.08, r * 0.3, r * 0.22, lt); // muzzle
+    c.fillStyle = ink; c.beginPath(); c.ellipse(x, y - r * 0.17, r * 0.1, r * 0.07, 0, 0, TAU); c.fill();
+    c.strokeStyle = ink; c.lineWidth = Math.max(1, r * 0.04); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y - r * 0.1); c.lineTo(x, y - r * 0.02); c.arc(x - r * 0.07, y - r * 0.02, r * 0.07, 0, Math.PI * 0.8); c.moveTo(x, y - r * 0.02); c.arc(x + r * 0.07, y - r * 0.02, r * 0.07, Math.PI, Math.PI * 0.2, true); c.stroke();
+    for (const s of [-1, 1]) { c.fillStyle = ink; c.beginPath(); c.arc(x + s * r * 0.24, y - r * 0.38, r * 0.075, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(x + s * r * 0.24 - r * 0.025, y - r * 0.4, r * 0.025, 0, TAU); c.fill(); }
+    c.fillStyle = 'rgba(255,120,140,.25)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * r * 0.38, y - r * 0.12, r * 0.1, r * 0.06, 0, 0, TAU); c.fill(); }
+    // a ribbon bow on the neck
+    const bc = pick(['#e8263c', '#ffd24a', '#2f6bff', '#ffffff']); c.fillStyle = bc; c.beginPath(); c.ellipse(x - r * 0.17, y + r * 0.22, r * 0.17, r * 0.1, 0.3, 0, TAU); c.ellipse(x + r * 0.17, y + r * 0.22, r * 0.17, r * 0.1, -0.3, 0, TAU); c.fill(); c.fillStyle = mix(bc, -0.3); c.beginPath(); c.arc(x, y + r * 0.22, r * 0.07, 0, TAU); c.fill();
+    // fuzz
+    c.globalAlpha = 0.18; for (let i = 0; i < 140; i++) { const a = rnd(0, TAU), q = Math.sqrt(Math.random()); c.fillStyle = Math.random() < 0.5 ? '#fff' : '#000'; c.fillRect(x + Math.cos(a) * q * r * 0.6, y + r * 0.6 + Math.sin(a) * q * r * 0.6, 1, 1); c.fillRect(x + Math.cos(a) * q * r * 0.55, y - r * 0.25 + Math.sin(a) * q * r * 0.5, 1, 1); } c.globalAlpha = 1;
+    return { cv, S };
+  }
+  function boxSprite(r, col, rib) {
+    const S = r * 2.8, { cv, c } = spriteCanvas(S), x = S / 2, y = S / 2 + r * 0.25, w = r * 1.55, h = r * 1.15;
+    c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = r * 0.25; c.shadowOffsetY = r * 0.12;
+    let g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, mix(col, -0.4)); g.addColorStop(0.35, mix(col, 0.15)); g.addColorStop(0.6, col); g.addColorStop(1, mix(col, -0.45));
+    c.fillStyle = g; c.beginPath(); c.roundRect(x - w / 2, y - h / 2 + r * 0.1, w, h, r * 0.1); c.fill(); c.shadowColor = 'transparent';
+    g = c.createLinearGradient(0, y - h / 2 - r * 0.12, 0, y - h / 2 + r * 0.2); g.addColorStop(0, mix(col, 0.35)); g.addColorStop(1, mix(col, -0.2));
+    c.fillStyle = g; c.beginPath(); c.roundRect(x - w / 2 - r * 0.08, y - h / 2 - r * 0.12, w + r * 0.16, r * 0.32, r * 0.08); c.fill();
+    const rg = goldGrad(c, x - r * 0.12, 0, x + r * 0.12, 0, rib === 'gold' ? GOLD : [mix(rib, -0.4), mix(rib, 0.4), rib, mix(rib, 0.3), mix(rib, -0.4)]);
+    c.fillStyle = rg; c.fillRect(x - r * 0.11, y - h / 2 - r * 0.12, r * 0.22, h + r * 0.22);
+    c.fillStyle = goldGrad(c, 0, y - r * 0.1, 0, y + r * 0.12, rib === 'gold' ? GOLD : [mix(rib, -0.4), mix(rib, 0.4), rib, mix(rib, 0.3), mix(rib, -0.4)]); c.fillRect(x - w / 2, y - r * 0.05, w, r * 0.2);
+    c.fillStyle = rg; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x, y - h / 2 - r * 0.1); c.bezierCurveTo(x + s * r * 0.75, y - h / 2 - r * 0.75, x + s * r * 0.75, y - h / 2 + r * 0.05, x, y - h / 2 - r * 0.1); c.fill(); }
+    c.beginPath(); c.arc(x, y - h / 2 - r * 0.12, r * 0.12, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.moveTo(x - w / 2 + r * 0.1, y - h / 2 + r * 0.25); c.lineTo(x - w / 2 + r * 0.35, y - h / 2 + r * 0.25); c.lineTo(x - w / 2 + r * 0.1, y + h / 2); c.closePath(); c.fill();
+    return { cv, S };
+  }
+  function capsuleSprite(r, col, icon, im) {
+    const S = r * 2.8, { cv, c } = spriteCanvas(S), x = S / 2, y = S / 2 + r * 0.15, R = r * 0.82;
+    c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = r * 0.3; c.shadowOffsetY = r * 0.14;
+    let g = c.createRadialGradient(x - R * 0.3, y + R * 0.1, R * 0.1, x, y + R * 0.2, R * 1.1); g.addColorStop(0, mix(col, 0.35)); g.addColorStop(0.7, col); g.addColorStop(1, mix(col, -0.45));
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, Math.PI); c.fill(); c.shadowColor = 'transparent';
+    c.fillStyle = 'rgba(210,230,255,.16)'; c.beginPath(); c.arc(x, y, R, Math.PI, TAU); c.fill();
+    // what's inside
+    c.save(); c.beginPath(); c.arc(x, y, R * 0.92, 0, TAU); c.clip();
+    if (im) { const k = Math.min(R * 1.45 / im.width, R * 1.45 / im.height), iw = im.width * k, ih = im.height * k; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y - R * 0.05, R * 0.78, 0, TAU); c.fill(); c.drawImage(im, x - iw / 2, y - R * 0.05 - ih / 2, iw, ih); }
+    else { c.font = `${R * 1.05}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(icon || '⭐', x, y - R * 0.02); }
+    c.restore();
+    g = c.createLinearGradient(x, y - R, x, y); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.beginPath(); c.ellipse(x - R * 0.3, y - R * 0.55, R * 0.42, R * 0.22, -0.5, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(1, r * 0.05); c.beginPath(); c.arc(x, y, R, Math.PI, TAU); c.stroke();
+    c.strokeStyle = mix(col, -0.5); c.lineWidth = Math.max(1.5, r * 0.08); c.beginPath(); c.moveTo(x - R, y); c.lineTo(x + R, y); c.stroke();
+    return { cv, S };
+  }
+  function Claw(host, o) {
+    const t = o.theme, root = o.root, fill = CLAW_FILLS.includes(o.claw) ? o.claw : 'mix', prizes = (o.prizes || []).filter(p => p.count > 0 || p.icon);
+    host.classList.add('ig-claw');
+    const F = frame(host, o, `<div class="igc-wrap"><canvas class="igc-cv"></canvas><div class="igc-time" hidden><b>15</b><small>SEC</small></div></div>
+      <div class="igc-ctrl"><button type="button" class="igc-mv" data-d="-1" aria-label="Move left">◀</button><button type="button" class="igc-go" disabled><span>GRAB</span></button><button type="button" class="igc-mv" data-d="1" aria-label="Move right">▶</button></div>`, 'Steer the claw ◀ ▶ then hit GRAB!');
+    const wrap = F.play.querySelector('.igc-wrap'), cv = wrap.querySelector('canvas'), c = cv.getContext('2d'), tEl = wrap.querySelector('.igc-time'), goBtn = F.play.querySelector('.igc-go'), mvBtns = [...F.play.querySelectorAll('.igc-mv')], msg = F.msg;
+    let W = 300, H = 330, dead = false, raf = 0, bg = null, fg = null, items = [], dir = 0, steer = false, aim = null, tPrev = performance.now(), glow = 0;
+    const C = { x: 0, len: 0, open: 1, held: null, sway: 0, swayV: 0, lamp: 0, drop: null };
+    const G = () => ({ rail: 16, floor: H - 12, chX: W * 0.13, chW: W * 0.22, chTop: H * 0.58, pit0: W * 0.27, pit1: W - 12, r: Math.max(20, Math.min(36, W * 0.088)) });
+    const kindAt = k => fill === 'mix' ? ['bear', 'box', 'cap'][k % 3] : fill === 'bears' ? 'bear' : fill === 'boxes' ? 'box' : 'cap';
+    const icons = () => { const L = prizes.map(p => p.icon).filter(Boolean); return L.length ? L : ['🎁', '⭐', '💷']; };
+    async function makeSprite(it, r) {
+      if (it.kind === 'bear') it.spr = bearSprite(r, it.col);
+      else if (it.kind === 'box') it.spr = boxSprite(r, it.col, it.rib);
+      else { it.spr = capsuleSprite(r, it.col, isImg(it.icon) ? '' : it.icon, null); if (isImg(it.icon)) { const im = await loadImg(it.icon); if (im && !dead) it.spr = capsuleSprite(r, it.col, '', im); } }
+    }
+    const newItem = (u, row, k) => ({ u, row, j: rnd(-0.25, 0.25), rot: rnd(-0.35, 0.35), kind: kindAt(k), col: pick(kindAt(k) === 'bear' ? BEAR_COLS : [t.c1, t.c2, '#9b6bff', '#ff8a2b', '#22b8d3', t.accent, '#e8263c']), rib: pick(['gold', '#ffffff', '#e8263c', '#ffd24a']), icon: pick(icons()), y0: null, fall: 0 });
+    function buildPile() { items = []; let k = 0; const rows = [8, 7, 6, 5, 3, 1]; rows.forEach((n, row) => { const span = 1 - row * 0.15; for (let i = 0; i < n; i++) items.push(newItem((0.5 - span / 2) + span * (i + 0.5) / n + rnd(-0.02, 0.02), row, k++)); }); shuffle(items); items.forEach((it, i) => it.kind = it.kind || kindAt(i)); }
+    function pos(it) { const g = G(), r = g.r; return { x: g.pit0 + r * 0.6 + (g.pit1 - g.pit0 - r * 1.2) * it.u + it.j * r, y: g.floor - r * 0.8 - it.row * r * 0.92 + Math.abs(it.u - 0.5) * r * 0.7 - it.fall } }
+    function drawBg() {
+      const g = G(); bg = document.createElement('canvas'); const d = DPR(); bg.width = W * d; bg.height = H * d; const b = bg.getContext('2d'); b.scale(d, d);
+      let gr = b.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, mix(t.bg || '#0b0a12', 0.12)); gr.addColorStop(0.6, t.bg || '#0b0a12'); gr.addColorStop(1, '#000'); b.fillStyle = gr; b.fillRect(0, 0, W, H);
+      b.globalAlpha = 0.07; for (let y = 30; y < H; y += 14) for (let x = (y / 14 % 2) * 7; x < W; x += 14) { b.fillStyle = '#fff'; b.beginPath(); b.arc(x, y, 1.2, 0, TAU); b.fill(); } b.globalAlpha = 1;
+      gr = b.createRadialGradient(W * 0.6, 0, 10, W * 0.6, H * 0.3, H * 0.8); gr.addColorStop(0, hexA(t.accent || '#ffd24a', 0.22)); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gr; b.fillRect(0, 0, W, H);
+      b.save(); b.font = `${Math.round(W * 0.1)}px "Russo One",Inter,sans-serif`; b.textAlign = 'center'; b.fillStyle = hexA(t.accent || '#ffd24a', 0.14); b.shadowColor = t.accent || '#ffd24a'; b.shadowBlur = 18; b.fillText('GRAB A PRIZE', W * 0.62, H * 0.32); b.restore();
+      gr = b.createLinearGradient(0, g.floor - g.r, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.65)'); b.fillStyle = gr; b.fillRect(g.pit0 - 6, g.floor - g.r, W, H);
+      b.fillStyle = goldGrad(b, 0, g.rail - 5, 0, g.rail + 5, ['#5b5f66', '#f2f4f7', '#9aa1aa', '#ffffff', '#4a4e55']); b.fillRect(0, g.rail - 4, W, 8);
+      b.fillStyle = 'rgba(0,0,0,.55)'; b.fillRect(g.chX - g.chW / 2 + 4, g.chTop + 4, g.chW - 8, 14);
+      fg = document.createElement('canvas'); fg.width = W * d; fg.height = H * d; const f = fg.getContext('2d'); f.scale(d, d);
+      // prize chute: chrome-edged glass box with a neon PRIZE sign
+      gr = f.createLinearGradient(0, g.chTop, 0, H); gr.addColorStop(0, 'rgba(255,255,255,.1)'); gr.addColorStop(1, 'rgba(255,255,255,.03)');
+      f.fillStyle = gr; f.fillRect(g.chX - g.chW / 2, g.chTop + 14, g.chW, H - g.chTop - 14);
+      f.strokeStyle = goldGrad(f, g.chX - g.chW / 2, 0, g.chX + g.chW / 2, 0, ['#4a4e55', '#ffffff', '#9aa1aa', '#f2f4f7', '#4a4e55']); f.lineWidth = 4; f.beginPath(); f.moveTo(g.chX - g.chW / 2, H); f.lineTo(g.chX - g.chW / 2, g.chTop); f.lineTo(g.chX + g.chW / 2, g.chTop); f.lineTo(g.chX + g.chW / 2, H); f.stroke();
+      f.save(); f.font = `${Math.round(g.chW * 0.2)}px "Russo One",Inter,sans-serif`; f.textAlign = 'center'; f.fillStyle = '#fff'; f.shadowColor = t.accent || '#ffd24a'; f.shadowBlur = 12; f.fillText('PRIZE', g.chX, g.chTop + g.chW * 0.62); f.font = `${Math.round(g.chW * 0.26)}px sans-serif`; f.fillText('⬇', g.chX, g.chTop + g.chW * 1.0); f.restore();
+      gr = f.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.18, 'rgba(255,255,255,.08)'); gr.addColorStop(0.24, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(255,255,255,0)'); gr.addColorStop(0.66, 'rgba(255,255,255,.06)'); gr.addColorStop(0.7, 'rgba(255,255,255,0)'); f.fillStyle = gr; f.fillRect(0, 0, W, H);
+    }
+    function layout() { const w = wrap.clientWidth || 300; if (Math.abs(w - W) < 2 && bg) return; W = w; H = Math.round(Math.min(W * 1.08, 430)); const d = DPR(); cv.width = W * d; cv.height = H * d; cv.style.height = H + 'px'; c.setTransform(d, 0, 0, d, 0, 0); drawBg(); const g = G(); if (!C.x) C.x = g.chX; items.forEach(it => makeSprite(it, g.r)); }
+    function drawSpr(it, x, y, rot = it.rot, a = 1) { if (!it.spr) return; const S = it.spr.S; c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(rot); c.drawImage(it.spr.cv, -S / 2, -S / 2, S, S); c.restore(); }
+    function drawClaw() {
+      const g = G(), x = C.x + C.sway, top = g.rail + 6, y = top + 10 + C.len, L = g.r * 1.25, open = C.open;
+      c.fillStyle = goldGrad(c, x - 16, 0, x + 16, 0, ['#3d4046', '#e9edf2', '#8f969f', '#ffffff', '#3d4046']); c.beginPath(); c.roundRect(x - 16 - C.sway, g.rail - 7, 32, 14, 4); c.fill();
+      c.fillStyle = C.lamp > 0.5 ? (t.win || '#22d36b') : '#ff2a3d'; c.shadowColor = c.fillStyle; c.shadowBlur = 8; c.beginPath(); c.arc(x - C.sway + 10, g.rail, 2.2, 0, TAU); c.fill(); c.shadowBlur = 0;
+      c.strokeStyle = '#c9ced6'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - C.sway, g.rail + 6); c.lineTo(x, y); c.stroke();
+      const prong = (s, back) => { c.save(); c.translate(x + s * 5, y + 15); c.rotate(back ? 0 : -s * (0.08 + open * 0.62)); c.lineCap = 'round'; c.lineJoin = 'round';
+        const path = () => { c.beginPath(); c.moveTo(0, 0); c.lineTo(s * L * 0.34, L * 0.42); c.lineTo(s * L * 0.2, L * 0.92); c.lineTo(-s * L * 0.06, L * 1.04); };
+        c.strokeStyle = '#2a2d33'; c.lineWidth = back ? 6 : 7.5; path(); c.stroke(); c.strokeStyle = back ? '#7d848d' : goldGrad(c, -6, 0, 6, L, ['#5b5f66', '#ffffff', '#a8afb8', '#eef1f5', '#5b5f66']); c.lineWidth = back ? 3.5 : 4.5; path(); c.stroke(); c.restore(); };
+      prong(0, true);
+      if (C.held) { const L2 = L * 0.78; drawSpr(C.held, x, y + 15 + L2 + C.held.spr.S * 0.08, C.held.rot * 0.4); }
+      prong(-1); prong(1);
+      c.fillStyle = goldGrad(c, x - 12, 0, x + 12, 0, ['#3d4046', '#f4f6f9', '#8f969f', '#ffffff', '#3d4046']); c.beginPath(); c.roundRect(x - 12, y, 24, 17, 5); c.fill();
+      c.fillStyle = hexA(t.accent || '#ffd24a', 0.9); c.fillRect(x - 8, y + 6, 16, 2);
+    }
+    function frameDraw(now) {
+      if (dead) return; raf = requestAnimationFrame(frameDraw); const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now; glow += dt;
+      const g = G();
+      if (steer && (dir || aim !== null)) { const sp = W * 0.55, tx = aim !== null ? aim : null; const v = tx !== null ? Math.sign(tx - C.x) * Math.min(sp * dt, Math.abs(tx - C.x)) : dir * sp * dt; if (tx !== null && Math.abs(tx - C.x) < 1) aim = null; C.swayV -= v * 0.6; C.x = Math.max(g.chX, Math.min(g.pit1 - g.r * 0.4, C.x + v)); }
+      C.swayV += -C.sway * 60 * dt; C.swayV *= Math.pow(0.04, dt); C.sway += C.swayV * dt;
+      c.drawImage(bg, 0, 0, W, H);
+      const L = items.map(it => ({ it, p: pos(it) })).sort((a, z) => a.p.y - z.p.y);
+      for (const { it, p } of L) if (!it.gone) drawSpr(it, p.x, p.y);
+      drawClaw();
+      if (C.drop) drawSpr(C.drop.it, g.chX, C.drop.y, C.drop.rot);
+      c.drawImage(fg, 0, 0, W, H);
+      // neon side tubes, pulsing
+      const pa = 0.55 + Math.sin(glow * 3) * 0.25; c.save(); c.shadowColor = t.accent || '#ffd24a'; c.shadowBlur = 14; c.strokeStyle = hexA(t.accent || '#ffd24a', pa); c.lineWidth = 3; c.beginPath(); c.moveTo(3, g.rail + 10); c.lineTo(3, H - 4); c.moveTo(W - 3, g.rail + 10); c.lineTo(W - 3, H - 4); c.stroke(); c.restore();
+    }
+    const heldY = h => G().rail + 16 + C.len + 15 + G().r * 1.25 * 0.78 + (h.spr ? h.spr.S * 0.08 : 0);
+    const tween = (ms, f, ease = e => e) => new Promise(res => { const t0 = performance.now(); const st = now => { if (dead) return res(); const e = Math.min(1, (now - t0) / ms); f(ease(e)); if (e < 1) requestAnimationFrame(st); else res(); }; requestAnimationFrame(st); });
+    const io = e => e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2, out = e => 1 - Math.pow(1 - e, 3), inn = e => e * e * e;
+    const target = x => { const g = G(); let best = null, by = 1e9; for (const it of items) { if (it.gone) continue; const p = pos(it); if (Math.abs(p.x - x) < g.r * 0.95 && p.y < by) { by = p.y; best = it; } } return best; };
+    const nearest = x => { let best = null, bd = 1e9; for (const it of items) { if (it.gone) continue; const d = Math.abs(pos(it).x - x); if (d < bd) { bd = d; best = it; } } return best; };
+    function controls(on) { goBtn.disabled = !on; mvBtns.forEach(b => b.disabled = !on); steer = on; if (!on) { dir = 0; aim = null; } }
+    const hold = e => { const b = e.target.closest('.igc-mv'); if (!b || b.disabled) return; e.preventDefault(); dir = +b.dataset.d; aim = null; Snd.tick && Snd.tick(); };
+    const rel = () => { dir = 0; };
+    F.play.addEventListener('pointerdown', hold); window.addEventListener('pointerup', rel); window.addEventListener('pointercancel', rel);
+    const aimAt = e => { if (!steer) return; const b = cv.getBoundingClientRect(); aim = Math.max(G().chX, Math.min(G().pit1, e.clientX - b.left)); };
+    cv.addEventListener('pointerdown', e => { aimAt(e); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (e.buttons) aimAt(e); });
+    const keys = e => { if (!steer) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { dir = e.key === 'ArrowLeft' ? -1 : 1; e.preventDefault(); } if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); goBtn.click(); } };
+    const keyUp = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') dir = 0; };
+    window.addEventListener('keydown', keys); window.addEventListener('keyup', keyUp);
+    const ro = new ResizeObserver(() => layout()); ro.observe(wrap);
+    buildPile(); layout(); raf = requestAnimationFrame(frameDraw);
+
+    async function one(r, fast) {
+      F.start(r); const g = G(); C.open = 1; C.held = null; C.lamp = 0; msg.className = 'ign-msg';
+      if (C.x !== g.chX || C.len) { await tween(fast ? 105 : 400, e => { C.len *= 1 - e; }); }
+      if (fast) { const tgt = nearest(rnd(g.pit0, g.pit1)), x0 = C.x, x1 = tgt ? pos(tgt).x : rnd(g.pit0, g.pit1); msg.textContent = ''; await tween(320, e => { C.x = x0 + (x1 - x0) * e; }, io); }
+      else {
+        msg.textContent = 'Steer the claw ◀ ▶ then hit GRAB!'; controls(true); tEl.hidden = false; Snd.lever(); let left = 15;
+        await new Promise(res => { const tick = setInterval(() => { if (dead) { clearInterval(tick); return res(); } left--; tEl.querySelector('b').textContent = left; tEl.classList.toggle('low', left <= 5); if (left <= 5 && left > 0) Snd.tick && Snd.tick(); if (left <= 0) { clearInterval(tick); res(); } }, 1000);
+          goBtn.onclick = () => { clearInterval(tick); res(); }; });
+        controls(false); tEl.hidden = true; tEl.querySelector('b').textContent = '15'; tEl.classList.remove('low'); goBtn.onclick = null; Snd.lever();
+      }
+      // decide what the claw ends up holding: a win always grabs the nearest prize; a loss either slips or closes on fresh air
+      let it = target(C.x); const near = nearest(C.x);
+      if (r.win && !it) it = near;
+      const miss = !r.win && (!it || Math.random() < 0.3);
+      if (r.win && it) { const px = pos(it).x, x0 = C.x; await tween(fast ? 84 : 260, e => { C.x = x0 + (px - x0) * e; }, io); }
+      if (r.win && it && it.kind === 'cap' && r.win.icon) { it.icon = r.win.icon; await makeSprite(it, g.r); }
+      const L = g.r * 1.25, off = (g.rail + 16) + 15 + L * 0.78 + (it && it.spr ? it.spr.S * 0.08 : g.r * 0.22), stopAt = it && !miss ? pos(it).y - off : (it ? pos(it).y - g.r * 1.1 : g.floor - g.r * 0.8) - off;
+      msg.textContent = fast ? '' : 'Here it comes…'; Snd.whirr(fast ? 0.6 : 1.4);
+      await tween(fast ? 266 : 1100, e => { C.len = Math.max(0, stopAt) * e; }, out);
+      await sleep(fast ? 60 : 220); Snd.clack(); buzz(20);
+      const grip = r.win || (!miss && it) ? 0.28 : 0; await tween(fast ? 98 : 360, e => { C.open = 1 - (1 - grip) * e; });
+      if (it && !miss) { it.gone = true; C.held = it; } if (!fast) await sleep(250);
+      const len0 = C.len; Snd.whirr(fast ? 0.6 : 1.4);
+      if (!r.win && C.held) { // the classic slip: gets halfway up, wobbles, drops back onto the pile
+        await tween(fast ? 182 : 700, e => { C.len = len0 * (1 - e * 0.55); }, io); C.swayV += 40; await sleep(fast ? 60 : 300);
+        const h = C.held, from = heldY(h), to = pos(h).y; C.held = null; C.open = 0.7; Snd.whoosh(); h.gone = false; h.fall = to - from;
+        await tween(fast ? 182 : 520, e => { h.fall = (to - from) * (1 - e); }, inn); h.fall = 0; Snd.thud(); buzz(25); if (!fast) msg.textContent = 'So close!';
+        await tween(fast ? 140 : 500, e => { C.len = C.len * (1 - e); });
+      } else await tween(fast ? 182 : 800, e => { C.len = len0 * (1 - e); }, io);
+      if (r.win) { // carry it home to the chute
+        const x0 = C.x; await tween(fast ? 266 : 1000, e => { C.x = x0 + (g.chX - x0) * e; }, io); C.swayV += 30; await sleep(fast ? 60 : 260);
+        C.lamp = 1; await tween(fast ? 84 : 260, e => { C.open = 0.28 + 0.72 * e; }); const h = C.held; C.held = null;
+        const dropFrom = heldY(h); C.drop = { it: h, y: dropFrom, rot: h.rot * 0.4 }; Snd.whoosh();
+        await tween(fast ? 182 : 520, e => { C.drop.y = dropFrom + (H + h.spr.S - dropFrom) * e; C.drop.rot = h.rot * 0.4 + e * 1.2; }, inn); C.drop = null;
+        const b = cv.getBoundingClientRect(); ring(root, b.left + g.chX, b.top + g.chTop, t.accent); shards(root, b.left + g.chX, b.top + g.chTop, [t.accent, '#fff', t.win, t.c1, t.c2], fast ? 60 : 30); coins(root, t, fast ? 60 : 18, b.left + g.chX, b.top + g.chTop); Snd.coin(); buzz([30, 40, 60]);
+        msg.textContent = winText(r.win); msg.className = 'ign-msg win';
+        // restock: a new prize drops into the gap
+        h.gone = false; Object.assign(h, newItem(h.u, h.row, rint(0, 2)), { u: h.u, row: h.row }); h.spr = null; makeSprite(h, g.r); h.fall = H; tween(700, e => { h.fall = H * (1 - e); }, e => { const n = 7.5625; return e < 1 / 2.75 ? n * e * e : e < 2 / 2.75 ? n * (e -= 1.5 / 2.75) * e + 0.75 : n * (e -= 2.25 / 2.75) * e + 0.9375; });
+      } else { const x0 = C.x; await tween(fast ? 140 : 650, e => { C.x = x0 + (g.chX - x0) * e; }, io); if (!fast) msg.textContent = msg.textContent === 'So close!' ? 'So close! ' + (t.lose || 'Not this time') : (t.lose || 'Not this time'); msg.className = 'ign-msg lose'; C.open = 1; }
+      F.end(r); await sleep(fast ? 175 : 500); C.lamp = 0; return r;
+    }
+    return { mode: 'spin', labels: { one: '🕹️ Play the claw', all: '🕹️ Play all' }, play: (R, auto) => finishAll(R, t, o, root, one, auto),
+      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('pointerup', rel); window.removeEventListener('pointercancel', rel); window.removeEventListener('keydown', keys); window.removeEventListener('keyup', keyUp); } };
+  }
+
+  const CAB = new Set(['slots', 'boxes', 'balloons', 'cards', 'dice', 'coin', 'battle', 'dropper', 'claw']);
+  const KINDS = { plinko: Plinko, wheel: Wheel, scratch: Scratch, slots: Slots, pinata: Pinata, penalty: Penalty, bingo: Bingo, boxes: Boxes, balloons: Balloons, cards: Cards, dice: Dice, coin: Coin, battle: Battle, dropper: Dropper, claw: Claw };
+  const NAMES = { plinko: 'Plinko', wheel: 'Spin the Wheel', scratch: 'Scratchcards', slots: 'Slots', pinata: 'Smash the Piñata', penalty: 'Penalty Shoot-out', bingo: 'Bingo', boxes: 'Mystery Boxes', balloons: 'Balloon Pop', cards: 'Match 3 Cards', dice: 'Dice Roll', coin: 'Coin Flip', battle: 'Battleships', dropper: 'Coin Dropper', claw: 'Claw Grabber' };
   const setVars = (host, t) => { for (const [k, v] of Object.entries({ c1: t.c1, c2: t.c2, bg: t.bg, acc: t.accent, win: t.win, keeper: t.keeper || t.c2, kit: t.kit || t.c1 })) if (v) host.style.setProperty('--ig-' + k, v); };
   // safety net: any game whose page has gone (navigated away, re-rendered) is stopped so nothing keeps running in the background
   const LIVE = new Set(); setInterval(() => { for (const g of LIVE) if (!g.host.isConnected) g.destroy(); }, 1500);
