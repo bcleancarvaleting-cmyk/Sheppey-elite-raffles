@@ -137,7 +137,7 @@ async function loadSite() {
   } catch {}
 }
 async function loadComps() { comps = await api('/api/comps'); }
-async function loadMe() { try { const r = await api('/api/me'); me = r.user ? r : null; } catch { me = null; } renderTop(); jpWinCheck(); setTimeout(() => { claimCheck(); winsCheck(); }, 1500); }
+async function loadMe() { try { const r = await api('/api/me'); me = r.user ? r : null; } catch { me = null; } try { if (me && !me.santaSeen && localStorage.getItem('ser_santa_done')) { me.santaSeen = true; api('/api/me/santa-seen', {}).catch(() => { }); } } catch { } renderTop(); jpWinCheck(); setTimeout(() => { claimCheck(); winsCheck(); }, 1500); }
 // pop-up for a prize the player still has to claim (e.g. choose cash or tickets)
 function claimBtns(w) { return IGames.claimBtns(w); } // shared with the admin Game Centre preview
 function winsCheck() {
@@ -407,7 +407,9 @@ function santaInit() {
   if (!S) return;
   let seen = false; try { seen = !!localStorage.getItem('ser_santa_done'); } catch { }
   if (!preview && (seen || santaVisits < 2)) return;
-  const go = () => { if (document.body.classList.contains('fs-lock') || $('#santa')) return setTimeout(go, 20000); santaShow(S, preview); };
+  const go = () => { if (document.body.classList.contains('fs-lock') || $('#santa')) return setTimeout(go, 20000);
+    if (!preview && me && me.santaSeen) { try { localStorage.setItem('ser_santa_done', '1'); } catch { } return; } // this account has already had Santa
+    santaShow(S, preview); };
   setTimeout(go, (preview ? 2 : S.delay || 25) * 1000);
 }
 function santaShow(S, preview) {
@@ -431,6 +433,7 @@ function santaShow(S, preview) {
         <button class="santa-later" type="button">I don’t want the code</button></div></div>`;
   document.body.appendChild(el);
   try { if (!preview) localStorage.setItem('ser_santa_done', new Date().toISOString()); } catch { }
+  if (!preview && me) api('/api/me/santa-seen', {}).catch(() => { });
   if (!calm) { document.documentElement.classList.add('santa-quake'); setTimeout(() => document.documentElement.classList.remove('santa-quake'), 700); }
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   // slot-machine reels spin then land on each letter of the code

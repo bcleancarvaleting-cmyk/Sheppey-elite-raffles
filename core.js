@@ -202,7 +202,8 @@
       if (P.startsAt && Date.parse(P.startsAt) > now()) return bad('That promo code isn’t live yet.');
       if (P.endsAt && Date.parse(P.endsAt) <= now()) return bad('That promo code has expired.');
       if (P.maxUses && promoUses(db, code) >= P.maxUses) return bad('That promo code has been fully used.');
-      if (u && P.perUser && promoUses(db, code, u.id) >= P.perUser) return bad(P.perUser === 1 ? 'You’ve already used that code.' : `You’ve used that code ${P.perUser} times already.`);
+      const perU = code === (db.settings.santaCode || '') ? 1 : P.perUser; // Santa's code: once per account, always
+      if (u && perU && promoUses(db, code, u.id) >= perU) return bad(perU === 1 ? 'You’ve already used that code.' : `You’ve used that code ${perU} times already.`);
       if (u && P.newOnly && db.orders.some(o => o.userId === u.id && o.status === 'confirmed' && o.total > 0)) return bad('That code is for first-time players only.');
       const el = lines.filter(l => (!P.compIds?.length || P.compIds.includes(l.c.id)) && !l.flash);
       const base = el.reduce((a, l) => a + l.gross, 0);
@@ -1426,6 +1427,7 @@ ${name} ${phone || ''} ${town || ''}
             for (const id of ids) { const c = db.comps.find(x => x.id === id); if (!c) continue; const ws = shownWinners(c);
               out[id] = { status: c.status, image: c.image || '', gameMode: c.gameMode || 'standard', drawnAt: ws.length ? ws[ws.length - 1].at : null, winners: ws.length, won: ws.filter(w => w.userId === u.id).map(w => ({ prize: w.prize, ticket: w.ticket })), held: userHeld(db, u.id, id) }; }
             return out; })(),
+          santaSeen: !!u.santaSeenAt,
           wallet: { balance: u.balance, credit: u.credit || 0, ledger: u.ledger.slice(0, 50) },
           topups: (db.topups || []).filter(t => t.userId === u.id).slice(0, 10).map(t => ({ id: t.id, ref: t.ref, amount: t.amount, bonus: t.bonus, status: t.status, at: t.at, bank: t.status === 'pending' ? bankOf(s) : undefined })),
           withdrawals: db.withdrawals.filter(w => w.userId === u.id).map(w => ({ id: w.id, amount: w.amount, status: w.status, at: w.at, paidAt: w.paidAt || null, note: w.note || '' })),
@@ -1493,6 +1495,7 @@ ${name} ${phone || ''} ${town || ''}
       if (p === '/api/hold/notify' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Log in or register so we know who to tell.'); u.holdNotify = true; return ok({ ok: true });
       }
+      if (p === '/api/me/santa-seen' && M === 'POST') { const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); if (!u.santaSeenAt) u.santaSeenAt = iso(now()); return ok({ ok: true }, { dirty: true }); }
       if (p === '/api/me/jackpot-seen' && M === 'POST') {
         const u = await currentUser(db, req.userToken); if (!u) return err(401, 'Please log in.'); if (u.jackpotWin) { u.jackpotWin.seen = true; return ok({ ok: true }, { dirty: true }); } return ok({ ok: true });
       }
