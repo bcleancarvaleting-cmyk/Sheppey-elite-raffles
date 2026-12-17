@@ -3276,8 +3276,18 @@ ${name} ${phone || ''} ${town || ''}
     const dgTester = (db, u) => !!(u && u.pass && String(db.settings.dgTesters || '').toLowerCase().split(/[\s,;]+/).filter(Boolean).includes(String(u.email).toLowerCase()));
     const dgWinLabel = r => r.k === 'credit' ? (r.amount < 100 ? r.amount + 'p' : gbp(r.amount).replace('.00', '')) + ' credit' : r.k === 'ticket' ? ((r.qty || 1) > 1 ? r.qty + ' free tickets' : '1 free ticket') + (r.title ? ' – ' + r.title : '') : '';
     const dgFeed = db => Object.entries(db.dg || {}).sort((a, z) => z[0].localeCompare(a[0])).slice(0, 3).flatMap(([, D]) => D.feed || []).slice(0, 25);
-    function dgState(db, u, force) { const s = db.settings, t = now(), day = ukDay(t), tester = dgTester(db, u), game = tester && DG_GAMES.includes(force) ? force : dgGameOf(s, t), D = (db.dg || {})[day] || { paid: 0, tickets: 0 }, mine = !tester && u && u.dg && u.dg.day === day ? u.dg : null;
-      return { on: !!s.dgOn || tester, tester, feed: dgFeed(db), rule: s.dgMinSpend > 0 ? { spend: s.dgMinSpend, days: s.dgSpendDays || 7 } : null, game, tomorrow: dgGameOf(s, t + DAY), day, segs: dgSegs(db), pot: { max: s.dgMax || 0, left: Math.max(0, (s.dgMax || 0) - D.paid) }, played: mine, share: !!s.dgShare, groupName: s.facebookGroupName || 'our Facebook group', groupUrl: s.dgGroupUrl || 'https://www.facebook.com/share/g/1E6pDqYm2k/', registered: !!(u && u.pass) }; }
+    // today's prize board: every prize that can be won today, how many have gone, and how many the pot can still pay for
+    function dgBoard(db, D) {
+      const s = db.settings, left = Math.max(0, (s.dgMax || 0) - (D.paid || 0)), seen = new Map();
+      for (const P of dgPrizes(db)) { if (P.k === 'none') continue;
+        const key = P.k === 'credit' ? 'c:' + P.amount : 't:' + P.compId + ':' + (P.qty || 1); if (seen.has(key)) continue;
+        const tc = P.k === 'ticket' ? db.comps.find(c => c.id === P.compId) : null, value = P.k === 'credit' ? P.amount : dgTicketValue(db, P);
+        const won = (D.wins || []).filter(w => w.res && w.res.k === P.k && (P.k === 'credit' ? w.res.amount === P.amount : w.res.compId === P.compId && (w.res.qty || 1) === (P.qty || 1))).length;
+        seen.set(key, { k: P.k, label: P.k === 'credit' ? (P.amount < 100 ? P.amount + 'p' : gbp(P.amount).replace('.00', '')) + ' credit' : ((P.qty || 1) > 1 ? (P.qty || 1) + ' free tickets' : 'Free ticket'), comp: tc ? tc.title : '', value, won, left: value > 0 ? Math.floor(left / value) : 0 }); }
+      return [...seen.values()].sort((a, z) => z.value - a.value);
+    }
+    function dgState(db, u, force) { const s = db.settings, t = now(), day = ukDay(t), tester = dgTester(db, u), game = tester && DG_GAMES.includes(force) ? force : dgGameOf(s, t), D = (db.dg || {})[day] || { paid: 0, tickets: 0, wins: [] }, mine = !tester && u && u.dg && u.dg.day === day ? u.dg : null;
+      return { on: !!s.dgOn || tester, tester, feed: dgFeed(db), rule: s.dgMinSpend > 0 ? { spend: s.dgMinSpend, days: s.dgSpendDays || 7 } : null, game, tomorrow: dgGameOf(s, t + DAY), day, segs: dgSegs(db), pot: { max: s.dgMax || 0, left: Math.max(0, (s.dgMax || 0) - D.paid) }, board: dgBoard(db, D), played: mine, share: !!s.dgShare, groupName: s.facebookGroupName || 'our Facebook group', groupUrl: s.dgGroupUrl || 'https://www.facebook.com/share/g/1E6pDqYm2k/', registered: !!(u && u.pass) }; }
     function dgPlay(db, u, test) { const s = db.settings, t = now(), day = ukDay(t), D = test ? { paid: 0, tickets: 0, plays: 0, wins: [] } : dgDay(db, day), P = dgPrizes(db); if (!P.length) throw new Error('No prizes set up yet.');
       const tot = P.reduce((a, x) => a + x.w, 0); let r = Math.random() * tot, pick = P[P.length - 1]; for (const x of P) { if ((r -= x.w) < 0) { pick = x; break; } }
       let res = { k: 'none' };
