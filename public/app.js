@@ -361,17 +361,12 @@ const saleP = c => c.flash && c.flash.kind === 'percent' ? Math.round(c.price * 
 const priceHTML = (c, fmt = gbp) => { const sp = saleP(c); return sp != null ? `<s class="was">${fmt(c.price)}</s> <span class="sale">${fmt(sp)}</span>` : fmt(c.price); };
 const flashRibbon = c => c.flash && c.status === 'live' ? `<span class="flash-rib">⚡ ${esc(c.flash.label)}</span>` : '';
 let flashT = null;
-// ---- site themes: Festive Frost (1 Dec – 6 Jan) and Power Hour (whole site turns red while a Happy Hour is live) ----
-// preview any time with ?theme=frost, ?theme=power or ?theme=normal (remembered for this tab)
+// ---- Power Hour: the whole site turns red while a Happy Hour is live ----
+// preview any time with ?theme=power (or ?theme=normal to turn the preview off) – remembered for this tab
 const themePreview = (() => { try { const q = new URLSearchParams(location.search).get('theme'); if (q) sessionStorage.setItem('themePreview', q); return sessionStorage.getItem('themePreview') || ''; } catch (e) { return ''; } })();
-function isFrostSeason() { const P = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, x.value]));
-  const m = +P.month, d = +P.day; return m === 12 || (m === 1 && d <= 6); }
-function setPower(on) { if (themePreview === 'power') on = true; if (themePreview === 'normal') on = false;
-  document.body.classList.toggle('power-hour', !!on); const mc = document.querySelector('meta[name="theme-color"]');
-  if (mc) mc.content = on ? '#2a050b' : document.body.classList.contains('theme-frost') ? '#174a76' : '#050a1c'; }
-function applyTheme() { const frost = themePreview === 'frost' || (themePreview !== 'normal' && isFrostSeason());
-  document.body.classList.toggle('theme-frost', frost); setPower(document.body.classList.contains('power-hour')); }
-applyTheme();
+function setPower(on) { if (themePreview === 'power') on = true;
+  document.body.classList.toggle('power-hour', !!on); const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = on ? '#2a050b' : '#050a1c'; }
+setPower(false);
 const fbTime = ms => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '').replace(/\s/g, '').toLowerCase();
 const FB_BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function flashBar() {
