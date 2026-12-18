@@ -18,7 +18,7 @@
     emailFrom: '',
     contactEmail: '',
     bankName: '', accountName: '', sortCode: '', accountNumber: '',
-    reservationHours: 12, topupOn: false, topupMin: 500, topupMax: 50000, topupPacks: [{ amount: 1000, bonus: 100 }, { amount: 2500, bonus: 375 }, { amount: 5000, bonus: 1000 }], jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms', eliteMonthly: false, eliteMonthlyPrize: '£100 Cash', eliteMonthlyMin: 0, eliteMonthlyMethod: 'lms',
+    reservationHours: 12, topupOn: false, topupMin: 500, topupMax: 50000, topupPacks: [{ amount: 1000, bonus: 100 }, { amount: 2500, bonus: 375 }, { amount: 5000, bonus: 1000 }], jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms', eliteMonthly: false, eliteMonthlyPrize: '£100 Cash', eliteMonthlyMin: 0, eliteMonthlyMethod: 'lms', eliteWeeklyPay: 'credit', eliteWeeklyDraw: 'live', eliteMonthlyPay: 'cash', eliteMonthlyDraw: 'live', eliteMonthlyHour: 20, eliteSkipMonthEnd: true,
     refReward: 0, refFriendReward: 0, refRewardMin: 500, refRewardFrom: null,
     levelsOn: true, levelsFrom: null, levels: [{ name: 'Bronze', min: 10000, pct: 1 }, { name: 'Silver', min: 20000, pct: 2 }, { name: 'Gold', min: 30000, pct: 3 }],
     cardPayments: false,
@@ -156,6 +156,21 @@
     const emStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
     const emEnd = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
     // Elite Player draws: weekly (eliteWeek = Monday) or monthly (eliteMonth = 1st of the month)
+    // UK clock time -> timestamp (handles GMT/BST)
+    const ukOff = t => { const hh = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }).format(new Date(t)); return ((hh - new Date(t).getUTCHours()) + 24) % 24; };
+    const ukAt = (y, m, d, hr) => { const g = Date.UTC(y, m, d, hr); return g - ukOff(g) * 36e5; };
+    // the monthly draw closes on the last day of the month at the chosen UK time (default 8pm) so it can be drawn that night
+    const monthClose = (s, ms) => { const d = new Date(ms), last = new Date(emEnd(ms) - DAY).getUTCDate(), hr = Math.max(0, Math.min(23, s.eliteMonthlyHour ?? 20)); return hr === 0 ? emEnd(ms) - 60000 : ukAt(d.getUTCFullYear(), d.getUTCMonth(), last, hr); };
+    // weeks that contain the last day of a month are left to the monthly draw (when it's on and the skip is ticked)
+    const weekSkipped = (s, ws) => !!(s.eliteMonthly && s.eliteSkipMonthEnd !== false && emEnd(ws) <= ws + 7 * DAY);
+    function eliteFields(s, monthly) {
+      const P = monthly ? 'eliteMonthly' : 'eliteWeekly', prize = s[P + 'Prize'] || (monthly ? '£100 Cash' : '£25 Credit'), method = s[P + 'Method'] || 'lms',
+        pay = ['cash', 'credit', 'none'].includes(s[P + 'Pay']) ? s[P + 'Pay'] : (monthly ? 'cash' : 'credit'), auto = s[P + 'Draw'] === 'auto', min = s[P + 'Min'] || 0;
+      return { prizes: [prize], prizePay: /£/.test(prize) ? pay : 'none', cashPrize: /£/.test(prize) && pay !== 'none', drawMethod: method,
+        autoDraw: auto, autoDrawMin: 15, autoDrawStyles: [AUTO_STYLES.includes(method) ? method : 'plinko'],
+        description: monthly ? `Our big monthly thank-you to everyone who plays. Make any paid entry this month${min ? ` totalling ${gbp(min)} or more` : ''} and you're automatically entered – no need to do anything. Closes on the last day of the month and ${auto ? 'is drawn automatically straight after' : 'is drawn live that night'}.`
+          : `Our thank-you to everyone who plays. Make any paid entry this week (Monday to Sunday)${min ? ` totalling ${gbp(min)} or more` : ''} and you're automatically entered – no need to do anything. ${auto ? 'Drawn automatically after Sunday night.' : 'Drawn live after Sunday night.'}` };
+    }
     function eliteQualifiers(db, c) {
       const monthly = !!c.eliteMonth, from = Date.parse(monthly ? c.eliteMonth : c.eliteWeek), to = monthly ? emEnd(from) : from + 7 * DAY,
         min = (monthly ? db.settings.eliteMonthlyMin : db.settings.eliteWeeklyMin) || 0, spend = new Map();
@@ -175,20 +190,25 @@
     function ensureElite(db) {
       const s = db.settings; let added = false;
       if (s.eliteMonthly) { const ms = emStart(now()), key = iso(ms);
-        if (!db.comps.some(c => c.auto && c.eliteMonth === key)) {
+        if (!db.comps.some(c => c.auto && c.eliteMonth === key) && monthClose(s, ms) > now()) {
           const label = new Date(ms).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
           db.comps.push({ id: newId(), auto: true, eliteMonth: key, title: `Monthly Elite Player – ${label}`, category: 'Free', type: 'free', price: 0, totalTickets: 0, unlimited: true, maxPerPerson: 1,
-            prizes: [s.eliteMonthlyPrize || '£100 Cash'], description: `Our big monthly thank-you to everyone who plays. Make any paid entry this month (1st to the last day)${s.eliteMonthlyMin ? ` totalling ${gbp(s.eliteMonthlyMin)} or more` : ''} and you're automatically entered – no need to do anything. Drawn live after the month ends.`,
-            image: 'elite-week.svg', status: 'live', createdAt: iso(now()), endsAt: iso(emEnd(ms) - 60000), winners: [], gameMode: 'standard', drawMethod: s.eliteMonthlyMethod || 'lms', eligibility: 'all', quickAdd: [1], featured: false, cashPrize: /£/.test(s.eliteMonthlyPrize || '£') });
+            image: 'elite-week.svg', status: 'live', createdAt: iso(now()), endsAt: iso(monthClose(s, ms)), winners: [], gameMode: 'standard', eligibility: 'all', quickAdd: [1], featured: false, ...eliteFields(s, true) });
           added = true; } }
       if (!s.eliteWeekly) return added;
       const ws = weekStart(now()), key = iso(ws);
-      if (db.comps.some(c => c.auto && c.eliteWeek === key)) return added;
+      if (weekSkipped(s, ws) || db.comps.some(c => c.auto && c.eliteWeek === key)) return added;
       const d = new Date(ws);
       db.comps.push({ id: newId(), auto: true, eliteWeek: key, title: `Weekly Elite Player – w/c ${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}`, category: 'Free', type: 'free', price: 0, totalTickets: 0, unlimited: true, maxPerPerson: 1,
-        prizes: [s.eliteWeeklyPrize || '£50 Cash'], description: `Our thank-you to everyone who plays. Make any paid entry this week (Monday to Sunday)${s.eliteWeeklyMin ? ` totalling ${gbp(s.eliteWeeklyMin)} or more` : ''} and you're automatically entered – no need to do anything. Drawn live after Sunday night.`,
-        image: 'elite-week.svg', status: 'live', createdAt: iso(now()), endsAt: iso(ws + 7 * DAY - 60000), winners: [], gameMode: 'standard', drawMethod: s.eliteWeeklyMethod || 'lms', eligibility: 'all', quickAdd: [1], featured: false, cashPrize: /£/.test(s.eliteWeeklyPrize || '£') });
+        image: 'elite-week.svg', status: 'live', createdAt: iso(now()), endsAt: iso(ws + 7 * DAY - 60000), winners: [], gameMode: 'standard', eligibility: 'all', quickAdd: [1], featured: false, ...eliteFields(s, false) });
       return true;
+    }
+    // after the settings change: bring Elite draws that haven't been drawn yet into line (prize, payout, live/auto, monthly close time)
+    function applyElite(db) {
+      const s = db.settings;
+      for (const c of db.comps) { if (!c.auto || (c.winners || []).length || !['live', 'ended', 'soldout'].includes(c.status)) continue;
+        Object.assign(c, eliteFields(s, !!c.eliteMonth)); delete c.autoDrawAt;
+        if (c.eliteMonth && c.status === 'live') { const t = monthClose(s, Date.parse(c.eliteMonth)); if (t > now()) c.endsAt = iso(t); } }
     }
     function eliteStatus(db, u, kind = 'week') {
       const k = kind === 'month' ? 'eliteMonth' : 'eliteWeek';
@@ -3058,6 +3078,11 @@ ${name} ${phone || ''} ${town || ''}
         if (Array.isArray(b.levels)) s.levels = b.levels.slice(0, 6).map(x => ({ name: str(x.name, 20) || 'Level', min: Math.max(0, Math.min(10000000, int(x.min) || 0)), pct: Math.max(0, Math.min(20, Number(x.pct) || 0)) })).filter(x => x.min > 0 && x.pct > 0);
         if ('refRewardMin' in b) s.refRewardMin = Math.max(0, Math.min(100000, int(b.refRewardMin) || 0));
         if ('eliteWeeklyMethod' in b) s.eliteWeeklyMethod = DRAW_METHODS.includes(b.eliteWeeklyMethod) ? b.eliteWeeklyMethod : 'lms';
+        for (const k of ['eliteWeeklyPay', 'eliteMonthlyPay']) if (k in b) s[k] = ['cash', 'credit', 'none'].includes(b[k]) ? b[k] : 'cash';
+        for (const k of ['eliteWeeklyDraw', 'eliteMonthlyDraw']) if (k in b) s[k] = b[k] === 'auto' ? 'auto' : 'live';
+        if ('eliteMonthlyHour' in b) s.eliteMonthlyHour = Math.max(0, Math.min(23, int(b.eliteMonthlyHour) || 0));
+        if ('eliteSkipMonthEnd' in b) s.eliteSkipMonthEnd = !!b.eliteSkipMonthEnd;
+        if (['eliteWeekly', 'eliteMonthly', 'eliteWeeklyPrize', 'eliteMonthlyPrize', 'eliteWeeklyMin', 'eliteMonthlyMin', 'eliteWeeklyMethod', 'eliteMonthlyMethod', 'eliteWeeklyPay', 'eliteMonthlyPay', 'eliteWeeklyDraw', 'eliteMonthlyDraw', 'eliteMonthlyHour', 'eliteSkipMonthEnd'].some(k => k in b)) { applyElite(db); ensureElite(db); }
         if ('categories' in b) s.categories = String(b.categories).split(/\n|,/).map(x => str(x, 40)).filter(Boolean).slice(0, 30);
         log('updated settings'); return ok(s);
       }
