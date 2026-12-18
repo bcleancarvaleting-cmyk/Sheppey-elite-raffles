@@ -164,13 +164,14 @@
     // weeks that contain the last day of a month are left to the monthly draw (when it's on and the skip is ticked)
     const weekClose = ws => { const d = new Date(ws + 6 * DAY); return ukAt(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 20); }; // Sunday 8pm UK
     const payWord = p => p === 'credit' ? 'Credit' : p === 'cash' ? 'Cash' : '';
-    const eliteTitle = (monthly, amt, pay, when) => monthly ? `£${amt} Monthly Free${pay === 'credit' ? ' Credit' : ''} Draw – ${when}` : `£${amt} Weekly Free${pay === 'cash' ? ' Cash' : pay === 'credit' ? ' Credit' : ''} Draw – w/c ${when}`;
+    // titles: "£10 FREE CREDIT DRAW" / "£25 FREE MONTHLY CASH DRAW" – the picture says the rest
+    const eliteTitle = (monthly, amt, pay) => `£${amt} FREE ${monthly ? 'MONTHLY ' : ''}${pay === 'credit' ? 'CREDIT ' : pay === 'cash' ? 'CASH ' : ''}DRAW`;
     const weekSkipped = (s, ws) => !!(s.eliteMonthly && s.eliteSkipMonthEnd !== false && emEnd(ws) <= ws + 7 * DAY);
     function eliteFields(s, monthly, amt) {
       const P = monthly ? 'eliteMonthly' : 'eliteWeekly', method = s[P + 'Method'] || 'lms',
         pay = ['cash', 'credit', 'none'].includes(s[P + 'Pay']) ? s[P + 'Pay'] : (monthly ? 'cash' : 'credit'), auto = s[P + 'Draw'] === 'auto', min = s[P + 'Min'] || 0,
         prize = `£${amt} ${payWord(pay) || 'Prize'}`.trim();
-      return { prizes: [prize], eliteAmt: amt, image: monthly ? 'elite-monthly.jpg' : 'elite-weekly.jpg', prizePay: pay, cashPrize: pay !== 'none', drawMethod: method,
+      return { prizes: [prize], eliteAmt: amt, image: s[P + 'Image'] || (monthly ? 'elite-monthly.jpg' : 'elite-weekly.jpg'), prizePay: pay, cashPrize: pay !== 'none', drawMethod: method,
         autoDraw: auto, autoDrawMin: 15, autoDrawStyles: [AUTO_STYLES.includes(method) ? method : 'plinko'],
         description: monthly ? `Our big monthly thank-you to everyone who plays. Make any paid entry this month${min ? ` totalling ${gbp(min)} or more` : ''} and you're automatically entered – no need to do anything. Closes on the last day of the month and ${auto ? 'is drawn automatically straight after' : 'is drawn live that night'}.`
           : `Our thank-you to everyone who plays. Make any paid entry this week (Monday to Sunday)${min ? ` totalling ${gbp(min)} or more` : ''} and you're automatically entered – no need to do anything. ${auto ? 'Drawn automatically after Sunday night.' : 'Drawn live after Sunday night.'}` };
@@ -3094,8 +3095,9 @@ ${name} ${phone || ''} ${town || ''}
         for (const k of ['eliteWeeklyDraw', 'eliteMonthlyDraw']) if (k in b) s[k] = b[k] === 'auto' ? 'auto' : 'live';
         if ('eliteMonthlyHour' in b) s.eliteMonthlyHour = Math.max(0, Math.min(23, int(b.eliteMonthlyHour) || 0));
         if ('eliteSkipMonthEnd' in b) s.eliteSkipMonthEnd = !!b.eliteSkipMonthEnd;
+        for (const k of ['eliteWeeklyImage', 'eliteMonthlyImage']) if (k in b) s[k] = /^(\/uploads\/[a-f0-9]+\.(jpg|png|webp)|[a-z0-9_-]+\.(jpg|jpeg|png|webp|svg))$/i.test(String(b[k] || '')) ? String(b[k]) : '';
         for (const k of ['eliteWeeklyNext', 'eliteWeeklyStep', 'eliteMonthlyNext', 'eliteMonthlyStep']) if (k in b) s[k] = Math.max(k.endsWith('Step') ? 0 : 1, Math.min(100000, int(b[k]) || 0));
-        if (['eliteWeekly', 'eliteMonthly', 'eliteWeeklyPrize', 'eliteMonthlyPrize', 'eliteWeeklyMin', 'eliteMonthlyMin', 'eliteWeeklyMethod', 'eliteMonthlyMethod', 'eliteWeeklyPay', 'eliteMonthlyPay', 'eliteWeeklyDraw', 'eliteMonthlyDraw', 'eliteMonthlyHour', 'eliteSkipMonthEnd', 'eliteWeeklyNext', 'eliteWeeklyStep', 'eliteMonthlyNext', 'eliteMonthlyStep'].some(k => k in b)) { applyElite(db); ensureElite(db); }
+        if (['eliteWeekly', 'eliteMonthly', 'eliteWeeklyPrize', 'eliteMonthlyPrize', 'eliteWeeklyMin', 'eliteMonthlyMin', 'eliteWeeklyMethod', 'eliteMonthlyMethod', 'eliteWeeklyPay', 'eliteMonthlyPay', 'eliteWeeklyDraw', 'eliteMonthlyDraw', 'eliteMonthlyHour', 'eliteSkipMonthEnd', 'eliteWeeklyNext', 'eliteWeeklyStep', 'eliteMonthlyNext', 'eliteMonthlyStep', 'eliteWeeklyImage', 'eliteMonthlyImage'].some(k => k in b)) { applyElite(db); ensureElite(db); }
         if ('categories' in b) s.categories = String(b.categories).split(/\n|,/).map(x => str(x, 40)).filter(Boolean).slice(0, 30);
         log('updated settings'); return ok(s);
       }
