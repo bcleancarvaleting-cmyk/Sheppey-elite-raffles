@@ -18,7 +18,7 @@
     emailFrom: '',
     contactEmail: '',
     bankName: '', accountName: '', sortCode: '', accountNumber: '',
-    reservationHours: 12, topupOn: false, topupMin: 500, topupMax: 50000, topupPacks: [{ amount: 1000, bonus: 100 }, { amount: 2500, bonus: 375 }, { amount: 5000, bonus: 1000 }], jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms',
+    reservationHours: 12, topupOn: false, topupMin: 500, topupMax: 50000, topupPacks: [{ amount: 1000, bonus: 100 }, { amount: 2500, bonus: 375 }, { amount: 5000, bonus: 1000 }], jackpotOn: false, jackpotPct: 0.75, jackpotSeed: 0, jackpotMin: 1000, jackpotCap: 25000, jackpotPay: 'credit', eliteWeekly: false, eliteWeeklyPrize: '£50 Cash', eliteWeeklyMin: 0, eliteWeeklyMethod: 'lms', eliteMonthly: false, eliteMonthlyPrize: '£100 Cash', eliteMonthlyMin: 0, eliteMonthlyMethod: 'lms',
     refReward: 0, refFriendReward: 0, refRewardMin: 500, refRewardFrom: null,
     levelsOn: true, levelsFrom: null, levels: [{ name: 'Bronze', min: 10000, pct: 1 }, { name: 'Silver', min: 20000, pct: 2 }, { name: 'Gold', min: 30000, pct: 3 }],
     cardPayments: false,
@@ -153,8 +153,12 @@
       return dirty;
     }
     const weekStart = t => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * DAY; };
+    const emStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
+    const emEnd = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
+    // Elite Player draws: weekly (eliteWeek = Monday) or monthly (eliteMonth = 1st of the month)
     function eliteQualifiers(db, c) {
-      const from = Date.parse(c.eliteWeek), to = from + 7 * DAY, min = db.settings.eliteWeeklyMin || 0, spend = new Map();
+      const monthly = !!c.eliteMonth, from = Date.parse(monthly ? c.eliteMonth : c.eliteWeek), to = monthly ? emEnd(from) : from + 7 * DAY,
+        min = (monthly ? db.settings.eliteMonthlyMin : db.settings.eliteWeeklyMin) || 0, spend = new Map();
       for (const o of db.orders) if (o.userId && o.status === 'confirmed' && paidAmt(o) > 0 && o.source !== 'elite') { const at = Date.parse(o.createdAt); if (at >= from && at < to) spend.set(o.userId, (spend.get(o.userId) || 0) + paidAmt(o)); }
       return [...spend].filter(([, v]) => v >= min).map(([id]) => id);
     }
@@ -169,18 +173,27 @@
       return d;
     }
     function ensureElite(db) {
-      const s = db.settings; if (!s.eliteWeekly) return false;
+      const s = db.settings; let added = false;
+      if (s.eliteMonthly) { const ms = emStart(now()), key = iso(ms);
+        if (!db.comps.some(c => c.auto && c.eliteMonth === key)) {
+          const label = new Date(ms).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+          db.comps.push({ id: newId(), auto: true, eliteMonth: key, title: `Monthly Elite Player – ${label}`, category: 'Free', type: 'free', price: 0, totalTickets: 0, unlimited: true, maxPerPerson: 1,
+            prizes: [s.eliteMonthlyPrize || '£100 Cash'], description: `Our big monthly thank-you to everyone who plays. Make any paid entry this month (1st to the last day)${s.eliteMonthlyMin ? ` totalling ${gbp(s.eliteMonthlyMin)} or more` : ''} and you're automatically entered – no need to do anything. Drawn live after the month ends.`,
+            image: 'elite-week.svg', status: 'live', createdAt: iso(now()), endsAt: iso(emEnd(ms) - 60000), winners: [], gameMode: 'standard', drawMethod: s.eliteMonthlyMethod || 'lms', eligibility: 'all', quickAdd: [1], featured: false, cashPrize: /£/.test(s.eliteMonthlyPrize || '£') });
+          added = true; } }
+      if (!s.eliteWeekly) return added;
       const ws = weekStart(now()), key = iso(ws);
-      if (db.comps.some(c => c.auto && c.eliteWeek === key)) return false;
+      if (db.comps.some(c => c.auto && c.eliteWeek === key)) return added;
       const d = new Date(ws);
       db.comps.push({ id: newId(), auto: true, eliteWeek: key, title: `Weekly Elite Player – w/c ${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}`, category: 'Free', type: 'free', price: 0, totalTickets: 0, unlimited: true, maxPerPerson: 1,
         prizes: [s.eliteWeeklyPrize || '£50 Cash'], description: `Our thank-you to everyone who plays. Make any paid entry this week (Monday to Sunday)${s.eliteWeeklyMin ? ` totalling ${gbp(s.eliteWeeklyMin)} or more` : ''} and you're automatically entered – no need to do anything. Drawn live after Sunday night.`,
         image: 'elite-week.svg', status: 'live', createdAt: iso(now()), endsAt: iso(ws + 7 * DAY - 60000), winners: [], gameMode: 'standard', drawMethod: s.eliteWeeklyMethod || 'lms', eligibility: 'all', quickAdd: [1], featured: false, cashPrize: /£/.test(s.eliteWeeklyPrize || '£') });
       return true;
     }
-    function eliteStatus(db, u) {
-      const c = db.comps.filter(x => x.auto && x.status === 'live').sort((a, z) => z.eliteWeek.localeCompare(a.eliteWeek))[0]; if (!c) return null;
-      return { compId: c.id, title: c.title, prize: c.prizes[0], endsAt: c.endsAt, qualified: eliteQualifiers(db, c).includes(u.id) };
+    function eliteStatus(db, u, kind = 'week') {
+      const k = kind === 'month' ? 'eliteMonth' : 'eliteWeek';
+      const c = db.comps.filter(x => x.auto && x.status === 'live' && x[k]).sort((a, z) => z[k].localeCompare(a[k]))[0]; if (!c) return null;
+      return { compId: c.id, title: c.title, prize: c.prizes[0], endsAt: c.endsAt, period: kind, qualified: eliteQualifiers(db, c).includes(u.id) };
     }
     // ---------- bundles & promo codes ----------
     // ----- Happy Hour flash sales -----
@@ -303,7 +316,7 @@
         bundles: (c.type === 'paid' && !c.auto && c.bundles) || [], iwGame: iwGameOf(c), iwTheme: c.iwTheme || 'auto', iwClaw: c.iwClaw || 'mix', iwFrozen: c.type !== 'free' && hasIW(c) && !cardLive(db.settings), instant: (c.instant || []).map((B, i) => { const P = effP(B); return { prize: P.prize, icon: P.icon || '', credit: !!P.credit, ...boostInfo(B), count: P.count, cash: P.cash || 0, value: P.value || 0, alt: altOf(P), choose: B.choose || null, won: (c.iwTickets || []).filter(x => x.i === i && wonShown(x)).length }; }), tboost: (c.iwTickets || []).filter(x => !x.won && tOn(x)).slice(0, 40).map(x => ({ t: x.ticket, prize: x.boost.prize, was: c.instant[x.i].prize, until: x.boost.until || undefined })), seedHash: c.seedHash || null, proofs: (c.proofs || []).filter(x => !x.void).length,
         charityName: c.charityName || '', charityAmount: c.charityAmount || 0, prizeCost: c.prizeCost || 0, otherCost: c.otherCost || 0, charityPaid: !!c.charityPaid, ticketMode: (c.instant || []).length ? 'random' : c.ticketMode || 'random', unlimited: unl(c), eligibility: c.eligibility || 'all',
         appOnly: !!c.appOnly, membersOnly: !!c.membersOnly, hideTotal: !!c.hideTotal, hideLeft: !!c.hideLeft, refundCount: c.refundCount || 0, refundPay: c.refundPay === 'cash' ? 'cash' : 'credit', refunds: (c.refunds || []).map(r => ({ ticket: r.ticket, name: r.name, town: r.town, amount: r.amount })), flash: flashPublic(activeFlash(db, c)), gameMode: c.gameMode || 'standard', drawMethod: c.drawMethod || (c.type === 'free' ? 'wheel' : 'number'), hiloPlayers: c.hiloPlayers || 1, hiloMax: c.hiloMax || 0,
-        auto: !!c.auto, eliteWeek: c.eliteWeek || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
+        auto: !!c.auto, eliteWeek: c.eliteWeek || null, eliteMonth: c.eliteMonth || null, cashPrize: !!c.cashPrize, prizePay: payOf(c), prizeTicketsComp: c.prizeTicketsComp || '', prizeTicketsQty: c.prizeTicketsQty || 0, prizeTickets: payOf(c) === 'tickets' ? (() => { const tc = db.comps.find(x => x.id === c.prizeTicketsComp); return tc ? { compId: tc.id, title: tc.title, qty: c.prizeTicketsQty } : null; })() : null, prizeWorth: c.prizeWorth || 0,
         bankerPlayers: c.bankerPlayers || 1, bankerMax: c.bankerMax || 0, winnerPhoto: c.winnerPhoto || '',
         sold: s.taken, confirmed: s.confirmed, pending: s.pending, available: s.available, pct: s.pct,
         races: c.races || 1, raceLaps: c.raceLaps || 1,
@@ -1433,7 +1446,7 @@ ${name} ${phone || ''} ${town || ''}
         ensureRef(db, u); const inv = invitedBy(db, u);
         return ok({ user: publicUser(u), orders, wins, bank: bankOn(s) || db.orders.some(o => o.userId === u.id && o.status === 'pending' && !o.cardOnly && !o.cardIntent) ? bankOf(s) : null, reservationHours: s.reservationHours,
           referral: { code: u.refCode, visits: u.refVisits || 0, invited: inv.map(({ id, ...r }) => r), reward: s.refReward || 0, friendReward: s.refFriendReward || 0, rewardMin: s.refRewardMin || 0, earned: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'paid').reduce((a, x) => a + x.amount, 0), checking: (db.refRewards || []).filter(x => x.referrerId === u.id && x.status === 'pending').length },
-          elite: eliteStatus(db, u), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], dgDay: u.dg ? u.dg.day : null, badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
+          elite: eliteStatus(db, u), eliteMonth: eliteStatus(db, u, 'month'), level: levelStatus(db, u), jackpotWin: u.jackpotWin && !u.jackpotWin.seen ? u.jackpotWin : null, hasBingo: bingoGames(db, u).length > 0, favs: u.favs || [], dgDay: u.dg ? u.dg.day : null, badges: badgesOf(db, u), bday: u.bday || '', bdayOn: !!(s.birthdayOn && s.birthdayCredit > 0), bdayCredit: s.birthdayCredit || 0, strikes: s.strikesOn ? { n: liveStrikes(s, u).length, limit: Math.max(1, Number(s.strikeLimit) || 5), banUntil: strikeBan(u), pause: pauseLbl(s), days: Number(s.strikeExpiryDays) || 90, list: liveStrikes(s, u) } : null,
           myComps: (() => { const ids = new Set(); for (const o of db.orders) if (o.userId === u.id) for (const i of o.items) ids.add(i.compId); const out = {};
             for (const id of ids) { const c = db.comps.find(x => x.id === id); if (!c) continue; const ws = shownWinners(c);
               out[id] = { status: c.status, image: c.image || '', gameMode: c.gameMode || 'standard', drawnAt: ws.length ? ws[ws.length - 1].at : null, winners: ws.length, won: ws.filter(w => w.userId === u.id).map(w => ({ prize: w.prize, ticket: w.ticket })), held: userHeld(db, u.id, id) }; }
@@ -1778,7 +1791,7 @@ ${name} ${phone || ''} ${town || ''}
         for (const [compId, qty] of merged) {
           const c = db.comps.find(x => x.id === compId);
           if (!c || c.status !== 'live') return err(400, `${c ? c.title : 'A competition in your basket'} is no longer open.`, { compId });
-          if (c.auto) return err(400, `${c.title} is automatic – make a paid entry this week and you're in.`, { compId });
+          if (c.auto) return err(400, `${c.title} is automatic – make a paid entry this ${c.eliteMonth ? 'month' : 'week'} and you're in.`, { compId });
           if (c.membersOnly && !(s.clubOn && memberActive(db, u))) return err(403, `${c.title} is for ${s.clubName || 'Elite Club'} members only.`, { compId, membersOnly: true });
           if (c.appOnly && !req.app) return err(403, `${c.title} is an app-exclusive competition – download our app to enter.`, { compId, appOnly: true });
           if (c.eligibility === 'kent' && !(h.kent && h.kent.has(u.address.town))) return err(403, `${c.title} is only open to people living in Kent. Your account town is ${u.address.town}.`, { compId });
@@ -2995,6 +3008,10 @@ ${name} ${phone || ''} ${town || ''}
         if ('reservationHours' in b) s.reservationHours = Math.min(336, Math.max(1, int(b.reservationHours) || 12));
         if ('cardPayments' in b) s.cardPayments = (b.cardPayments === true || b.cardPayments === 'true' || b.cardPayments === 'on') && keysSet(s);
         if ('eliteWeekly' in b) s.eliteWeekly = !!b.eliteWeekly;
+        if ('eliteMonthly' in b) s.eliteMonthly = !!b.eliteMonthly;
+        if ('eliteMonthlyPrize' in b) s.eliteMonthlyPrize = str(b.eliteMonthlyPrize, 60) || '£100 Cash';
+        if ('eliteMonthlyMin' in b) s.eliteMonthlyMin = Math.max(0, int(b.eliteMonthlyMin) || 0);
+        if ('eliteMonthlyMethod' in b) s.eliteMonthlyMethod = DRAW_METHODS.includes(b.eliteMonthlyMethod) ? b.eliteMonthlyMethod : 'lms';
         if ('offerPct' in b) s.offerPct = Math.max(5, Math.min(80, int(b.offerPct) || 30));
         if ('offerQty' in b) s.offerQty = Math.max(1, Math.min(20, int(b.offerQty) || 3));
         if ('offerMins' in b) s.offerMins = Math.max(2, Math.min(60, int(b.offerMins) || 10));
