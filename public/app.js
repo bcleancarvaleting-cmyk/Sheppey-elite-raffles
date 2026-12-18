@@ -304,14 +304,14 @@ function card(c) {
   if (c.status === 'scheduled') return soonCard(c);
   const free = c.type === 'free', game = c.gameMode && c.gameMode !== 'standard', gs = gameStyle(c);
   return `<a class="ccard ${gs ? 'is-game' : ''}" href="#comp-${c.id}">
-    <div class="img ${(c.bundles || []).length && c.status === 'live' ? 'has-offer' : ''}" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
+    ${(c.bundles || []).length && c.status === 'live' ? `<span class="offer-bar">🎁 OFFER ON · BUY ${c.bundles[0].buy} <b>+${c.bundles[0].free} FREE</b></span>` : ''}
+    <div class="img" style="${c.status === 'scheduled' ? '' : img(c.image)}">${c.status === 'scheduled' ? soonArt(c) : ''}${stamp(c)}${flashRibbon(c)}
       ${gs ? `<span class="game-tag g-${gs}"><span><i class="gt-l">${GAME_STYLE[gs]}</i><i class="gt-s">${GAME_SHORT[gs] || GAME_STYLE[gs]}</i></span></span>` : c.auto ? `<span class="game-tag g-banker">👑 ${c.eliteMonth ? 'Monthly ' : ''}Elite Player</span>` : ''}
       ${(() => { if (c.status !== 'live') return ''; const B = (c.instant || []).filter(P => P.was && P.count > (P.won || 0)); const TB = c.tboost || []; if (!B.length && !TB.length) return '';
         if (!B.length) { const T = TB.slice().sort((a, b) => (Date.parse(a.until) || 9e15) - (Date.parse(b.until) || 9e15))[0], seg = `<span class="bb-s"><b>TICKET #${T.t}</b><s>${esc(T.was)}</s><i>→</i><em>${esc(T.prize)}</em></span>`;
           return `<span class="boost-bar"><span class="bb-fl">🔥</span><span class="bb-win"><span class="bb-track">${seg.repeat(4)}</span></span>${T.until ? bstCd(T.until) : ''}</span>`; } const P = B.slice().sort((a, b) => (Date.parse(a.until) || 9e15) - (Date.parse(b.until) || 9e15))[0];
         const seg = `<span class="bb-s"><b>BOOSTED</b><s>${esc(P.was)}</s><i>→</i><em>${esc(P.prize)}</em></span>`;
         return `<span class="boost-bar"><span class="bb-fl">🔥</span><span class="bb-win"><span class="bb-track">${seg.repeat(4)}</span></span>${P.until ? bstCd(P.until) : ''}</span>`; })()}
-      ${(c.bundles || []).length && c.status === 'live' ? `<span class="offer-bar">🎁 OFFER ON · BUY ${c.bundles[0].buy} <b>+${c.bundles[0].free} FREE</b></span>` : ''}
     </div>
     <div class="body">
       ${(() => { const chip = (cl, l, sh) => `<span class="ct sm ${cl}"><i class="l">${l}</i><i class="s">${sh}</i></span>`,
