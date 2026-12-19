@@ -3641,3 +3641,18 @@ html.santa-quake body>*:not(#santa){animation:santaQuake .65s cubic-bezier(.36,.
 @media (prefers-reduced-motion:reduce){.gt-rays,.gt-ticket{animation:none}.gt-reveal.on .gt-ticket{transition:none}}
 .tix.gold span{background:linear-gradient(115deg,#e0a91a,#fff3a8 45%,#ffd84d)!important;color:#3a2400!important;border-color:#ffd84d!important}
 .gold-sw span{line-height:1.3}.gold-sw span b{font-weight:900}
+/* refined header: logo · account · wallet · basket · menu */
+.topbar .wrap{gap:10px}
+.brand img{width:56px;height:56px;box-shadow:0 0 0 1.5px rgba(255,255,255,.18),0 6px 18px rgba(0,0,0,.45)}
+.tb-right{gap:7px}
+.tb-right .icon-btn{width:46px;height:46px;border-radius:14px;background:linear-gradient(#111a42,#0a1030);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.35)}
+.tb-acc .tb-in{font:400 14px "Russo One",Inter,sans-serif;letter-spacing:.02em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tb-wallet{display:flex;flex-direction:column;justify-content:center;gap:3px;height:46px;padding:0 12px;border-radius:14px;text-decoration:none;background:linear-gradient(#111a42,#0a1030);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.35)}
+.tb-wallet span{display:flex;justify-content:space-between;align-items:baseline;gap:12px;line-height:1}
+.tb-wallet i{font:800 10.5px Inter,sans-serif;font-style:normal;letter-spacing:.1em;color:#8e98b8}
+.tb-wallet i.cr{color:#ff5a6e}
+.tb-wallet b{font:400 13.5px "Russo One",Inter,sans-serif;color:#fff;letter-spacing:.01em}.tb-wallet b.on{color:#2ee88a}
+.tb-right .tb-menu{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 18px rgba(255,31,61,.4),0 6px 18px rgba(31,91,255,.25),inset 0 1px 0 rgba(255,255,255,.3)}
+.tb-right .tb-menu svg{width:24px;height:24px;stroke-width:2.6}
+.tb-right .btn.sm.tb-login,.tb-right .btn.sm.tb-reg{height:46px;padding:0 14px;border-radius:14px;font-size:12px}
+@media(max-width:400px){.brand img{width:50px;height:50px}.tb-right{gap:6px}.tb-right .icon-btn{width:42px;height:42px;border-radius:12px}.tb-wallet{height:42px;padding:0 9px;border-radius:12px}.tb-wallet span{gap:8px}.tb-wallet b{font-size:12.5px}.tb-wallet i{font-size:9.5px}}

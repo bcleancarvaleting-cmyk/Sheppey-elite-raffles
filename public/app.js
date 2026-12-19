@@ -21,6 +21,7 @@ const initials = u => ((u.first || '?')[0] + (u.last || '')[0]).toUpperCase();
 const TOWNS = window.UK_TOWNS || [];
 const img = src => src ? `background-image:url('${String(src).replace(/'/g, '%27')}')` : '';
 const ICON = {
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
   fb: '<svg viewBox="0 0 24 24" width="36" height="36"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>'
@@ -102,11 +103,11 @@ function closeDrawers() { $$('.drawer').forEach(d => d.classList.remove('on')); 
 function renderTop() {
   const n = basketCount();
   $('#tbRight').innerHTML = `
-    ${me ? `<a class="tb-bal" href="#account-withdraw" aria-label="Balances"><span class="${me.wallet?.balance > 0 ? 'on' : ''}">Cash: ${gbp2(me.wallet?.balance || 0)}</span><span class="${me.wallet?.credit > 0 ? 'on' : ''}">Credit: ${gbp2(me.wallet?.credit || 0)}</span></a>` : ''}
-    ${me ? `<button class="acct-chip" data-acc-go><span class="av">${esc(initials(me.user))}</span><span class="nm">${esc(me.user.first)}</span></button>`
-      : `<button class="btn ghost sm" data-auth="login">Log in</button><button class="btn sm" data-auth="register">Register</button>`}
+    ${me ? `<button class="icon-btn tb-acc" data-acc-go aria-label="My account"><span class="tb-in">${esc(initials(me.user))}</span></button>
+      <a class="tb-wallet" href="#account-withdraw" aria-label="Balances"><span><i>CASH</i><b class="${me.wallet?.balance > 0 ? 'on' : ''}">${gbp2(me.wallet?.balance || 0)}</b></span><span><i class="cr">CREDIT</i><b class="${me.wallet?.credit > 0 ? 'on' : ''}">${gbp2(me.wallet?.credit || 0)}</b></span></a>`
+      : `<button class="btn ghost sm tb-login" data-auth="login">Log in</button><button class="btn sm tb-reg" data-auth="register">Join</button>`}
     <button class="icon-btn cart ${n ? 'has' : ''}" data-open="basket" aria-label="Basket${n ? ', ' + n + ' tickets' : ''}">${ICON.cart}${n ? `<span class="count">${n}</span>` : ''}</button>
-    <button class="icon-btn" data-open="menu" aria-label="Menu">${ICON.menu}</button>`;
+    <button class="icon-btn tb-menu" data-open="menu" aria-label="Menu">${ICON.menu}</button>`;
 }
 function renderMenu() {
   $('#menu').innerHTML = `<header><h3 class="d">Menu</h3><button class="x" data-close-drawer>×</button></header>
