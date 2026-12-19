@@ -103,8 +103,7 @@ function closeDrawers() { $$('.drawer').forEach(d => d.classList.remove('on')); 
 function renderTop() {
   const n = basketCount();
   $('#tbRight').innerHTML = `
-    ${me ? `<button class="icon-btn tb-acc" data-acc-go aria-label="My account"><span class="tb-in">${esc(initials(me.user))}</span></button>
-      <a class="tb-wallet" href="#account-withdraw" aria-label="Balances"><span><i>CASH</i><b class="${me.wallet?.balance > 0 ? 'on' : ''}">${gbp2(me.wallet?.balance || 0)}</b></span><span><i class="cr">CREDIT</i><b class="${me.wallet?.credit > 0 ? 'on' : ''}">${gbp2(me.wallet?.credit || 0)}</b></span></a>`
+    ${me ? `<a class="tb-wallet" href="#account-withdraw" aria-label="Balances"><span><i>CASH</i><b class="${me.wallet?.balance > 0 ? 'on' : ''}">${gbp2(me.wallet?.balance || 0)}</b></span><span><i class="cr">CREDIT</i><b class="${me.wallet?.credit > 0 ? 'on' : ''}">${gbp2(me.wallet?.credit || 0)}</b></span></a>`
       : `<button class="btn ghost sm tb-login" data-auth="login">Log in</button><button class="btn sm tb-reg" data-auth="register">Join</button>`}
     <button class="icon-btn cart ${n ? 'has' : ''}" data-open="basket" aria-label="Basket${n ? ', ' + n + ' tickets' : ''}">${ICON.cart}${n ? `<span class="count">${n}</span>` : ''}</button>
     <button class="icon-btn tb-menu" data-open="menu" aria-label="Menu">${ICON.menu}</button>`;
