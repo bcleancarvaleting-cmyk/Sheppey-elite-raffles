@@ -109,16 +109,20 @@ function renderTop() {
     <button class="icon-btn tb-menu" data-open="menu" aria-label="Menu">${ICON.menu}</button>`;
 }
 function renderMenu() {
-  $('#menu').innerHTML = `<header><h3 class="d">Menu</h3><button class="x" data-close-drawer>×</button></header>
+  const T = site.topup, best = T && (T.packs || []).reduce((m, k) => Math.max(m, k.amount ? Math.round(k.bonus / k.amount * 100) : 0), 0);
+  const L = (h, ic, t, x = '') => `<a href="${h}" ${x}><span class="mi">${ic}</span><span class="mt">${t}</span><span class="mc">›</span></a>`;
+  $('#menu').innerHTML = `<header class="mn-head"><a class="mn-brand" href="#home"><img src="logo-sm.jpg" alt=""><span><b>SHEPPEY</b> <b class="g">ELITE</b></span></a><button class="x mn-x" data-close-drawer aria-label="Close menu">×</button></header>
     <div class="inner">
-      ${me ? `<div style="display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line2);border-radius:14px;margin-bottom:12px"><span class="av" style="width:44px;height:44px">${esc(initials(me.user))}</span><div><b>${esc(me.user.first)} ${esc(me.user.last)}</b><br><small class="muted">${esc(me.user.address.town)}</small></div></div>`
-        : `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn ghost block" data-auth="login">Log in</button><button class="btn block" data-auth="register">Register</button></div>`}
+      ${me ? `<a class="mn-me" href="#account-details"><span class="av">${esc(initials(me.user))}</span><span class="nm"><b>${esc(me.user.first)} ${esc(me.user.last || '')}</b><small>${esc(me.user.address?.town || me.user.address?.city || 'My account')}</small></span>
+          <span class="mn-bal"><span><i>CASH</i><b class="${me.wallet?.balance > 0 ? 'on' : ''}">${gbp2(me.wallet?.balance || 0)}</b></span><span><i class="cr">CREDIT</i><b class="${me.wallet?.credit > 0 ? 'on' : ''}">${gbp2(me.wallet?.credit || 0)}</b></span></span></a>
+        ${T ? `<a class="mn-fund" href="#account-topup"><span class="fi">➕</span><span><b>Add funds</b><small>${best ? `Get up to ${best}% extra credit free` : 'Top up and get extra credit'}</small></span><span class="fa">›</span></a>` : ''}`
+        : `<div class="mn-auth"><button class="btn ghost block" data-auth="login">Log in</button><button class="btn block" data-auth="register">Register</button></div>`}
       ${notifSwitch()}
       <div class="menu-links">
-        <a href="#home">🏠 Home</a><a href="#competitions">🎟️ All competitions</a><a href="#free">🎁 Free draws</a>
-        ${me ? `<a href="#account-tickets">🎫 My tickets</a><a href="#account-wins">🏆 My wins</a><a href="#account-details">👤 My details</a>` : ''}
-        <a href="#winners">🥇 Winners</a><a href="#ideas">💡 Prize ideas</a><a href="#charity">❤️ Charity donations</a><a href="#" data-openchat>💬 Community chat</a><a href="#how">❓ How it works</a>
-        ${site.facebookUrl ? `<a href="${esc(site.facebookUrl)}" target="_blank" rel="noopener">👥 Join our ${esc(site.facebookGroupName)}</a>` : ''}
+        ${L('#home', '🏠', 'Home')}${L('#competitions', '🎟️', 'All competitions')}${L('#free', '🎁', 'Free draws')}
+        ${me ? L('#account-tickets', '🎫', 'My tickets') + L('#account-wins', '🏆', 'My wins') + L('#account-details', '👤', 'My details') : ''}
+        ${L('#winners', '🥇', 'Winners')}${L('#ideas', '💡', 'Prize ideas')}${L('#charity', '❤️', 'Charity donations')}${L('#', '💬', 'Community chat', 'data-openchat')}${L('#how', '❓', 'How it works')}
+        ${site.facebookUrl ? L(esc(site.facebookUrl), '👥', 'Join our ' + esc(site.facebookGroupName), 'target="_blank" rel="noopener"') : ''}
       </div>
     </div>
     ${me ? '<footer><button class="btn ghost block" data-logout>Log out</button></footer>' : ''}`;
